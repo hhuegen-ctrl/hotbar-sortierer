@@ -22,11 +22,13 @@ public class EnchantScreen extends Screen {
         final String id;
         final Text name;
         final int max;
+        final net.minecraft.registry.entry.RegistryEntry<Enchantment> entry;
 
-        Ench(String id, Text name, int max) {
+        Ench(String id, Text name, int max, net.minecraft.registry.entry.RegistryEntry<Enchantment> entry) {
             this.id = id;
             this.name = name;
             this.max = max;
+            this.entry = entry;
         }
     }
 
@@ -35,6 +37,7 @@ public class EnchantScreen extends Screen {
     private final Map<String, Integer> chosen;
     private final Consumer<Map<String, Integer>> onDone;
     private final List<Ench> list = new ArrayList<>();
+    private final List<ButtonWidget> buttons = new ArrayList<>();
 
     public EnchantScreen(Screen parent, Item item, Map<String, Integer> start,
             Consumer<Map<String, Integer>> onDone) {
@@ -53,6 +56,7 @@ public class EnchantScreen extends Screen {
     @Override
     protected void init() {
         list.clear();
+        buttons.clear();
         MinecraftClient mc = MinecraftClient.getInstance();
         if (mc.world != null) {
             ItemStack probe = new ItemStack(item);
@@ -60,7 +64,7 @@ public class EnchantScreen extends Screen {
                 Enchantment en = entry.value();
                 String id = entry.registryKey().getValue().toString();
                 if (!id.contains("curse") && en.isSupportedItem(probe)) {
-                    list.add(new Ench(id, en.description(), en.getMaxLevel()));
+                    list.add(new Ench(id, en.description(), en.getMaxLevel(), entry));
                 }
             });
         }
@@ -73,7 +77,7 @@ public class EnchantScreen extends Screen {
             final Ench e = list.get(i);
             int col = i % cols;
             int row = i / cols;
-            addDrawableChild(ButtonWidget.builder(label(e), btn -> {
+            buttons.add(addDrawableChild(ButtonWidget.builder(label(e), btn -> {
                 int lvl = chosen.getOrDefault(e.id, 0);
                 int next = MinecraftClient.getInstance().isShiftPressed()
                         ? (lvl - 1 + e.max + 1) % (e.max + 1)
@@ -82,9 +86,18 @@ public class EnchantScreen extends Screen {
                     chosen.remove(e.id);
                 } else {
                     chosen.put(e.id, next);
+                    // Passt nicht zusammen (z. B. Schaerfe und Bann): das andere auf 0 setzen
+                    for (Ench o : list) {
+                        if (o != e && chosen.containsKey(o.id)
+                                && !Enchantment.canBeCombined(e.entry, o.entry)) {
+                            chosen.remove(o.id);
+                        }
+                    }
                 }
-                btn.setMessage(label(e));
-            }).dimensions(cx - 156 + col * 105, 40 + row * 22, 102, 20).build());
+                for (int k = 0; k < list.size(); k++) {
+                    buttons.get(k).setMessage(label(list.get(k)));
+                }
+            }).dimensions(cx - 156 + col * 105, 40 + row * 22, 102, 20).build()));
         }
         int y = 40 + rows * 22 + 8;
         addDrawableChild(ButtonWidget.builder(Text.literal("Fertig"), b -> {
@@ -104,7 +117,7 @@ public class EnchantScreen extends Screen {
         context.drawCenteredTextWithShadow(textRenderer,
                 Text.literal("Enchantments für " + item.getName().getString()), cx, 12, 0xFFFFFF);
         context.drawCenteredTextWithShadow(textRenderer,
-                Text.literal("Klick: Stufe rauf. Shift + Klick: Stufe runter. Mindeststufe zählt."),
+                Text.literal("Klick: Stufe rauf. Shift + Klick: runter. Unverträgliche (z. B. Schärfe/Bann) ersetzen sich."),
                 cx, 26, 0xAAAAAA);
         if (list.isEmpty()) {
             context.drawCenteredTextWithShadow(textRenderer,
