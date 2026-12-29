@@ -90,6 +90,23 @@ public final class SelfTest {
         });
 
         // ----- Netherit mit Fortune -----
+        check("128er-Stapel ueberstehen das Netzwerk (Slot-Abgleich, Klick-Paket)", () -> {
+            net.minecraft.network.RegistryByteBuf buf = new net.minecraft.network.RegistryByteBuf(
+                    io.netty.buffer.Unpooled.buffer(), server.getRegistryManager());
+            ItemStack.OPTIONAL_PACKET_CODEC.encode(buf, new ItemStack(Items.DIRT, 128));
+            ItemStack back = ItemStack.OPTIONAL_PACKET_CODEC.decode(buf);
+            return step(back.isOf(Items.DIRT) && back.getCount() == 128, "zurueck: " + back.getCount());
+        });
+        check("Echtes Spieler-Inventar nimmt 128er-Stapel und fasst sie zusammen", () -> {
+            ServerPlayerEntity fp = FakePlayer.get(world);
+            fp.getInventory().clear();
+            fp.getInventory().insertStack(new ItemStack(Items.DIRT, 128));
+            fp.getInventory().insertStack(new ItemStack(Items.DIRT, 100));
+            int first = fp.getInventory().getStack(0).getCount();
+            int second = fp.getInventory().getStack(1).getCount();
+            fp.getInventory().clear();
+            return step(first == 128 && second == 100, "Slot0=" + first + " Slot1=" + second);
+        });
         check("Altes Trümmerteil: Fortune gibt Netherit-Schrott, ohne Fortune das Trümmerteil", () -> {
             RegistryKey<LootTable> key = RegistryKey.of(RegistryKeys.LOOT_TABLE, Identifier.of("minecraft", "blocks/ancient_debris"));
             LootTable table = server.getReloadableRegistries().getLootTable(key);

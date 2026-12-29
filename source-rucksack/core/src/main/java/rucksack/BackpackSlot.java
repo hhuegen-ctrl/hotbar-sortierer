@@ -18,7 +18,9 @@ public class BackpackSlot extends Slot {
 
     @Override
     public boolean isEnabled() {
-        return Backpack.level(owner) >= needLevel;
+        // Im Kreativ-Inventar werden alle Plaetze neu angeordnet und wuerden die Hotbar ueberdecken: dort ausblenden
+        return Backpack.level(owner) >= needLevel
+                && !(owner.getEntityWorld().isClient() && ClientCheck.inCreativeScreen());
     }
 
     @Override
