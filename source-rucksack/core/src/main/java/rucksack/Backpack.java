@@ -26,7 +26,7 @@ import net.minecraft.world.rule.GameRules;
 
 /**
  * Rucksack im Inventar (E). Stufe 1 und 2: je 3 Spalten rechts dazu (Reihen werden 12, dann 15 lang).
- * Stufe 3 und 4: je eine neue Reihe unten (15 Plaetze).
+ * Stufe 3 und 4: je eine neue Reihe unter den drei Inventar-Reihen, ueber der Hotbar (15 Plaetze); die Hotbar rutscht nach unten.
  */
 public final class Backpack {
     public static final int MAX_LEVEL = 4;
@@ -91,7 +91,8 @@ public final class Backpack {
         }
         for (int row = 0; row < BOTTOM_ROWS; row++) {
             for (int col = 0; col < BOTTOM_COLS; col++) {
-                adder.accept(new BackpackSlot(inv, SIDE_SLOTS + row * BOTTOM_COLS + col, 8 + col * 18, 164 + row * 18,
+                int x = col < 9 ? 8 + col * 18 : 170 + (col - 9) * 18;
+                adder.accept(new BackpackSlot(inv, SIDE_SLOTS + row * BOTTOM_COLS + col, x, 138 + row * 18,
                         SIDE_LEVELS + row + 1, owner));
             }
         }

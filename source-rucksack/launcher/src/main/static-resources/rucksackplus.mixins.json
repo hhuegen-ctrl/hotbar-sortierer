@@ -7,7 +7,8 @@
     "ItemStackMixin",
     "InventoryMixin",
     "VillagerEntityMixin",
-    "PlayerScreenHandlerMixin"
+    "PlayerScreenHandlerMixin",
+    "SlotMixin"
   ],
   "client": [
     "InventoryScreenMixin"

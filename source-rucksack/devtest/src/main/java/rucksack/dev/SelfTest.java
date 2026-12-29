@@ -107,6 +107,15 @@ public final class SelfTest {
             fp.getInventory().clear();
             return step(first == 128 && second == 100, "Slot0=" + first + " Slot1=" + second);
         });
+        check("Hotbar-Slot laesst sich nach unten schieben (Anzeige)", () -> {
+            ServerPlayerEntity fp = FakePlayer.get(world);
+            net.minecraft.screen.slot.Slot hb = fp.playerScreenHandler.getSlot(36);
+            int before = hb.y;
+            ((rucksack.launcher.api.SlotOps) (Object) hb).ruckSetY(before + 36);
+            boolean moved = hb.y == before + 36;
+            ((rucksack.launcher.api.SlotOps) (Object) hb).ruckSetY(before);
+            return step(moved && hb.y == before && before == 142, "vorher " + before);
+        });
         check("Altes Trümmerteil: Fortune gibt Netherit-Schrott, ohne Fortune das Trümmerteil", () -> {
             RegistryKey<LootTable> key = RegistryKey.of(RegistryKeys.LOOT_TABLE, Identifier.of("minecraft", "blocks/ancient_debris"));
             LootTable table = server.getReloadableRegistries().getLootTable(key);
