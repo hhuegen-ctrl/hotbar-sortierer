@@ -20,7 +20,15 @@ public final class Sorter {
         return invIndex < 9 ? 36 + invIndex : invIndex;
     }
 
+    public static boolean isBusy() {
+        return !QUEUE.isEmpty();
+    }
+
     public static void start(MinecraftClient mc, int layoutIndex) {
+        start(mc, layoutIndex, true);
+    }
+
+    public static void start(MinecraftClient mc, int layoutIndex, boolean allowBuy) {
         if (mc.player == null || mc.interactionManager == null) {
             return;
         }
@@ -71,6 +79,9 @@ public final class Sorter {
             mc.player.sendMessage(Text.literal("Hotbar „" + name + "“: nichts zu tun"), true);
         } else {
             mc.player.sendMessage(Text.literal("Hotbar sortiert: " + name), true);
+        }
+        if (allowBuy && cfg.autoBuy) {
+            Buyer.begin(mc, layoutIndex);
         }
     }
 

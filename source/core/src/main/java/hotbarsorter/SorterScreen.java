@@ -20,6 +20,11 @@ public class SorterScreen extends Screen {
         super(Text.literal("Hotbar-Sortierer"));
     }
 
+    private Text autoBuyLabel() {
+        return Text.literal("Fehlende Teile kaufen (/shop, /ah): "
+                + (SorterConfig.get().autoBuy ? "AN" : "AUS"));
+    }
+
     private Text slotLabel(int slot) {
         SlotRule c = SorterConfig.get().getRule(selected, slot);
         return Text.literal((slot + 1) + "  " + c.label());
@@ -53,6 +58,12 @@ public class SorterScreen extends Screen {
             slotButtons.add(addDrawableChild(b));
         }
 
+        addDrawableChild(ButtonWidget.builder(autoBuyLabel(), b -> {
+            cfg.autoBuy = !cfg.autoBuy;
+            cfg.save();
+            b.setMessage(autoBuyLabel());
+        }).dimensions(cx - 116, 166, 232, 20).build());
+
         addDrawableChild(ButtonWidget.builder(Text.literal("Jetzt sortieren"), b -> {
             cfg.save();
             Sorter.start(MinecraftClient.getInstance(), selected);
@@ -73,11 +84,11 @@ public class SorterScreen extends Screen {
             context.drawItem(cfg.getRule(selected, i).icon(), b.getX() + 3, b.getY() + 2);
         }
         context.drawCenteredTextWithShadow(textRenderer,
-                Text.literal("Linksklick: nächste Kategorie (Shift: zurück). Rechtsklick: bestimmtes Item suchen."),
-                cx, 174, 0xAAAAAA);
+                Text.literal("Linksklick: nächste Kategorie (Shift: zurück). Rechtsklick: Item suchen (Shift: Enchants)."),
+                cx, 194, 0xAAAAAA);
         context.drawCenteredTextWithShadow(textRenderer,
                 Text.literal("Tasten ändern: Optionen > Steuerung > Hotbar-Sortierer"),
-                cx, 186, 0xAAAAAA);
+                cx, 206, 0xAAAAAA);
     }
 
     @Override
@@ -97,8 +108,24 @@ public class SorterScreen extends Screen {
     private void openSearch(int slot) {
         SorterConfig cfg = SorterConfig.get();
         final int layout = selected;
-        MinecraftClient.getInstance().setScreen(new ItemSearchScreen(this, "Slot " + (slot + 1), item -> {
-            cfg.setItem(layout, slot, item);
+        MinecraftClient mc = MinecraftClient.getInstance();
+        SlotRule current = cfg.getRule(layout, slot);
+        if (current.isItem() && mc.isShiftPressed()) {
+            openEnchants(slot, current.item(), current.enchants()); // Shift + Rechtsklick: nur Enchants aendern
+            return;
+        }
+        mc.setScreen(new ItemSearchScreen(this, "Slot " + (slot + 1), item -> {
+            cfg.setItem(layout, slot, item, java.util.Collections.emptyMap());
+            cfg.save();
+            openEnchants(slot, item, java.util.Collections.emptyMap());
+        }));
+    }
+
+    private void openEnchants(int slot, net.minecraft.item.Item item, java.util.Map<String, Integer> start) {
+        SorterConfig cfg = SorterConfig.get();
+        final int layout = selected;
+        MinecraftClient.getInstance().setScreen(new EnchantScreen(this, item, start, chosen -> {
+            cfg.setItem(layout, slot, item, chosen);
             cfg.save();
         }));
     }

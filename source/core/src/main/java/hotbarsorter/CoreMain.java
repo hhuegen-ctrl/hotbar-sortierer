@@ -35,6 +35,7 @@ public final class CoreMain {
                 }
             }
             Sorter.tick(mc);
+            Buyer.tick(mc);
         });
     }
 }

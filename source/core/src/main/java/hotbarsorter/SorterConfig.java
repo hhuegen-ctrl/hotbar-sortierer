@@ -31,6 +31,9 @@ public final class SorterConfig {
 
     public List<Layout> layouts = new ArrayList<>();
 
+    /** Fehlende Items beim Ausruesten automatisch ueber /shop und /ah kaufen (mit Bestaetigung der Summe). */
+    public boolean autoBuy = false;
+
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static SorterConfig instance;
 
@@ -102,8 +105,9 @@ public final class SorterConfig {
         return SlotRule.parse(layouts.get(layout).slots[slot]);
     }
 
-    public void setItem(int layout, int slot, net.minecraft.item.Item item) {
-        layouts.get(layout).slots[slot] = SlotRule.toText(item);
+    public void setItem(int layout, int slot, net.minecraft.item.Item item,
+            java.util.Map<String, Integer> enchants) {
+        layouts.get(layout).slots[slot] = SlotRule.toText(item, enchants);
     }
 
     public void save() {

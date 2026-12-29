@@ -1,0 +1,396 @@
+package hotbarsorter;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.screen.ingame.GenericContainerScreen;
+import net.minecraft.client.gui.screen.ingame.HandledScreen;
+import net.minecraft.component.DataComponentTypes;
+import net.minecraft.component.type.LoreComponent;
+import net.minecraft.item.ItemStack;
+import net.minecraft.screen.GenericContainerScreenHandler;
+import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.text.Text;
+
+/**
+ * Kauft fehlende Items: erst /shop (Quick Buy), sonst /ah. Zuerst nur Preise lesen,
+ * dann die Summe zur Bestaetigung zeigen, erst danach klicken.
+ */
+public final class Buyer {
+    public static final class Want {
+        public final SlotRule rule;
+        public String source;   // "Shop" oder "Auktionshaus"; null = nicht gefunden
+        public double price;    // geschaetzter Preis inkl. Steuer, -1 = unbekannt
+        double raw = -1;        // angezeigter Preis ohne Steuer
+        String problem;
+        boolean bought;
+
+        Want(SlotRule rule) {
+            this.rule = rule;
+        }
+    }
+
+    private enum Phase { IDLE, WAIT_SORT, PREVIEW, ASK, BUYING }
+
+    private enum Step { OPEN_SHOP, WAIT_SHOP, OPEN_AH, WAIT_AH, AFTER_CLICK }
+
+    private static final double AH_TAX = 1.02;
+    private static final int TIMEOUT = 100;
+
+    private static Phase phase = Phase.IDLE;
+    private static Step step = Step.OPEN_SHOP;
+    private static List<Want> wants = new ArrayList<>();
+    private static int layout;
+    private static int idx;
+    private static int ticks;
+
+    private Buyer() {
+    }
+
+    public static boolean isActive() {
+        return phase != Phase.IDLE;
+    }
+
+    /** Prueft, welche Item-Slots des Layouts im Inventar fehlen, und startet ggf. den Einkauf. */
+    public static void begin(MinecraftClient mc, int layoutIndex) {
+        if (mc.player == null || phase != Phase.IDLE) {
+            return;
+        }
+        SorterConfig cfg = SorterConfig.get();
+        List<ItemStack> pool = new ArrayList<>();
+        for (int i = 0; i < 36; i++) {
+            pool.add(mc.player.getInventory().getStack(i).copy());
+        }
+        List<Want> missing = new ArrayList<>();
+        for (int i = 0; i < SorterConfig.SLOTS; i++) {
+            SlotRule r = cfg.getRule(layoutIndex, i);
+            if (!r.isItem()) {
+                continue;
+            }
+            boolean found = false;
+            for (ItemStack s : pool) {
+                if (r.matches(s)) {
+                    s.setCount(0); // ist vergeben
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) {
+                missing.add(new Want(r));
+            }
+        }
+        if (missing.isEmpty()) {
+            return;
+        }
+        wants = missing;
+        layout = layoutIndex;
+        phase = Phase.WAIT_SORT;
+        say(mc, "Es fehlen " + missing.size() + " Teil(e). Ich prüfe die Preise ...", true);
+    }
+
+    public static void confirmed() {
+        if (phase != Phase.ASK) {
+            return;
+        }
+        phase = Phase.BUYING;
+        idx = 0;
+        ticks = 0;
+        step = Step.OPEN_SHOP;
+    }
+
+    public static void cancel(boolean message) {
+        if (phase != Phase.IDLE && message) {
+            MinecraftClient mc = MinecraftClient.getInstance();
+            say(mc, "Einkauf abgebrochen. Es wurde nichts gekauft.", false);
+        }
+        reset();
+    }
+
+    private static void reset() {
+        phase = Phase.IDLE;
+        wants = new ArrayList<>();
+        idx = 0;
+        ticks = 0;
+    }
+
+    private static void say(MinecraftClient mc, String text, boolean actionBar) {
+        if (mc.player != null) {
+            mc.player.sendMessage(Text.literal("[Hotbar-Sortierer] " + text), actionBar);
+        }
+    }
+
+    // ---------- Hilfen ----------
+
+    private static String title(Screen s) {
+        return s.getTitle().getString().toLowerCase();
+    }
+
+    private static GenericContainerScreen container(MinecraftClient mc, String titlePart) {
+        if (mc.currentScreen instanceof GenericContainerScreen g && title(g).contains(titlePart)) {
+            return g;
+        }
+        return null;
+    }
+
+    /** Preis aus der Beschreibung (Lore) lesen. */
+    static double priceOf(ItemStack stack) {
+        LoreComponent lore = stack.get(DataComponentTypes.LORE);
+        if (lore == null) {
+            return -1;
+        }
+        for (Text line : lore.lines()) {
+            double p = PriceParser.parse(line.getString());
+            if (p >= 0) {
+                return p;
+            }
+        }
+        return -1;
+    }
+
+    private static boolean hasContent(GenericContainerScreenHandler h) {
+        int n = h.getRows() * 9;
+        for (int i = 0; i < n; i++) {
+            if (!h.getSlot(i).getStack().isEmpty()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Sucht das guenstigste passende Angebot. Gibt {slot, preis} oder null zurueck. */
+    private static double[] findOffer(GenericContainerScreenHandler h, SlotRule rule, int slotLimit) {
+        int n = Math.min(h.getRows() * 9, slotLimit);
+        int best = -1;
+        double bestPrice = Double.MAX_VALUE;
+        for (int i = 0; i < n; i++) {
+            ItemStack st = h.getSlot(i).getStack();
+            if (!rule.matches(st)) {
+                continue;
+            }
+            double p = priceOf(st);
+            double cmp = p < 0 ? Double.MAX_VALUE / 2 : p;
+            if (best < 0 || cmp < bestPrice) {
+                best = i;
+                bestPrice = cmp;
+            }
+        }
+        if (best < 0) {
+            return null;
+        }
+        return new double[] { best, bestPrice > Double.MAX_VALUE / 4 ? -1 : bestPrice };
+    }
+
+    private static void closeScreen(MinecraftClient mc) {
+        if (mc.currentScreen instanceof HandledScreen) {
+            mc.player.closeHandledScreen();
+        } else if (mc.currentScreen != null) {
+            mc.setScreen(null);
+        }
+    }
+
+    private static void click(MinecraftClient mc, GenericContainerScreenHandler h, int slot) {
+        mc.interactionManager.clickSlot(h.syncId, slot, 0, SlotActionType.PICKUP, mc.player);
+    }
+
+    private static void next(Step first) {
+        idx++;
+        step = first;
+        ticks = 0;
+    }
+
+    // ---------- Ablauf, einmal pro Tick ----------
+
+    public static void tick(MinecraftClient mc) {
+        if (phase == Phase.IDLE || phase == Phase.ASK) {
+            return;
+        }
+        if (mc.player == null || mc.getNetworkHandler() == null || mc.interactionManager == null) {
+            reset();
+            return;
+        }
+        if (phase == Phase.WAIT_SORT) {
+            if (!Sorter.isBusy()) {
+                phase = Phase.PREVIEW;
+                idx = 0;
+                ticks = 0;
+                step = Step.OPEN_SHOP;
+            }
+            return;
+        }
+        if (idx >= wants.size()) {
+            finishPhase(mc);
+            return;
+        }
+        Want w = wants.get(idx);
+        ticks++;
+
+        if (phase == Phase.BUYING && step == Step.OPEN_SHOP && (w.source == null || w.problem != null)) {
+            next(Step.OPEN_SHOP); // wurde bei der Preispruefung nicht gefunden: auslassen
+            return;
+        }
+        if (phase == Phase.BUYING && step == Step.OPEN_SHOP && "Auktionshaus".equals(w.source)) {
+            step = Step.OPEN_AH;
+        }
+
+        switch (step) {
+            case OPEN_SHOP:
+                if (mc.currentScreen != null) {
+                    closeScreen(mc);
+                    ticks = 0;
+                    return;
+                }
+                if (ticks < 4) {
+                    return;
+                }
+                mc.getNetworkHandler().sendChatCommand("shop");
+                step = Step.WAIT_SHOP;
+                ticks = 0;
+                return;
+
+            case WAIT_SHOP: {
+                GenericContainerScreen g = container(mc, "quick buy");
+                if (g != null && ticks >= 3 && hasContent(g.getScreenHandler())) {
+                    double[] offer = findOffer(g.getScreenHandler(), w.rule, 54);
+                    if (offer == null) {
+                        if (phase == Phase.BUYING) {
+                            w.problem = "nicht mehr im Shop";
+                            next(Step.OPEN_SHOP);
+                        } else {
+                            step = Step.OPEN_AH;
+                            ticks = 0;
+                        }
+                        return;
+                    }
+                    if (phase == Phase.PREVIEW) {
+                        w.source = "Shop";
+                        w.raw = offer[1];
+                        w.price = offer[1];
+                        next(Step.OPEN_SHOP);
+                    } else if (w.raw >= 0 && offer[1] > w.raw * 1.10) {
+                        w.problem = "Preis gestiegen";
+                        next(Step.OPEN_SHOP);
+                    } else {
+                        click(mc, g.getScreenHandler(), (int) offer[0]);
+                        step = Step.AFTER_CLICK;
+                        ticks = 0;
+                    }
+                } else if (ticks > TIMEOUT) {
+                    if (phase == Phase.BUYING) {
+                        w.problem = "Shop antwortet nicht";
+                        next(Step.OPEN_SHOP);
+                    } else {
+                        step = Step.OPEN_AH; // Shop nicht erreichbar: Auktionshaus versuchen
+                        ticks = 0;
+                    }
+                }
+                return;
+            }
+
+            case OPEN_AH:
+                if (mc.currentScreen != null) {
+                    closeScreen(mc);
+                    ticks = 0;
+                    return;
+                }
+                if (ticks < 4) {
+                    return;
+                }
+                mc.getNetworkHandler().sendChatCommand("ah " + w.rule.searchQuery());
+                step = Step.WAIT_AH;
+                ticks = 0;
+                return;
+
+            case WAIT_AH: {
+                GenericContainerScreen g = container(mc, "auction");
+                if (g != null && ticks >= 5 && hasContent(g.getScreenHandler())) {
+                    double[] offer = findOffer(g.getScreenHandler(), w.rule, 45);
+                    if (offer == null || offer[1] < 0) {
+                        w.source = null; // nichts Passendes mit lesbarem Preis
+                        w.problem = "nicht gefunden";
+                        next(Step.OPEN_SHOP);
+                    } else if (phase == Phase.PREVIEW) {
+                        w.source = "Auktionshaus";
+                        w.raw = offer[1];
+                        w.price = offer[1] * AH_TAX;
+                        next(Step.OPEN_SHOP);
+                    } else if (offer[1] > w.raw * 1.02) {
+                        w.problem = "Preis gestiegen";
+                        next(Step.OPEN_SHOP);
+                    } else {
+                        click(mc, g.getScreenHandler(), (int) offer[0]);
+                        step = Step.AFTER_CLICK;
+                        ticks = 0;
+                    }
+                } else if (ticks > TIMEOUT) {
+                    w.source = null;
+                    w.problem = "Auktionshaus antwortet nicht";
+                    next(Step.OPEN_SHOP);
+                }
+                return;
+            }
+
+            case AFTER_CLICK:
+                if (ticks < 10) {
+                    return;
+                }
+                if (mc.currentScreen instanceof GenericContainerScreen g
+                        && "Auktionshaus".equals(w.source) && !title(g).contains("auction")) {
+                    say(mc, "Ein Bestätigungsfenster ist aufgegangen. Ich höre auf, damit nichts Falsches "
+                            + "passiert. Schalte die Bestätigung im Auktionshaus aus oder klicke selbst.", false);
+                    reset();
+                    return;
+                }
+                w.problem = null;
+                w.bought = true;
+                next(Step.OPEN_SHOP);
+                return;
+
+            default:
+                return;
+        }
+    }
+
+    private static void finishPhase(MinecraftClient mc) {
+        closeScreen(mc);
+        if (phase == Phase.PREVIEW) {
+            double total = 0;
+            int found = 0;
+            for (Want w : wants) {
+                if (w.source != null) {
+                    found++;
+                    if (w.price > 0) {
+                        total += w.price;
+                    }
+                }
+            }
+            if (found == 0) {
+                StringBuilder sb = new StringBuilder("Nichts davon gefunden: ");
+                for (int i = 0; i < wants.size(); i++) {
+                    sb.append(i > 0 ? ", " : "").append(wants.get(i).rule.fullName());
+                }
+                say(mc, sb.toString(), false);
+                reset();
+                return;
+            }
+            phase = Phase.ASK;
+            mc.setScreen(new BuyConfirmScreen(new ArrayList<>(wants), total));
+        } else if (phase == Phase.BUYING) {
+            int bought = 0;
+            StringBuilder skipped = new StringBuilder();
+            for (Want w : wants) {
+                if (w.bought) {
+                    bought++;
+                } else {
+                    skipped.append(skipped.length() > 0 ? ", " : "").append(w.rule.fullName());
+                }
+            }
+            say(mc, "Fertig: " + bought + " gekauft."
+                    + (skipped.length() > 0 ? " Ausgelassen: " + skipped : ""), false);
+            int l = layout;
+            reset();
+            Sorter.start(mc, l, false);
+        }
+    }
+}

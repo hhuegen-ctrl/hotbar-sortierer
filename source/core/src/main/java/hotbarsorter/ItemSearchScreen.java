@@ -105,8 +105,11 @@ public class ItemSearchScreen extends Screen {
     }
 
     private void pick(Entry e) {
+        MinecraftClient mc = MinecraftClient.getInstance();
         onPick.accept(e.item);
-        MinecraftClient.getInstance().setScreen(parent);
+        if (mc.currentScreen == this) {
+            mc.setScreen(parent);
+        }
     }
 
     @Override
