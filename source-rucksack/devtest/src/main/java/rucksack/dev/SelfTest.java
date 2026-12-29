@@ -443,6 +443,34 @@ public final class SelfTest {
             rucksack.Aircraft.backToNormal(fp);
             return a & b & c & step(rucksack.Aircraft.form(fp) == 0, "nochmal drücken schadet nicht");
         });
+        check("Fluegel: Gleit-Tick ohne Elytra stuerzt nicht ab (Haltbarkeits-Abzug)", () -> {
+            ServerPlayerEntity fp = FakePlayer.get(world);
+            fp.setAttached(rucksack.Upgrade.UNLOCKED, true);
+            fp.getInventory().clear();
+            fp.refreshPositionAndAngles(0.5, 250.0, 0.5, 0.0f, 0.0f);
+            fp.setHealth(fp.getMaxHealth());
+            rucksack.Aircraft.action(fp, 0);
+            rucksack.Aircraft.action(fp, 1);
+            boolean a = step(fp.isGliding(), "gleitet");
+            java.lang.reflect.Method tg = net.minecraft.entity.LivingEntity.class.getDeclaredMethod("tickGliding");
+            tg.setAccessible(true);
+            java.lang.reflect.Field gt = net.minecraft.entity.LivingEntity.class.getDeclaredField("glidingTicks");
+            gt.setAccessible(true);
+            String err = null;
+            try {
+                for (int i = 0; i < 60; i++) {
+                    gt.setInt(fp, i);
+                    tg.invoke(fp);
+                }
+            } catch (java.lang.reflect.InvocationTargetException ex) {
+                err = String.valueOf(ex.getCause());
+            }
+            boolean b = step(err == null, "kein Absturz beim Gleit-Tick: " + err);
+            boolean c = step(fp.isGliding(), "gleitet weiter");
+            rucksack.Aircraft.action(fp, 1);
+            rucksack.Aircraft.action(fp, 0);
+            return a & b & c;
+        });
         check("Fluggeraet: wenig Leben wird mal 5 genommen", () -> {
             ServerPlayerEntity fp = FakePlayer.get(world);
             fp.setAttached(rucksack.Upgrade.UNLOCKED, true);
