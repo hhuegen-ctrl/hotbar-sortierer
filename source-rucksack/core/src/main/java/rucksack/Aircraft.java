@@ -43,6 +43,7 @@ import net.minecraft.world.World;
  */
 public final class Aircraft {
     public static final Identifier GIANT_FLAG = Identifier.of("rucksackplus", "giant_flag");
+    public static final Identifier WINGS_FLAG = Identifier.of("rucksackplus", "wings_flag");
     public static final Identifier GIANT_HEALTH = Identifier.of("rucksackplus", "giant_health");
     public static final RegistryKey<World> POCKET = RegistryKey.of(RegistryKeys.WORLD, Identifier.of("rucksackplus", "pocket"));
     /**
@@ -237,17 +238,29 @@ public final class Aircraft {
     public static void setWings(ServerPlayerEntity p, boolean on) {
         setWingsInternal(p, on);
         p.setAttached(FORM, on ? 2 : 1);
-        msg(p, on ? "Flügel ausgeklappt: Du kannst fliegen." : "Flügel eingeklappt.", Formatting.AQUA);
+        if (on && !p.isOnGround()) {
+            p.startGliding();
+        }
+        msg(p, on ? "Flügel ausgeklappt: In der Luft Leertaste drücken, dann mit Raketen in der Hand fliegen." : "Flügel eingeklappt.", Formatting.AQUA);
     }
 
+    /**
+     * Fluegel: man fliegt wie mit einer Elytra (in der Luft Leertaste, dann Raketen in der Hand benutzen).
+     * Das Zeichen dafuer ist ein Eintrag mit Betrag 0 am Groessen-Attribut (wird zum Client uebertragen, der Mixin erlaubt dann das Gleiten).
+     */
     private static void setWingsInternal(ServerPlayerEntity p, boolean on) {
-        PlayerAbilities ab = p.getAbilities();
-        if (!p.isCreative() && !p.isSpectator()) {
-            ab.allowFlying = on;
-            ab.flying = on;
-            ab.setFlySpeed(on ? 0.12f : 0.05f);
-            p.sendAbilitiesUpdate();
+        EntityAttributeInstance scale = p.getAttributeInstance(EntityAttributes.SCALE);
+        if (scale != null) {
+            if (on) {
+                scale.overwritePersistentModifier(new EntityAttributeModifier(WINGS_FLAG, 0.0, EntityAttributeModifier.Operation.ADD_VALUE));
+            } else {
+                scale.removeModifier(WINGS_FLAG);
+            }
         }
+        if (!on && p.isGliding()) {
+            p.stopGliding();
+        }
+        setFlightOff(p);
     }
 
     // ---------------------------------------------------------------- Koerper
@@ -369,6 +382,13 @@ public final class Aircraft {
         ensureBox(pocket);
         ensureCockpit(pocket);
         removeBodyFlag(p); // innen wieder normale Hitbox, die 50 Herzen bleiben
+        EntityAttributeInstance sc = p.getAttributeInstance(EntityAttributes.SCALE);
+        if (sc != null) {
+            sc.removeModifier(WINGS_FLAG);
+        }
+        if (p.isGliding()) {
+            p.stopGliding();
+        }
         setFlightOff(p);
         p.setAttached(IN_BASE, true);
         p.teleport(pocket, ENTRY.x, ENTRY.y, ENTRY.z, java.util.Set.of(), 180.0f, 0.0f, true);

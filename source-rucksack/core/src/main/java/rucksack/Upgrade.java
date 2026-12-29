@@ -253,7 +253,7 @@ public final class Upgrade {
         p.sendMessage(Text.keybind("key.rucksackplus.transform").formatted(Formatting.YELLOW)
                 .append(Text.literal(" = normal ⇄ großer Käfer (5x5x3, 50 Herzen)").formatted(Formatting.WHITE)), false);
         p.sendMessage(Text.keybind("key.rucksackplus.wings").formatted(Formatting.YELLOW)
-                .append(Text.literal(" = Flügel aus-/einklappen (Käfer mit Flügeln, fliegen)").formatted(Formatting.WHITE)), false);
+                .append(Text.literal(" = Flügel aus-/einklappen (Käfer mit Flügeln, fliegen mit Raketen)").formatted(Formatting.WHITE)), false);
         p.sendMessage(Text.keybind("key.rucksackplus.base").formatted(Formatting.YELLOW)
                 .append(Text.literal(" = in die Basis (nur als großer Käfer); zurück über das Führerhaus").formatted(Formatting.WHITE)), false);
     }

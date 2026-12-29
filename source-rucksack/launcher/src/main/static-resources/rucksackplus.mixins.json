@@ -11,10 +11,13 @@
     "SlotMixin",
     "LabRecipeMixin",
     "PlayerDimensionsMixin",
-    "PocketNoSpawnMixin"
+    "PocketNoSpawnMixin",
+    "GlideMixin"
   ],
   "client": [
-    "InventoryScreenMixin"
+    "InventoryScreenMixin",
+    "HideGiantPlayerMixin",
+    "HideGiantHandMixin"
   ],
   "injectors": {
     "defaultRequire": 0

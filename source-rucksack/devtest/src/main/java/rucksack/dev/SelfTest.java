@@ -399,16 +399,24 @@ public final class SelfTest {
             boolean f = step(body != null && body.canHit() == false, "Koerper nicht angreifbar, solange man draussen ist");
             // Fluegel
             rucksack.Aircraft.action(fp, 1);
-            boolean g = step(rucksack.Aircraft.form(fp) == 2 && fp.getAbilities().allowFlying, "Fluegel: Flug erlaubt");
+            boolean g = step(rucksack.Aircraft.form(fp) == 2 && !fp.getAbilities().allowFlying && fp.isGliding(), "Fluegel: gleitet wie Elytra, kein Kreativ-Flug");
+            ItemStack rk = new ItemStack(Items.FIREWORK_ROCKET, 3);
+            rk.set(net.minecraft.component.DataComponentTypes.FIREWORKS, new net.minecraft.component.type.FireworksComponent(3, java.util.List.of()));
+            fp.setStackInHand(net.minecraft.util.Hand.MAIN_HAND, rk);
+            int rb = world.getEntitiesByType(net.minecraft.util.TypeFilter.instanceOf(net.minecraft.entity.projectile.FireworkRocketEntity.class), x -> true).size();
+            rk.use(world, fp, net.minecraft.util.Hand.MAIN_HAND);
+            int ra = world.getEntitiesByType(net.minecraft.util.TypeFilter.instanceOf(net.minecraft.entity.projectile.FireworkRocketEntity.class), x -> true).size();
+            boolean g2 = step(ra == rb + 1, "Rakete gibt Schub beim Gleiten: " + rb + " -> " + ra);
+            fp.setStackInHand(net.minecraft.util.Hand.MAIN_HAND, ItemStack.EMPTY);
             rucksack.Aircraft.action(fp, 1);
-            boolean h = step(rucksack.Aircraft.form(fp) == 1 && !fp.getAbilities().allowFlying, "Fluegel weg: kein Flug");
+            boolean h = step(rucksack.Aircraft.form(fp) == 1 && !fp.isGliding() && !fp.checkGliding(), "Fluegel weg: kein Gleiten");
             // zurueck
             fp.setHealth(50.0f);
             rucksack.Aircraft.action(fp, 0);
             boolean i2 = step(rucksack.Aircraft.form(fp) == 0 && fp.getMaxHealth() == 20.0f && fp.getHealth() == 10.0f, "zurueck: 50/5 = 10 HP: " + fp.getHealth());
             boolean j = step(Math.abs(fp.getBoundingBox().getLengthX() - normalW) < 0.01 && !fp.hasStatusEffect(net.minecraft.entity.effect.StatusEffects.INVISIBILITY), "normal gross und sichtbar");
             boolean k = step(rucksack.Aircraft.findBody(server, body == null ? null : body.getUuid()) == null, "Koerper entfernt");
-            return a & b & c & d & e & f & g & h & i2 & j & k;
+            return a & b & c & d & e & f & g & g2 & h & i2 & j & k;
         });
         check("Fluggeraet: Menue-Knopf zurueck zum normalen Spieler (auch mit Fluegeln)", () -> {
             ServerPlayerEntity fp = FakePlayer.get(world);
@@ -419,7 +427,7 @@ public final class SelfTest {
             rucksack.Aircraft.action(fp, 1);
             boolean a = step(rucksack.Aircraft.form(fp) == 2, "Form 2 vorbereitet");
             rucksack.Aircraft.backToNormal(fp);
-            boolean b = step(rucksack.Aircraft.form(fp) == 0 && fp.getMaxHealth() == 20.0f && !fp.getAbilities().allowFlying, "wieder normal, kein Flug");
+            boolean b = step(rucksack.Aircraft.form(fp) == 0 && fp.getMaxHealth() == 20.0f && !fp.isGliding() && !fp.checkGliding(), "wieder normal, kein Gleiten");
             boolean c = step(Math.abs(fp.getBoundingBox().getLengthX() - 0.6) < 0.01, "normale Hitbox");
             rucksack.Aircraft.backToNormal(fp);
             return a & b & c & step(rucksack.Aircraft.form(fp) == 0, "nochmal drücken schadet nicht");
