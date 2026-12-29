@@ -40,15 +40,17 @@ public final class ModItems {
     /** Ein Werkzeug fuer alles: Schwert, Spitzhacke, Axt, Schaufel und Hacke in einem. Haelt doppelt so lange. */
     private static Item.Settings multi(ToolMaterial m, boolean fireproof) {
         RegistryEntryLookup<Block> l = Registries.createEntryLookup(Registries.BLOCK);
+        final float bonus = 1.10f; // Multitool baut alles 10 % schneller als das Einzelwerkzeug der gleichen Stufe
+        final float sp = m.speed() * bonus;
         List<Rule> rules = List.of(
                 Rule.ofNeverDropping(l.getOrThrow(m.incorrectBlocksForDrops())),
-                Rule.ofAlwaysDropping(RegistryEntryList.of(Blocks.COBWEB.getRegistryEntry()), 15.0f),
+                Rule.ofAlwaysDropping(RegistryEntryList.of(Blocks.COBWEB.getRegistryEntry()), 15.0f * bonus),
                 Rule.of(l.getOrThrow(BlockTags.SWORD_INSTANTLY_MINES), Float.MAX_VALUE),
-                Rule.ofAlwaysDropping(l.getOrThrow(BlockTags.PICKAXE_MINEABLE), m.speed()),
-                Rule.ofAlwaysDropping(l.getOrThrow(BlockTags.AXE_MINEABLE), m.speed()),
-                Rule.ofAlwaysDropping(l.getOrThrow(BlockTags.SHOVEL_MINEABLE), m.speed()),
-                Rule.ofAlwaysDropping(l.getOrThrow(BlockTags.HOE_MINEABLE), m.speed()),
-                Rule.of(l.getOrThrow(BlockTags.SWORD_EFFICIENT), 1.5f));
+                Rule.ofAlwaysDropping(l.getOrThrow(BlockTags.PICKAXE_MINEABLE), sp),
+                Rule.ofAlwaysDropping(l.getOrThrow(BlockTags.AXE_MINEABLE), sp),
+                Rule.ofAlwaysDropping(l.getOrThrow(BlockTags.SHOVEL_MINEABLE), sp),
+                Rule.ofAlwaysDropping(l.getOrThrow(BlockTags.HOE_MINEABLE), sp),
+                Rule.of(l.getOrThrow(BlockTags.SWORD_EFFICIENT), 1.5f * bonus));
         Item.Settings s = new Item.Settings().sword(m, 3.0f, -2.4f)
                 .maxDamage(m.durability() * 2)
                 .component(DataComponentTypes.TOOL, new ToolComponent(rules, 1.0f, 1, true));

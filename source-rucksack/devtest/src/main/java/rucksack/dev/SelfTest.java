@@ -230,6 +230,25 @@ public final class SelfTest {
             boolean eff = reg.getOrThrow(Enchantments.EFFICIENCY).value().isAcceptableItem(m);
             return step(t, "Tags") & step(silk && fort, "Behutsamkeit/Glueck") & step(sharp && eff, "Schaerfe/Effizienz");
         });
+        check("Multitool: 10 % schneller als das Einzelwerkzeug der gleichen Stufe", () -> {
+            Object[][] t = {
+                { rucksack.ModItems.MULTITOOL_IRON, Items.IRON_PICKAXE, Items.IRON_AXE, Items.IRON_SHOVEL, Items.IRON_HOE },
+                { rucksack.ModItems.MULTITOOL_DIAMOND, Items.DIAMOND_PICKAXE, Items.DIAMOND_AXE, Items.DIAMOND_SHOVEL, Items.DIAMOND_HOE },
+                { rucksack.ModItems.MULTITOOL_NETHERITE, Items.NETHERITE_PICKAXE, Items.NETHERITE_AXE, Items.NETHERITE_SHOVEL, Items.NETHERITE_HOE } };
+            net.minecraft.block.BlockState[] b = { Blocks.STONE.getDefaultState(), Blocks.OAK_LOG.getDefaultState(), Blocks.DIRT.getDefaultState(), Blocks.HAY_BLOCK.getDefaultState() };
+            boolean ok = true;
+            for (Object[] r : t) {
+                float multi = ((net.minecraft.item.Item) r[0]).getDefaultStack().getMiningSpeedMultiplier(b[0]);
+                for (int i = 0; i < 4; i++) {
+                    float single = ((net.minecraft.item.Item) r[i + 1]).getDefaultStack().getMiningSpeedMultiplier(b[i]);
+                    float mm = ((net.minecraft.item.Item) r[0]).getDefaultStack().getMiningSpeedMultiplier(b[i]);
+                    boolean good = Math.abs(mm / single - 1.1f) < 0.01f;
+                    System.out.println("[SELFTEST]   " + r[0] + " " + b[i].getBlock().getName().getString() + ": " + mm + " vs " + single + (good ? "" : "  <-- ABWEICHUNG"));
+                    ok &= good;
+                }
+            }
+            return ok;
+        });
         check("Items: Rezepte vorhanden", () -> {
             var rm = server.getRecipeManager();
             int n = 0;
