@@ -75,6 +75,7 @@ public class LabHologramRenderer implements BlockEntityRenderer<LabTableEntity, 
         st.displayName = null;
         st.nameLabelPos = null;
         st.onFire = false;
+        HoloLook.hideHeldItems(st);
         float t = w.getTime() + tick;
         if (st instanceof LivingEntityRenderState ls) {
             ls.bodyYaw = 180.0f + (t * 3.0f) % 360.0f;

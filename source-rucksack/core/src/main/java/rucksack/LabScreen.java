@@ -87,6 +87,7 @@ public class LabScreen extends Screen {
         st.light = 15728880;
         st.shadowPieces.clear();
         st.outlineColor = 0;
+        HoloLook.hideHeldItems(st);
         if (st instanceof LivingEntityRenderState ls) {
             ls.bodyYaw = 180.0f + angle;
             ls.relativeHeadYaw = 0.0f;
