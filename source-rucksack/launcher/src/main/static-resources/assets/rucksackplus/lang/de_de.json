@@ -6,5 +6,9 @@
   "item.rucksackplus.sickle_diamond": "Diamant-Sichel",
   "item.rucksackplus.multitool_netherite": "Netherit-Multitool",
   "item.rucksackplus.sickle_netherite": "Netherit-Sichel",
-  "key.rucksackplus.toggle": "Multitool umschalten (Behutsamkeit/Glück)"
+  "key.rucksackplus.toggle": "Multitool umschalten (Behutsamkeit/Glück)",
+  "block.rucksackplus.lab_table": "Labortisch",
+  "item.rucksackplus.lab_room": "Laborraum",
+  "rucksackplus.lab.table": "Der Labortisch hat noch keine Funktion.",
+  "rucksackplus.lab.nospace": "Hier ist nicht genug Platz für den Laborraum (5x5, 3 hoch)."
 }

@@ -249,6 +249,45 @@ public final class SelfTest {
             }
             return ok;
         });
+        check("Labortisch: Rezept braucht 4 verschiedene Fleischsorten, Laborraum-Rezept", () -> {
+            var rm = server.getRecipeManager();
+            var key = RegistryKey.of(RegistryKeys.RECIPE, Identifier.of("rucksackplus", "lab_table"));
+            var rec = rm.get(key).orElseThrow().value();
+            java.util.function.BiFunction<ItemStack[], Boolean, Boolean> m = (meats, ignored) -> {
+                List<ItemStack> g = new ArrayList<>();
+                ItemStack d = new ItemStack(Items.DIAMOND_BLOCK);
+                ItemStack e = new ItemStack(Items.ENCHANTING_TABLE);
+                g.add(d.copy()); g.add(meats[0]); g.add(d.copy());
+                g.add(meats[1]); g.add(e); g.add(meats[2]);
+                g.add(d.copy()); g.add(meats[3]); g.add(d.copy());
+                return ((net.minecraft.recipe.CraftingRecipe) rec).matches(net.minecraft.recipe.input.CraftingRecipeInput.create(3, 3, g), world);
+            };
+            boolean four = m.apply(new ItemStack[] { new ItemStack(Items.BEEF), new ItemStack(Items.PORKCHOP), new ItemStack(Items.CHICKEN), new ItemStack(Items.COOKED_COD) }, false);
+            boolean dup = m.apply(new ItemStack[] { new ItemStack(Items.BEEF), new ItemStack(Items.BEEF), new ItemStack(Items.CHICKEN), new ItemStack(Items.COOKED_COD) }, false);
+            boolean notMeat = m.apply(new ItemStack[] { new ItemStack(Items.BEEF), new ItemStack(Items.PORKCHOP), new ItemStack(Items.CHICKEN), new ItemStack(Items.APPLE) }, false);
+            var rk2 = RegistryKey.of(RegistryKeys.RECIPE, Identifier.of("rucksackplus", "lab_room"));
+            boolean roomRec = rm.get(rk2).isPresent();
+            boolean res = ((net.minecraft.recipe.CraftingRecipe) rec).craft(net.minecraft.recipe.input.CraftingRecipeInput.create(3, 3, java.util.Collections.nCopies(9, new ItemStack(Items.STONE))), world.getRegistryManager()).isOf(rucksack.ModBlocks.LAB_TABLE_ITEM);
+            return step(four, "4 verschiedene -> passt") & step(!dup, "doppelte Sorte -> passt nicht") & step(!notMeat, "kein Fleisch -> passt nicht") & step(roomRec, "Laborraum-Rezept") & step(res, "Ergebnis Labortisch");
+        });
+        check("Laborraum: baut 5x5, 3 hoch, Tuer, Labortisch in der Mitte, braucht Platz", () -> {
+            net.minecraft.util.math.BlockPos c = new net.minecraft.util.math.BlockPos(100, 100, 100);
+            for (int x = -3; x <= 3; x++) for (int y = -1; y <= 4; y++) for (int z = -3; z <= 3; z++)
+                world.setBlockState(c.add(x, y, z), y == -1 ? Blocks.STONE.getDefaultState() : Blocks.AIR.getDefaultState());
+            boolean space = rucksack.LabRoomItem.hasSpace(world, c);
+            world.setBlockState(c.add(1, 1, 1), Blocks.STONE.getDefaultState());
+            boolean blocked = !rucksack.LabRoomItem.hasSpace(world, c);
+            world.setBlockState(c.add(1, 1, 1), Blocks.AIR.getDefaultState());
+            rucksack.LabRoomItem.build(world, c, net.minecraft.util.math.Direction.SOUTH);
+            boolean table = world.getBlockState(c).isOf(rucksack.ModBlocks.LAB_TABLE);
+            boolean doorOpen = world.getBlockState(c.add(0, 0, 2)).isAir() && world.getBlockState(c.add(0, 1, 2)).isAir();
+            boolean wallN = world.getBlockState(c.add(0, 0, -2)).isOf(Blocks.QUARTZ_BRICKS) && world.getBlockState(c.add(0, 1, -2)).isOf(Blocks.GLASS);
+            boolean roof = world.getBlockState(c.add(-2, 2, 2)).isOf(Blocks.SMOOTH_QUARTZ) && world.getBlockState(c.up(2)).isOf(Blocks.SEA_LANTERN);
+            boolean outside = world.getBlockState(c.add(3, 0, 0)).isAir() && world.getBlockState(c.add(0, 3, 0)).isAir();
+            boolean inside = world.getBlockState(c.add(1, 0, 1)).isAir() && world.getBlockState(c.add(1, 1, -1)).isAir();
+            return step(space, "Platz erkannt") & step(blocked, "Hindernis erkannt") & step(table, "Labortisch Mitte") & step(doorOpen, "Tuer offen") & step(wallN, "Wand+Fenster")
+                    & step(roof, "Dach+Lampe") & step(outside, "nichts ausserhalb") & step(inside, "Innenraum frei");
+        });
         check("Items: Rezepte vorhanden", () -> {
             var rm = server.getRecipeManager();
             int n = 0;

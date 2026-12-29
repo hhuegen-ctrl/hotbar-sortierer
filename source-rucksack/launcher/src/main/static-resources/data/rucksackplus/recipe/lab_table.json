@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "DMD",
+    "MEM",
+    "DMD"
+  ],
+  "key": {
+    "D": "minecraft:diamond_block",
+    "M": "#rucksackplus:meats",
+    "E": "minecraft:enchanting_table"
+  },
+  "result": {
+    "id": "rucksackplus:lab_table"
+  }
+}

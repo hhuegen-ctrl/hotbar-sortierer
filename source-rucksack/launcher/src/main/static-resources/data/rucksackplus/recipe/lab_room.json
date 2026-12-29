@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "DDD",
+    "DLD",
+    "DDD"
+  ],
+  "key": {
+    "D": "minecraft:diamond_block",
+    "L": "rucksackplus:lab_table"
+  },
+  "result": {
+    "id": "rucksackplus:lab_room"
+  }
+}

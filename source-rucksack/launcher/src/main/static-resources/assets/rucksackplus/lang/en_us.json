@@ -6,5 +6,9 @@
   "item.rucksackplus.sickle_diamond": "Diamond Sickle",
   "item.rucksackplus.multitool_netherite": "Netherite Multitool",
   "item.rucksackplus.sickle_netherite": "Netherite Sickle",
-  "key.rucksackplus.toggle": "Switch multitool (Silk Touch/Fortune)"
+  "key.rucksackplus.toggle": "Switch multitool (Silk Touch/Fortune)",
+  "block.rucksackplus.lab_table": "Laboratory Table",
+  "item.rucksackplus.lab_room": "Laboratory Room",
+  "rucksackplus.lab.table": "The lab table has no function yet.",
+  "rucksackplus.lab.nospace": "Not enough space for the lab room (5x5, 3 high)."
 }

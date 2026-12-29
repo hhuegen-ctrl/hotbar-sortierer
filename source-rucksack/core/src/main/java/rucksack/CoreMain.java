@@ -23,6 +23,7 @@ public final class CoreMain {
             return;
         }
         Backpack.init();
+        ModBlocks.init();
         ModItems.init();
         SickleHarvest.init();
         ModeSwitch.init();
