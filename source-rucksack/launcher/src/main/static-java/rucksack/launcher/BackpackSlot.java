@@ -5,20 +5,20 @@ import net.minecraft.inventory.Inventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.screen.slot.Slot;
 
-/** Ein Rucksack-Platz: erst nutzbar, wenn seine Reihe freigeschaltet ist. */
+/** Ein Rucksack-Platz: erst nutzbar, wenn seine Spaltengruppe freigeschaltet ist. */
 public class BackpackSlot extends Slot {
     private final PlayerEntity owner;
-    private final int row;
+    private final int group;
 
-    public BackpackSlot(Inventory inv, int index, int x, int y, int row, PlayerEntity owner) {
+    public BackpackSlot(Inventory inv, int index, int x, int y, int group, PlayerEntity owner) {
         super(inv, index, x, y);
-        this.row = row;
+        this.group = group;
         this.owner = owner;
     }
 
     @Override
     public boolean isEnabled() {
-        return row < Backpack.level(owner);
+        return group < Backpack.level(owner);
     }
 
     @Override

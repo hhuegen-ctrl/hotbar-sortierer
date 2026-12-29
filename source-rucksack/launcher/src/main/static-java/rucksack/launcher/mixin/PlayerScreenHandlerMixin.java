@@ -13,7 +13,7 @@ import rucksack.launcher.Backpack;
 import rucksack.launcher.BackpackInv;
 import rucksack.launcher.BackpackSlot;
 
-/** Haengt die 18 Rucksack-Plaetze (Slot 46 bis 63) an das normale Inventar. */
+/** Haengt die 18 Rucksack-Plaetze (Slot 46 bis 63) rechts neben die drei Inventar-Reihen. */
 @Mixin(PlayerScreenHandler.class)
 public abstract class PlayerScreenHandlerMixin extends ScreenHandler {
     protected PlayerScreenHandlerMixin() {
@@ -24,9 +24,10 @@ public abstract class PlayerScreenHandlerMixin extends ScreenHandler {
             at = @At("TAIL"))
     private void rucksackplus$addSlots(PlayerInventory inventory, boolean onServer, PlayerEntity owner, CallbackInfo ci) {
         BackpackInv inv = new BackpackInv(owner);
-        for (int row = 0; row < Backpack.EXTRA_ROWS; row++) {
-            for (int col = 0; col < 9; col++) {
-                this.addSlot(new BackpackSlot(inv, row * 9 + col, 8 + col * 18, 174 + row * 18, row, owner));
+        for (int row = 0; row < Backpack.ROWS; row++) {
+            for (int col = 0; col < Backpack.COLS; col++) {
+                this.addSlot(new BackpackSlot(inv, row * Backpack.COLS + col, 170 + col * 18, 84 + row * 18,
+                        col / Backpack.COLS_PER_LEVEL, owner));
             }
         }
     }

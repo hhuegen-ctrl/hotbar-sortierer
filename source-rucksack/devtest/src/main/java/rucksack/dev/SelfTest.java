@@ -145,7 +145,7 @@ public final class SelfTest {
         });
 
         // ----- Rucksack -----
-        check("Rucksack: 18 Zusatz-Plaetze im Inventar, Reihen erst nach Ausbau offen", () -> {
+        check("Rucksack: 18 Zusatz-Plaetze im Inventar, Spalten erst nach Ausbau offen", () -> {
             ServerPlayerEntity fp = FakePlayer.get(world);
             Backpack.setLevel(fp, 0);
             PlayerScreenHandler h = fp.playerScreenHandler;
@@ -156,7 +156,7 @@ public final class SelfTest {
                 return false;
             }
             Backpack.setLevel(fp, 1);
-            if (!step(h.getSlot(46).isEnabled() && h.getSlot(54).isEnabled() && !h.getSlot(55).isEnabled(), "Reihe 1 offen")) {
+            if (!step(h.getSlot(46).isEnabled() && h.getSlot(48).isEnabled() && !h.getSlot(49).isEnabled(), "erste 3 Spalten offen")) {
                 return false;
             }
             Backpack.setLevel(fp, 2);
@@ -183,7 +183,7 @@ public final class SelfTest {
             h.getSlot(46).setStack(ItemStack.EMPTY);
             return step(kept, "Inhalt bleibt in neuem Fenster");
         });
-        check("Rucksack: Ausbau kostet 10 Level, zwei Reihen sind das Maximum", () -> {
+        check("Rucksack: Ausbau kostet 10 Level, zwei Ausbauten sind das Maximum", () -> {
             ServerPlayerEntity fp = FakePlayer.get(world);
             Backpack.setLevel(fp, 0);
             fp.setExperienceLevel(25);

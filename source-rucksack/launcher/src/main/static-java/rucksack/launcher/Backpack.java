@@ -22,11 +22,15 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.ItemScatterer;
 import net.minecraft.world.rule.GameRules;
 
-/** Rucksack: zwei Zusatz-Reihen im normalen Inventar (E), per Level freischaltbar. */
+/** Rucksack: das Inventar (E) wird breiter, pro Ausbau kommen 3 Spalten dazu (3 Reihen x 3 Spalten = 9 Plaetze). */
 public final class Backpack {
+    /** Anzahl Ausbaustufen. */
     public static final int EXTRA_ROWS = 2;
+    public static final int COLS_PER_LEVEL = 3;
+    public static final int ROWS = 3;
     public static final int COST_LEVELS = 10;
-    public static final int SLOTS = EXTRA_ROWS * 9;
+    public static final int COLS = EXTRA_ROWS * COLS_PER_LEVEL;
+    public static final int SLOTS = ROWS * COLS;
 
     public static AttachmentType<Integer> LEVEL;
     public static AttachmentType<List<ItemStack>> CONTENTS;
@@ -95,14 +99,14 @@ public final class Backpack {
         }
         boolean free = p.isCreative();
         if (!free && p.experienceLevel < COST_LEVELS) {
-            p.sendMessage(Text.literal("Du brauchst " + COST_LEVELS + " Level für die nächste Reihe."), true);
+            p.sendMessage(Text.literal("Du brauchst " + COST_LEVELS + " Level für den nächsten Ausbau."), true);
             return false;
         }
         if (!free) {
             p.addExperienceLevels(-COST_LEVELS);
         }
         setLevel(p, level + 1);
-        p.sendMessage(Text.literal("Rucksack ausgebaut: jetzt " + (3 + level + 1) + " Reihen!"), true);
+        p.sendMessage(Text.literal("Rucksack ausgebaut: jetzt " + (9 + COLS_PER_LEVEL * (level + 1)) + " Plätze pro Reihe!"), true);
         p.playSound(SoundEvents.ENTITY_PLAYER_LEVELUP, 1.0f, 1.0f);
         return true;
     }
