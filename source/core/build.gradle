@@ -23,3 +23,10 @@ java {
     sourceCompatibility = JavaVersion.VERSION_21
     targetCompatibility = JavaVersion.VERSION_21
 }
+
+processResources {
+    inputs.property "version", project.version
+    filesMatching("hotbarsorter-version.txt") {
+        expand "version": project.version
+    }
+}

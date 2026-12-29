@@ -120,7 +120,14 @@ public class SorterScreen extends Screen {
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         super.render(context, mouseX, mouseY, delta);
         int cx = width / 2;
-        context.drawCenteredTextWithShadow(textRenderer, title, cx, 10, 0xFFFFFF);
+        context.drawCenteredTextWithShadow(textRenderer,
+                Text.literal("Hotbar-Sortierer  Version " + VersionInfo.current()), cx, 8, 0xFFFFFF);
+        String pending = VersionInfo.pending();
+        if (pending != null) {
+            context.drawCenteredTextWithShadow(textRenderer,
+                    Text.literal("Neue Version " + pending + " ist geladen und gilt nach einem Neustart des Spiels."),
+                    cx, 18, 0x55FF55);
+        }
         SorterConfig cfg = SorterConfig.get();
         int hovered = -1;
         for (int i = 0; i < slotButtons.size(); i++) {
