@@ -45,13 +45,16 @@ public final class Aircraft {
     public static final Identifier GIANT_FLAG = Identifier.of("rucksackplus", "giant_flag");
     public static final Identifier GIANT_HEALTH = Identifier.of("rucksackplus", "giant_health");
     public static final RegistryKey<World> POCKET = RegistryKey.of(RegistryKeys.WORLD, Identifier.of("rucksackplus", "pocket"));
-    /** Baubereich der Basis: 100 x 100 x 100 (x 0..99, z 0..99, y 64..163; darunter der Boden). */
+    /**
+     * Baubereich der Basis: 100 x 100 x 100 (x 0..99, z 0..99, y 140..239), ganz oben in der Dimension.
+     * Drumherum steht ein Bedrock-Kasten (Boden y=139, Decke y=240, Waende bei -1 und 100). Sonst ist die Dimension leer (Void-Biom).
+     */
     public static final int B_MIN = 0;
     public static final int B_MAX = 99;
-    public static final int Y_MIN = 1;
-    public static final int Y_MAX = 163;
-    public static final BlockPos COCKPIT_POS = new BlockPos(50, 64, 48);
-    public static final Vec3d ENTRY = new Vec3d(50.5, 64.0, 53.5);
+    public static final int Y_MIN = 140;
+    public static final int Y_MAX = 239;
+    public static final BlockPos COCKPIT_POS = new BlockPos(50, 141, 48);
+    public static final Vec3d ENTRY = new Vec3d(50.5, 140.0, 53.5);
 
     public static AttachmentType<Integer> FORM;
     public static AttachmentType<Boolean> IN_BASE;
@@ -74,6 +77,7 @@ public final class Aircraft {
         PayloadTypeRegistry.playC2S().register(FormActionPayload.ID, FormActionPayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(FormActionPayload.ID, (payload, ctx) -> action(ctx.player(), payload.action()));
         ServerTickEvents.END_SERVER_TICK.register(Aircraft::tick);
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTED.register(Aircraft::keepLoaded);
         ServerPlayerEvents.AFTER_RESPAWN.register((old, now, alive) -> {
             if (!alive) {
                 discardBody(old.getEntityWorld().getServer(), bodyUuid(old));
@@ -297,6 +301,10 @@ public final class Aircraft {
             }
             p.fallDistance = 0.0;
             if (inBase(p)) {
+                ServerWorld pw = server.getWorld(POCKET);
+                if (pw != null && p.getEntityWorld() == pw) {
+                    ensureBox(pw);
+                }
                 clampToBase(p);
                 continue;
             }
@@ -324,7 +332,7 @@ public final class Aircraft {
         }
         double x = Math.max(B_MIN + 0.5, Math.min(B_MAX + 0.5, p.getX()));
         double z = Math.max(B_MIN + 0.5, Math.min(B_MAX + 0.5, p.getZ()));
-        double y = Math.max(Y_MIN + 0.0, Math.min(Y_MAX + 1.0, p.getY()));
+        double y = Math.max(Y_MIN + 0.0, Math.min(Y_MAX - 2.0, p.getY()));
         if (x != p.getX() || z != p.getZ() || y != p.getY()) {
             p.teleport(p.getEntityWorld(), x, y, z, java.util.Set.of(), p.getYaw(), p.getPitch(), false);
             msg(p, "Das ist die Grenze deiner Basis (100 x 100 x 100).", Formatting.YELLOW);
@@ -357,6 +365,8 @@ public final class Aircraft {
             body.setWings(form(p) == 2);
         }
         p.setAttached(BODY_POS, p.getEntityWorld().getRegistryKey().getValue() + ";" + p.getX() + ";" + p.getY() + ";" + p.getZ() + ";" + p.getYaw());
+        keepLoaded(server);
+        ensureBox(pocket);
         ensureCockpit(pocket);
         removeBodyFlag(p); // innen wieder normale Hitbox, die 50 Herzen bleiben
         setFlightOff(p);
@@ -419,6 +429,46 @@ public final class Aircraft {
         msg(p, "Du steuerst wieder deinen großen Körper.", Formatting.GOLD);
     }
 
+    /** Haelt den ganzen Bedrock-Kasten (Chunks -1..6) dauerhaft geladen, auch wenn niemand dort ist. */
+    public static void keepLoaded(MinecraftServer server) {
+        ServerWorld pocket = server.getWorld(POCKET);
+        if (pocket == null) {
+            return;
+        }
+        for (int cx = -1; cx <= 6; cx++) {
+            for (int cz = -1; cz <= 6; cz++) {
+                pocket.setChunkForced(cx, cz, true);
+            }
+        }
+    }
+
+    /** Baut den Bedrock-Kasten um den Baubereich, falls er noch fehlt (innen bleibt alles frei). */
+    public static void ensureBox(ServerWorld w) {
+        BlockPos a = new BlockPos(B_MIN - 1, Y_MIN - 1, B_MIN - 1);
+        BlockPos b = new BlockPos(B_MAX + 1, Y_MAX + 1, B_MAX + 1);
+        if (w.getBlockState(a).isOf(Blocks.BEDROCK) && w.getBlockState(b).isOf(Blocks.BEDROCK)
+                && w.getBlockState(new BlockPos(B_MIN - 1, (Y_MIN + Y_MAX) / 2, 50)).isOf(Blocks.BEDROCK)) {
+            return;
+        }
+        net.minecraft.block.BlockState bed = Blocks.BEDROCK.getDefaultState();
+        int flags = net.minecraft.block.Block.NOTIFY_LISTENERS;
+        BlockPos.Mutable m = new BlockPos.Mutable();
+        for (int x = a.getX(); x <= b.getX(); x++) {
+            for (int z = a.getZ(); z <= b.getZ(); z++) {
+                w.setBlockState(m.set(x, a.getY(), z), bed, flags);
+                w.setBlockState(m.set(x, b.getY(), z), bed, flags);
+            }
+        }
+        for (int y = a.getY() + 1; y < b.getY(); y++) {
+            for (int t = a.getX(); t <= b.getX(); t++) {
+                w.setBlockState(m.set(t, y, a.getZ()), bed, flags);
+                w.setBlockState(m.set(t, y, b.getZ()), bed, flags);
+                w.setBlockState(m.set(a.getX(), y, t), bed, flags);
+                w.setBlockState(m.set(b.getX(), y, t), bed, flags);
+            }
+        }
+    }
+
     /** Baut beim ersten Betreten das Fuehrerhaus: kleine Plattform mit dem Cockpit-Block, den man nicht abbauen kann. */
     public static void ensureCockpit(ServerWorld w) {
         if (w.getBlockState(COCKPIT_POS).isOf(ModBlocks.COCKPIT)) {
@@ -442,6 +492,11 @@ public final class Aircraft {
             }
         }
         w.setBlockState(COCKPIT_POS.add(0, 3, 0), Blocks.SEA_LANTERN.getDefaultState());
+        for (int dx = -2; dx <= 2; dx += 4) {
+            for (int dz = -2; dz <= 2; dz += 4) {
+                w.setBlockState(COCKPIT_POS.add(dx, -1, dz), Blocks.SEA_LANTERN.getDefaultState());
+            }
+        }
         w.setBlockState(COCKPIT_POS, ModBlocks.COCKPIT.getDefaultState());
     }
 }

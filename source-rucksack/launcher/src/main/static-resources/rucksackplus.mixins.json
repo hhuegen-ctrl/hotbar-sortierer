@@ -10,7 +10,8 @@
     "PlayerScreenHandlerMixin",
     "SlotMixin",
     "LabRecipeMixin",
-    "PlayerDimensionsMixin"
+    "PlayerDimensionsMixin",
+    "PocketNoSpawnMixin"
   ],
   "client": [
     "InventoryScreenMixin"

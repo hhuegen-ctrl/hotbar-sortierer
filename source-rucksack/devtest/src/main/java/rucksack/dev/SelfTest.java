@@ -461,16 +461,32 @@ public final class SelfTest {
             boolean c = step(Math.abs(fp.getBoundingBox().getLengthX() - 0.6) < 0.01 && Math.abs(fp.getBoundingBox().getLengthY() - 1.8) < 0.01, "in der Basis normale Hitbox");
             boolean d = step(fp.getMaxHealth() == 100.0f, "50 Herzen bleiben in der Basis");
             boolean e = step(pocket.getBlockState(rucksack.Aircraft.COCKPIT_POS).isOf(rucksack.ModBlocks.COCKPIT), "Fuehrerhaus gebaut");
-            boolean f = step(pocket.getBlockState(new net.minecraft.util.math.BlockPos(50, 62, 53)).isSolid(), "Boden unter dem Eingang");
+            boolean f = step(pocket.getBlockState(new net.minecraft.util.math.BlockPos(50, 139, 53)).isOf(net.minecraft.block.Blocks.BEDROCK), "Bedrock-Boden unter dem Eingang");
             rucksack.FluggeraetEntity body = rucksack.Aircraft.findBody(server, rucksack.Aircraft.bodyUuid(fp));
             boolean g = step(body != null && body.canHit() && body.isInBase(), "Koerper draussen ist angreifbar");
             float hp = fp.getHealth();
             // der Test-Spieler ist unverwundbar, deshalb pruefen wir nur, dass der Schlag weitergeleitet wird
             boolean h = step(rucksack.FluggeraetEntity.forward(fp, world.getDamageSources().generic(), 10.0f), "Schaden am Koerper wird an den Spieler weitergeleitet");
+            // Bedrock-Kasten, Void-Biom, dauerhaft geladen
+            net.minecraft.block.Block BED = net.minecraft.block.Blocks.BEDROCK;
+            boolean b1 = step(pocket.getBlockState(new net.minecraft.util.math.BlockPos(-1, 139, -1)).isOf(BED) && pocket.getBlockState(new net.minecraft.util.math.BlockPos(100, 240, 100)).isOf(BED), "Kasten-Ecken aus Bedrock");
+            boolean b2 = step(pocket.getBlockState(new net.minecraft.util.math.BlockPos(-1, 200, 50)).isOf(BED) && pocket.getBlockState(new net.minecraft.util.math.BlockPos(100, 200, 50)).isOf(BED) && pocket.getBlockState(new net.minecraft.util.math.BlockPos(50, 200, -1)).isOf(BED) && pocket.getBlockState(new net.minecraft.util.math.BlockPos(50, 200, 100)).isOf(BED), "vier Waende");
+            boolean b3 = step(pocket.getBlockState(new net.minecraft.util.math.BlockPos(50, 240, 50)).isOf(BED) && pocket.getBlockState(new net.minecraft.util.math.BlockPos(50, 239, 50)).isAir() && pocket.getBlockState(new net.minecraft.util.math.BlockPos(0, 140, 0)).isAir(), "Decke Bedrock, innen frei");
+            boolean b4 = true;
+            // natuerliches Spawnen ist in der Basis abgeschaltet (auch wenn das Biom in alten Chunks noch Wiese ist)
+            int before = pocket.getEntitiesByType(net.minecraft.util.TypeFilter.instanceOf(net.minecraft.entity.mob.MobEntity.class), mob -> true).size();
+            for (int n = 0; n < 200; n++) {
+                for (net.minecraft.entity.SpawnGroup sg : net.minecraft.entity.SpawnGroup.values()) {
+                    net.minecraft.world.SpawnHelper.spawnEntitiesInChunk(sg, pocket, new net.minecraft.util.math.BlockPos(50, 140, 50));
+                }
+            }
+            int after = pocket.getEntitiesByType(net.minecraft.util.TypeFilter.instanceOf(net.minecraft.entity.mob.MobEntity.class), mob -> true).size();
+            b4 = step(after == before, "keine Mobs spawnen von selbst in der Basis (" + before + " -> " + after + ")");
+            boolean b5 = step(pocket.getForcedChunks().size() >= 64 && pocket.getForcedChunks().contains(net.minecraft.util.math.ChunkPos.toLong(0, 0)) && pocket.getForcedChunks().contains(net.minecraft.util.math.ChunkPos.toLong(6, 6)) && pocket.getForcedChunks().contains(net.minecraft.util.math.ChunkPos.toLong(-1, -1)), "64 Chunks dauerhaft geladen: " + pocket.getForcedChunks().size());
             // Rand: ausserhalb 0..99 wird zurueckgesetzt
-            fp.refreshPositionAndAngles(150.0, 70.0, 50.0, 0.0f, 0.0f);
-            boolean i = step(!rucksack.Aircraft.inside(new net.minecraft.util.math.BlockPos(150, 70, 50)) && rucksack.Aircraft.inside(new net.minecraft.util.math.BlockPos(99, 163, 0)) && !rucksack.Aircraft.inside(new net.minecraft.util.math.BlockPos(50, 164, 50)), "Grenzen 100x100x100");
-            fp.refreshPositionAndAngles(50.5, 64.0, 53.5, 0.0f, 0.0f);
+            fp.refreshPositionAndAngles(150.0, 150.0, 50.0, 0.0f, 0.0f);
+            boolean i = step(!rucksack.Aircraft.inside(new net.minecraft.util.math.BlockPos(150, 150, 50)) && rucksack.Aircraft.inside(new net.minecraft.util.math.BlockPos(99, 239, 0)) && !rucksack.Aircraft.inside(new net.minecraft.util.math.BlockPos(50, 240, 50)) && !rucksack.Aircraft.inside(new net.minecraft.util.math.BlockPos(50, 139, 50)), "Grenzen 100x100x100");
+            fp.refreshPositionAndAngles(50.5, 140.0, 53.5, 0.0f, 0.0f);
             // Rechtsklick auf Fuehrerhaus
             world.getServer(); 
             pocket.getBlockState(rucksack.Aircraft.COCKPIT_POS).onUse(pocket, fp, new net.minecraft.util.hit.BlockHitResult(Vec3d.ofCenter(rucksack.Aircraft.COCKPIT_POS), net.minecraft.util.math.Direction.UP, rucksack.Aircraft.COCKPIT_POS, false));
@@ -479,7 +495,7 @@ public final class SelfTest {
             boolean l = step(rucksack.Aircraft.findBody(server, rucksack.Aircraft.bodyUuid(fp)) != null && !rucksack.Aircraft.findBody(server, rucksack.Aircraft.bodyUuid(fp)).isInBase(), "Koerper wieder normal");
             rucksack.Aircraft.action(fp, 0);
             fp.setHealth(fp.getMaxHealth());
-            return a & b & c & d & e & f & g & h & i & j & k & l;
+            return a & b & c & d & e & f & g & h & i & j & k & l & b1 & b2 & b3 & b4 & b5;
         });
         check("Items: Rezepte vorhanden", () -> {
             var rm = server.getRecipeManager();

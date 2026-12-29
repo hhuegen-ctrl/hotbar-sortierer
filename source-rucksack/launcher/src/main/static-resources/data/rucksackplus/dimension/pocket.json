@@ -3,27 +3,10 @@
   "generator": {
     "type": "minecraft:flat",
     "settings": {
-      "biome": "minecraft:plains",
+      "biome": "minecraft:the_void",
       "features": false,
       "lakes": false,
-      "layers": [
-        {
-          "block": "minecraft:bedrock",
-          "height": 1
-        },
-        {
-          "block": "minecraft:stone",
-          "height": 60
-        },
-        {
-          "block": "minecraft:dirt",
-          "height": 2
-        },
-        {
-          "block": "minecraft:grass_block",
-          "height": 1
-        }
-      ],
+      "layers": [],
       "structure_overrides": []
     }
   }
