@@ -25,7 +25,7 @@ import net.minecraft.util.ItemScatterer;
 import net.minecraft.world.rule.GameRules;
 
 /**
- * Rucksack im Inventar (E). Stufe 1 und 2: je 3 Spalten rechts dazu (Reihen werden 12, dann 15 lang).
+ * Rucksack im Inventar (E). Stufe 1: 3 Spalten links, Stufe 2: 3 Spalten rechts (Reihen werden 12, dann 15 lang).
  * Stufe 3 und 4: je eine neue Reihe unter den drei Inventar-Reihen, ueber der Hotbar (15 Plaetze); die Hotbar rutscht nach unten.
  */
 public final class Backpack {
@@ -80,22 +80,39 @@ public final class Backpack {
         });
     }
 
-    /** Die Plaetze und ihre Lage im Inventar-Fenster (Slot 46 und weiter). */
+    /** Pixel, um die der normale Inhalt nach rechts rutscht (linke Rucksack-Spalten): ab Stufe 1. */
+    public static final int LEFT_PX = COLS_PER_LEVEL * 18;
+    /** Spalten links (Stufe 1) und rechts (Stufe 2) vom normalen Inventar. */
+    public static final int LEFT_COLS = COLS_PER_LEVEL;
+
+    /** Die Plaetze und ihre Lage im Inventar-Fenster (Slot 46 und weiter). Links Stufe 1, rechts Stufe 2. */
     public static void addSlots(PlayerEntity owner, Consumer<Slot> adder) {
         BackpackInv inv = new BackpackInv(owner);
         for (int row = 0; row < ROWS; row++) {
             for (int col = 0; col < SIDE_COLS; col++) {
-                adder.accept(new BackpackSlot(inv, row * SIDE_COLS + col, 170 + col * 18, 84 + row * 18,
-                        col / COLS_PER_LEVEL + 1, owner));
+                boolean left = col < LEFT_COLS;
+                int x = left ? 8 + col * 18 : 8 + LEFT_PX + 9 * 18 + (col - LEFT_COLS) * 18;
+                adder.accept(new BackpackSlot(inv, row * SIDE_COLS + col, x, 84 + row * 18, left ? 1 : 2, owner));
             }
         }
         for (int row = 0; row < BOTTOM_ROWS; row++) {
             for (int col = 0; col < BOTTOM_COLS; col++) {
-                int x = col < 9 ? 8 + col * 18 : 170 + (col - 9) * 18;
+                int x = bottomX(col);
                 adder.accept(new BackpackSlot(inv, SIDE_SLOTS + row * BOTTOM_COLS + col, x, 138 + row * 18,
                         SIDE_LEVELS + row + 1, owner));
             }
         }
+    }
+
+    /** x-Lage einer Spalte der neuen unteren Reihen: 3 links, 9 beim normalen Inventar, 3 rechts. */
+    public static int bottomX(int col) {
+        if (col < LEFT_COLS) {
+            return 8 + col * 18;
+        }
+        if (col < LEFT_COLS + 9) {
+            return 8 + LEFT_PX + (col - LEFT_COLS) * 18;
+        }
+        return 8 + LEFT_PX + 9 * 18 + (col - LEFT_COLS - 9) * 18;
     }
 
     /** Aktuelle Ausbaustufe (0 bis 4); auch auf dem Client lesbar. */

@@ -10,7 +10,7 @@ import net.fabricmc.loader.api.FabricLoader;
 /** Fester Teil der Mod: Stapelgroesse, startet den austauschbaren Kern und sorgt fuer Updates. */
 public class Launcher implements ModInitializer {
     private static final String BASE =
-            "https://raw.githubusercontent.com/hhuegen-ctrl/hotbar-sortierer/main/releases/rucksack-1.21.11/v2/";
+            "https://raw.githubusercontent.com/hhuegen-ctrl/hotbar-sortierer/main/releases/rucksack-1.21.11/v3/";
 
     static volatile Updater updater;
 

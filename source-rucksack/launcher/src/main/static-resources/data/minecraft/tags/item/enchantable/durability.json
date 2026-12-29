@@ -1,0 +1,28 @@
+{
+  "values": [
+    {
+      "id": "rucksackplus:multitool_iron",
+      "required": false
+    },
+    {
+      "id": "rucksackplus:multitool_diamond",
+      "required": false
+    },
+    {
+      "id": "rucksackplus:multitool_netherite",
+      "required": false
+    },
+    {
+      "id": "rucksackplus:sickle_iron",
+      "required": false
+    },
+    {
+      "id": "rucksackplus:sickle_diamond",
+      "required": false
+    },
+    {
+      "id": "rucksackplus:sickle_netherite",
+      "required": false
+    }
+  ]
+}

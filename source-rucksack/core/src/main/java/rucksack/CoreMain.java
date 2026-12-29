@@ -23,6 +23,10 @@ public final class CoreMain {
             return;
         }
         Backpack.init();
+        ModItems.init();
+        SickleHarvest.init();
+        ModeSwitch.init();
+        StarterKit.init();
         Hooks.api = Backpack::addSlots;
         System.out.println("[Rucksack Plus] Kern gestartet.");
     }

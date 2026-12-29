@@ -12,4 +12,7 @@ public interface ClientApi {
     void beforeRender(HandledScreen<?> screen);
 
     void drawBackground(HandledScreen<?> screen, DrawContext ctx);
+
+    /** Um wie viele Pixel der normale Inhalt des Inventars nach rechts rutscht (Platz fuer linke Rucksack-Spalten). */
+    int shiftX(HandledScreen<?> screen);
 }

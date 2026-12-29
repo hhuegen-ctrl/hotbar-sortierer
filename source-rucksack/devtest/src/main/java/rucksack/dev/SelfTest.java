@@ -196,6 +196,107 @@ public final class SelfTest {
             Backpack.setLevel(fp, 4);
             return h.getSlot(93).isEnabled();
         });
+        check("Layout: linke Spalten links, rechte rechts vom Inventar, untere Reihe 15 breit", () -> {
+            ServerPlayerEntity fp = FakePlayer.get(world);
+            PlayerScreenHandler h = fp.playerScreenHandler;
+            int xl = h.getSlot(46).x; int xr = h.getSlot(49).x; int xb0 = h.getSlot(64).x; int xb14 = h.getSlot(78).x;
+            System.out.println("[SELFTEST]   x links " + xl + " rechts " + xr + " unten " + xb0 + ".." + xb14);
+            return step(xl == 8 && xr == 224 && xb0 == 8 && xb14 == 224 + 18 * 2 && h.getSlot(46).y == 84, "Positionen");
+        });
+        check("Items: Multitool/Sichel registriert, Werkzeug-Eigenschaften", () -> {
+            boolean reg = rucksack.ModItems.MULTITOOL_IRON != null && net.minecraft.registry.Registries.ITEM.getId(rucksack.ModItems.SICKLE_NETHERITE).toString().equals("rucksackplus:sickle_netherite");
+            ItemStack m = new ItemStack(rucksack.ModItems.MULTITOOL_DIAMOND);
+            net.minecraft.component.type.ToolComponent tc = m.get(net.minecraft.component.DataComponentTypes.TOOL);
+            boolean stone = m.getMiningSpeedMultiplier(Blocks.STONE.getDefaultState()) > 1.0f && m.isSuitableFor(Blocks.OBSIDIAN.getDefaultState());
+            boolean wood = m.getMiningSpeedMultiplier(Blocks.OAK_LOG.getDefaultState()) > 1.0f;
+            boolean dirt = m.getMiningSpeedMultiplier(Blocks.DIRT.getDefaultState()) > 1.0f;
+            boolean web = m.getMiningSpeedMultiplier(Blocks.COBWEB.getDefaultState()) > 5.0f;
+            boolean ironNoObs = !new ItemStack(rucksack.ModItems.MULTITOOL_IRON).isSuitableFor(Blocks.OBSIDIAN.getDefaultState());
+            boolean durab = m.getMaxDamage() == 1561 * 2;
+            boolean fire = rucksack.ModItems.MULTITOOL_NETHERITE.getComponents().contains(net.minecraft.component.DataComponentTypes.DAMAGE_RESISTANT);
+            return step(reg && tc != null, "registriert") & step(stone, "Stein+Obsidian") & step(wood, "Holz") & step(dirt, "Erde")
+                    & step(web, "Spinnennetz") & step(ironNoObs, "Eisen kein Obsidian") & step(durab, "Haltbarkeit " + m.getMaxDamage()) & step(fire, "feuerfest");
+        });
+        check("Items: Tags (Verzauberbar mit Schwert/Spitzhacke/Axt/Schaufel/Hacke-Verzauberungen)", () -> {
+            ItemStack m = new ItemStack(rucksack.ModItems.MULTITOOL_IRON);
+            ItemStack sk = new ItemStack(rucksack.ModItems.SICKLE_IRON);
+            boolean t = m.isIn(net.minecraft.registry.tag.ItemTags.SWORDS) && m.isIn(net.minecraft.registry.tag.ItemTags.PICKAXES)
+                    && m.isIn(net.minecraft.registry.tag.ItemTags.AXES) && m.isIn(net.minecraft.registry.tag.ItemTags.SHOVELS)
+                    && m.isIn(net.minecraft.registry.tag.ItemTags.HOES) && sk.isIn(net.minecraft.registry.tag.ItemTags.HOES);
+            var reg = world.getRegistryManager().getOrThrow(RegistryKeys.ENCHANTMENT);
+            boolean silk = reg.getOrThrow(Enchantments.SILK_TOUCH).value().isAcceptableItem(m);
+            boolean fort = reg.getOrThrow(Enchantments.FORTUNE).value().isAcceptableItem(m);
+            boolean sharp = reg.getOrThrow(Enchantments.SHARPNESS).value().isAcceptableItem(m);
+            boolean eff = reg.getOrThrow(Enchantments.EFFICIENCY).value().isAcceptableItem(m);
+            return step(t, "Tags") & step(silk && fort, "Behutsamkeit/Glueck") & step(sharp && eff, "Schaerfe/Effizienz");
+        });
+        check("Items: Rezepte vorhanden", () -> {
+            var rm = server.getRecipeManager();
+            int n = 0;
+            for (String id : new String[] { "multitool_iron", "multitool_diamond", "multitool_netherite", "sickle_iron", "sickle_diamond", "sickle_netherite" }) {
+                var key = RegistryKey.of(net.minecraft.registry.RegistryKeys.RECIPE, Identifier.of("rucksackplus", id));
+                boolean has = rm.get(key).isPresent();
+                System.out.println("[SELFTEST]   Rezept " + id + ": " + has);
+                if (has) n++;
+            }
+            return n == 6;
+        });
+        check("Multitool: Umschalten Behutsamkeit <-> Glueck", () -> {
+            ServerPlayerEntity fp = FakePlayer.get(world);
+            var reg = world.getRegistryManager().getOrThrow(RegistryKeys.ENCHANTMENT);
+            var silk = reg.getOrThrow(Enchantments.SILK_TOUCH);
+            var fort = reg.getOrThrow(Enchantments.FORTUNE);
+            ItemStack m = new ItemStack(rucksack.ModItems.MULTITOOL_DIAMOND);
+            net.minecraft.enchantment.EnchantmentHelper.apply(m, b -> { b.set(silk, 1); });
+            fp.getInventory().setStack(fp.getInventory().getSelectedSlot(), m);
+            int ls = net.minecraft.enchantment.EnchantmentHelper.getLevel(silk, m);
+            rucksack.ModeSwitch.toggle(fp);
+            int s1 = net.minecraft.enchantment.EnchantmentHelper.getLevel(silk, m);
+            int f1 = net.minecraft.enchantment.EnchantmentHelper.getLevel(fort, m);
+            // Glueck III per Amboss/Tisch hinzufuegen, waehrend Behutsamkeit geparkt ist
+            net.minecraft.enchantment.EnchantmentHelper.apply(m, b -> b.set(fort, 3));
+            rucksack.ModeSwitch.toggle(fp); // Glueck aktiv -> parken, Behutsamkeit zurueck
+            int s2 = net.minecraft.enchantment.EnchantmentHelper.getLevel(silk, m);
+            int f2 = net.minecraft.enchantment.EnchantmentHelper.getLevel(fort, m);
+            rucksack.ModeSwitch.toggle(fp); // zurueck zu Glueck III
+            int s3 = net.minecraft.enchantment.EnchantmentHelper.getLevel(silk, m);
+            int f3 = net.minecraft.enchantment.EnchantmentHelper.getLevel(fort, m);
+            return step(ls == 1, "Start Behutsamkeit") & step(s1 == 0 && f1 == 0, "nach 1. Umschalten nichts aktiv (kein Glueck vorhanden): " + s1 + "," + f1)
+                    & step(s2 == 1 && f2 == 0, "2. Umschalten: Behutsamkeit " + s2 + " Glueck " + f2)
+                    & step(s3 == 0 && f3 == 3, "3. Umschalten: " + s3 + "," + f3);
+        });
+        check("Hardcore-Startpaket: Full Iron", () -> {
+            ServerPlayerEntity fp = FakePlayer.get(world);
+            rucksack.StarterKit.give(fp);
+            return step(fp.getEquippedStack(net.minecraft.entity.EquipmentSlot.HEAD).isOf(Items.IRON_HELMET)
+                    && fp.getEquippedStack(net.minecraft.entity.EquipmentSlot.FEET).isOf(Items.IRON_BOOTS)
+                    && fp.getInventory().count(Items.IRON_PICKAXE) >= 1 && fp.getInventory().count(Items.IRON_SWORD) >= 1, "Ruestung + Werkzeug");
+        });
+        check("Sichel: erntet Gras, Blumen, reifen Weizen, Zuckerrohr (Basis bleibt)", () -> {
+            ServerPlayerEntity fp = FakePlayer.get(world);
+            net.minecraft.util.math.BlockPos base = new net.minecraft.util.math.BlockPos(40, 100, 40);
+            for (int x = -3; x <= 3; x++) for (int z = -3; z <= 3; z++) {
+                world.setBlockState(base.add(x, -1, z), Blocks.GRASS_BLOCK.getDefaultState());
+                world.setBlockState(base.add(x, 0, z), Blocks.SHORT_GRASS.getDefaultState());
+            }
+            world.setBlockState(base.add(1, 0, 0), Blocks.POPPY.getDefaultState());
+            world.setBlockState(base.add(0, -1, 1), Blocks.FARMLAND.getDefaultState());
+            world.setBlockState(base.add(-1, -1, 0), Blocks.FARMLAND.getDefaultState());
+            world.setBlockState(base.add(0, 0, 1), Blocks.WHEAT.getDefaultState().with(net.minecraft.block.CropBlock.AGE, 7));
+            world.setBlockState(base.add(-1, 0, 0), Blocks.WHEAT.getDefaultState().with(net.minecraft.block.CropBlock.AGE, 2)); // unreif
+            world.setBlockState(base.add(0, -1, -1), Blocks.SAND.getDefaultState());
+            world.setBlockState(base.add(1, -1, -1), Blocks.WATER.getDefaultState());
+            for (int y = 0; y < 3; y++) world.setBlockState(base.add(0, y, -1), Blocks.SUGAR_CANE.getDefaultState());
+            ItemStack sk = new ItemStack(rucksack.ModItems.SICKLE_IRON);
+            int n = rucksack.SickleHarvest.harvestArea(world, fp, base, sk, 1);
+            boolean grassGone = world.getBlockState(base.add(1, 0, 1)).isAir();
+            boolean farOk = world.getBlockState(base.add(3, 0, 3)).isOf(Blocks.SHORT_GRASS);
+            boolean unripe = world.getBlockState(base.add(-1, 0, 0)).isOf(Blocks.WHEAT);
+            boolean caneBase = world.getBlockState(base.add(0, 0, -1)).isOf(Blocks.SUGAR_CANE) && world.getBlockState(base.add(0, 1, -1)).isAir();
+            boolean dmg = sk.getDamage() > 0;
+            return step(n > 5, "geerntet: " + n) & step(grassGone, "Gras weg") & step(farOk, "Fern bleibt") & step(unripe, "unreifer Weizen bleibt")
+                    & step(caneBase, "Zuckerrohr-Basis bleibt, oben weg") & step(dmg, "Sichel nimmt Schaden");
+        });
         check("Rucksack: gesperrter Platz nimmt nichts an, offener Platz speichert (auch 128er-Stapel)", () -> {
             ServerPlayerEntity fp = FakePlayer.get(world);
             Backpack.setLevel(fp, 0);

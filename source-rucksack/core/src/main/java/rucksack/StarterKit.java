@@ -1,0 +1,46 @@
+package rucksack;
+
+import com.mojang.serialization.Codec;
+
+import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.text.Text;
+import net.minecraft.util.Identifier;
+
+/** In einer Hardcore-Welt gibt es beim ersten Betreten ein Startpaket: Full Iron. */
+public final class StarterKit {
+    public static AttachmentType<Boolean> GIVEN;
+
+    private StarterKit() {
+    }
+
+    public static void init() {
+        GIVEN = AttachmentRegistry.create(Identifier.of("rucksackplus", "kit_given"),
+                b -> b.persistent(Codec.BOOL).initializer(() -> false));
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+            ServerPlayerEntity p = handler.player;
+            if (server.isHardcore() && !Boolean.TRUE.equals(p.getAttached(GIVEN))) {
+                give(p);
+                p.setAttached(GIVEN, true);
+            }
+        });
+    }
+
+    /** Eisenruestung angezogen, dazu Schwert, Spitzhacke, Axt und Schaufel. */
+    public static void give(ServerPlayerEntity p) {
+        p.equipStack(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+        p.equipStack(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+        p.equipStack(EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS));
+        p.equipStack(EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
+        for (ItemStack s : new ItemStack[] { new ItemStack(Items.IRON_SWORD), new ItemStack(Items.IRON_PICKAXE),
+                new ItemStack(Items.IRON_AXE), new ItemStack(Items.IRON_SHOVEL) }) {
+            p.getInventory().insertStack(s);
+        }
+        p.sendMessage(Text.literal("Hardcore-Startpaket: Full Iron. Viel Erfolg!"), false);
+    }
+}

@@ -10,12 +10,14 @@ import net.minecraft.client.gui.screen.ingame.HandledScreen;
 import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.screen.ScreenHandler;
+import net.minecraft.screen.slot.Slot;
 import net.minecraft.text.Text;
 import rucksack.launcher.api.ClientApi;
 import rucksack.launcher.api.ScreenOps;
 import rucksack.launcher.api.SlotOps;
 
-/** Zeichnet das breitere/hoehere Inventar und den Ausbau-Knopf. */
+/** Zeichnet das breitere/hoehere Inventar (links und rechts Spalten, oben Reihen) und den Ausbau-Knopf. */
 public final class ClientUi implements ClientApi {
     private static final class State {
         int level = -1;
@@ -23,14 +25,20 @@ public final class ClientUi implements ClientApi {
     }
 
     private final Map<HandledScreen<?>, State> states = new WeakHashMap<>();
+    /** Wie weit die normalen Slots dieses Fensters aktuell nach rechts geschoben sind. */
+    private final Map<ScreenHandler, Integer> applied = new WeakHashMap<>();
 
     private static int level() {
         PlayerEntity p = MinecraftClient.getInstance().player;
         return p == null ? 0 : Backpack.level(p);
     }
 
-    private static int widthLevel(int level) {
-        return Math.min(level, Backpack.SIDE_LEVELS);
+    private static int leftPx(int level) {
+        return level >= 1 ? Backpack.LEFT_PX : 0;
+    }
+
+    private static int rightPx(int level) {
+        return level >= 2 ? Backpack.LEFT_PX : 0;
     }
 
     private static int bottomRows(int level) {
@@ -42,19 +50,30 @@ public final class ClientUi implements ClientApi {
     }
 
     @Override
+    public int shiftX(HandledScreen<?> screen) {
+        return leftPx(level());
+    }
+
+    @Override
     public void initHead(HandledScreen<?> screen) {
         State st = state(screen);
         st.level = level();
-        ((ScreenOps) screen).ruckSetSize(176 + 18 * Backpack.COLS_PER_LEVEL * widthLevel(st.level),
-                166 + 18 * bottomRows(st.level));
-        // Die Hotbar rutscht fuer jede neue Reihe 18 Pixel nach unten
-        int hotbarY = 142 + 18 * bottomRows(st.level);
-        for (int i = 36; i <= 44; i++) {
-            Object slot = screen.getScreenHandler().getSlot(i);
-            if (slot instanceof SlotOps o) {
-                o.ruckSetY(hotbarY);
+        int left = leftPx(st.level);
+        int rows = bottomRows(st.level);
+        ((ScreenOps) screen).ruckSetSize(176 + left + rightPx(st.level), 166 + 18 * rows);
+        // Normale Plaetze rutschen nach rechts, die Hotbar fuer jede neue Reihe 18 Pixel nach unten
+        ScreenHandler handler = screen.getScreenHandler();
+        int before = applied.getOrDefault(handler, 0);
+        for (int i = 0; i <= 45 && i < handler.slots.size(); i++) {
+            Slot slot = handler.getSlot(i);
+            if ((Object) slot instanceof SlotOps o) {
+                o.ruckSetX(slot.x - before + left);
+                if (i >= 36 && i <= 44) {
+                    o.ruckSetY(142 + 18 * rows);
+                }
             }
         }
+        applied.put(handler, left);
     }
 
     @Override
@@ -64,7 +83,7 @@ public final class ClientUi implements ClientApi {
         String what = st.level < Backpack.SIDE_LEVELS ? Backpack.COLS_PER_LEVEL + " Spalten" : "1 Reihe";
         st.button = ButtonWidget.builder(Text.literal("Rucksack+"),
                 b -> ClientPlayNetworking.send(new UpgradePayload()))
-                .dimensions(ops.ruckX() + 128, ops.ruckY() + 62, 46, 18)
+                .dimensions(ops.ruckX() + leftPx(st.level) + 128, ops.ruckY() + 62, 46, 18)
                 .tooltip(Tooltip.of(Text.literal("Inventar um " + what + " erweitern (" + Backpack.COST_LEVELS + " Level)")))
                 .build();
         ops.ruckAddButton(st.button);
@@ -79,7 +98,7 @@ public final class ClientUi implements ClientApi {
         ScreenOps ops = (ScreenOps) screen;
         st.button.visible = Backpack.level(p) < Backpack.MAX_LEVEL;
         st.button.active = p.isCreative() || p.experienceLevel >= Backpack.COST_LEVELS;
-        st.button.setPosition(ops.ruckX() + 128, ops.ruckY() + 62);
+        st.button.setPosition(ops.ruckX() + leftPx(st.level) + 128, ops.ruckY() + 62);
     }
 
     @Override
@@ -107,12 +126,22 @@ public final class ClientUi implements ClientApi {
         ScreenOps ops = (ScreenOps) screen;
         int x = ops.ruckX();
         int y = ops.ruckY();
-        int wl = widthLevel(level);
+        int left = leftPx(level);
+        int right = rightPx(level);
         int rows = bottomRows(level);
-        int xe = x + 176 + 18 * Backpack.COLS_PER_LEVEL * wl;
+        int xe = x + 176 + left + right;
         int h = 166 + 18 * rows;
-        if (wl > 0) {
-            int xs = x + 173;
+        if (left > 0) {
+            // linker Anbau; die linke Kante des normalen Fensters wird dabei uebermalt
+            int x1 = x + left + 3;
+            ctx.fill(x, y, x1, y + h, 0xFF000000);
+            ctx.fill(x + 1, y + 1, x1, y + h - 1, 0xFF555555);
+            ctx.fill(x + 1, y + 1, x1, y + 3, 0xFFFFFFFF);
+            ctx.fill(x + 1, y + 1, x + 3, y + h - 3, 0xFFFFFFFF);
+            ctx.fill(x + 3, y + 3, x1, y + h - 3, 0xFFC6C6C6);
+        }
+        if (right > 0) {
+            int xs = x + left + 173;
             ctx.fill(xs, y, xe, y + h, 0xFF000000);
             ctx.fill(xs, y + 1, xe - 1, y + h - 1, 0xFF555555);
             ctx.fill(xs, y + 1, xe - 3, y + 3, 0xFFFFFFFF);
@@ -127,17 +156,21 @@ public final class ClientUi implements ClientApi {
             ctx.fill(x + 3, top, xe - 3, y + h - 3, 0xFFC6C6C6);
             for (int row = 0; row < rows; row++) {
                 for (int col = 0; col < Backpack.BOTTOM_COLS; col++) {
-                    int bx = col < 9 ? x + 7 + col * 18 : x + 169 + (col - 9) * 18;
-                    box(ctx, bx, y + 137 + row * 18);
+                    box(ctx, x + Backpack.bottomX(col) - 1, y + 137 + row * 18);
                 }
             }
             for (int col = 0; col < 9; col++) {
-                box(ctx, x + 7 + col * 18, y + 141 + 18 * rows);
+                box(ctx, x + left + 7 + col * 18, y + 141 + 18 * rows);
             }
         }
         for (int row = 0; row < Backpack.ROWS; row++) {
-            for (int col = 0; col < Backpack.COLS_PER_LEVEL * wl; col++) {
-                box(ctx, x + 169 + col * 18, y + 83 + row * 18);
+            for (int col = 0; col < Backpack.COLS_PER_LEVEL; col++) {
+                if (left > 0) {
+                    box(ctx, x + 7 + col * 18, y + 83 + row * 18);
+                }
+                if (right > 0) {
+                    box(ctx, x + left + 169 + col * 18, y + 83 + row * 18);
+                }
             }
         }
     }

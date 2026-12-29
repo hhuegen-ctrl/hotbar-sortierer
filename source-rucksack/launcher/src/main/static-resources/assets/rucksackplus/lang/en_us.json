@@ -1,4 +1,10 @@
 {
   "key.category.rucksackplus.main": "Rucksack Plus",
-  "key.rucksackplus.open": "Open backpack"
+  "item.rucksackplus.multitool_iron": "Iron Multitool",
+  "item.rucksackplus.sickle_iron": "Iron Sickle",
+  "item.rucksackplus.multitool_diamond": "Diamond Multitool",
+  "item.rucksackplus.sickle_diamond": "Diamond Sickle",
+  "item.rucksackplus.multitool_netherite": "Netherite Multitool",
+  "item.rucksackplus.sickle_netherite": "Netherite Sickle",
+  "key.rucksackplus.toggle": "Switch multitool (Silk Touch/Fortune)"
 }

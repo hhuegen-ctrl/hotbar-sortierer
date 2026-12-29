@@ -16,6 +16,16 @@ public abstract class SlotMixin implements SlotOps {
     @Shadow
     public int y;
 
+    @Mutable
+    @Final
+    @Shadow
+    public int x;
+
+    @Override
+    public void ruckSetX(int newX) {
+        this.x = newX;
+    }
+
     @Override
     public void ruckSetY(int newY) {
         this.y = newY;

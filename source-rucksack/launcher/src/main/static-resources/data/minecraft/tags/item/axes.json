@@ -1,0 +1,16 @@
+{
+  "values": [
+    {
+      "id": "rucksackplus:multitool_iron",
+      "required": false
+    },
+    {
+      "id": "rucksackplus:multitool_diamond",
+      "required": false
+    },
+    {
+      "id": "rucksackplus:multitool_netherite",
+      "required": false
+    }
+  ]
+}
