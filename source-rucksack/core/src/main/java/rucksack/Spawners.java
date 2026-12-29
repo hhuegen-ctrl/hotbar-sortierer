@@ -253,7 +253,7 @@ public final class Spawners {
             return 0;
         }
         long dt = now - last;
-        long n = dt * p.perMinute() / 1200L;
+        long n = (long) Math.floor(dt * p.perMinute() / 1200.0);
         if (n <= 0) {
             return 0;
         }
@@ -276,6 +276,10 @@ public final class Spawners {
         return added;
     }
 
+    static String fmt(double d) {
+        return d == Math.rint(d) ? String.valueOf((long) d) : String.format(java.util.Locale.GERMANY, "%.1f", d);
+    }
+
     static void open(ServerPlayer sp, SpawnerBlockEntity sb) {
         Entry e = register(sb);
         e.mob = mobId(sb);
@@ -285,7 +289,7 @@ public final class Spawners {
         EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.parse(e.mob.isEmpty() ? "minecraft:pig" : e.mob));
         if (p != null) {
             Item item = BuiltInRegistries.ITEM.getValue(Identifier.parse(p.item()));
-            title = Component.empty().append(type.getDescription()).append(Component.literal("-Spawner: " + p.perMinute() + " "))
+            title = Component.empty().append(type.getDescription()).append(Component.literal("-Spawner: " + fmt(p.perMinute()) + " "))
                     .append(new ItemStack(item).getHoverName()).append(Component.literal(" pro Minute"));
         } else {
             title = Component.empty().append(type.getDescription()).append(Component.literal("-Spawner (produziert nichts)"));

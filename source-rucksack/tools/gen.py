@@ -1,5 +1,42 @@
 import json, os
+import sys,os
+sys.path.insert(0,'/home/claude/rk26/tools')
+import loot
 rows=[l.split() for l in open('/home/claude/rk26/tools/mobs.txt') if l.strip() and not l.startswith('#')]
+BASE=6.0      # Mobs pro Minute, die ein normaler Spawner (mit Spieler-Kills) real liefert
+BOSS={'wither':0.25,'ender_dragon':0.25,'warden':0.25,'elder_guardian':0.25}
+def realitems(mob):
+    p=loot.base+mob+'.json'
+    if not os.path.exists(p): return {}
+    import json
+    s=set()
+    def walk(o):
+        if isinstance(o,dict):
+            if str(o.get('type','')).endswith(':item') and 'name' in o: s.add(o['name'].replace('minecraft:',''))
+            for v in o.values(): walk(v)
+        elif isinstance(o,list):
+            for v in o: walk(v)
+    walk(json.load(open(p)))
+    return {i:loot.mobexp(mob,i) for i in s}
+out=[]
+for r in rows:
+    mob,item=r[0],r[1]
+    x=loot.mobexp(mob,item)
+    if x is None or x<0.05 or (mob not in ('wither_skeleton','nautilus','magma_cream') and x<0.5):
+        its=realitems(mob)
+        best=max(its.values()) if its else 0
+        d=best if best>=0.5 else 1.0
+        if x is not None and x>=0.05 and mob in ('wither_skeleton','nautilus'): d=x
+    else:
+        d=x
+    kills=BOSS.get(mob,BASE)
+    rate=round(2*kills*d,2)
+    out.append((mob,item,d,kills,rate))
+    r[2]=str(rate)
+with open('/home/claude/rk26/tools/raten.txt','w') as f:
+    f.write('# mob item drops_pro_kill(Looting3) kills_pro_min rate_pro_min(doppelt)\n')
+    for o in out: f.write('%s %s %.2f %.2f %.2f\n'%o)
+
 # Java-Tabelle
 lines=',\n'.join('        "%s %s %s"'%(m,i,r) for m,i,r in rows)
 java='''package rucksack;
@@ -9,7 +46,7 @@ import java.util.Map;
 
 /** Welcher Mob was produziert (Mob, Gegenstand, Stueck pro Minute). Erzeugt aus tools/mobs.txt. */
 public final class SpawnerMobs {
-    public record Prod(String mob, String item, int perMinute) {
+    public record Prod(String mob, String item, double perMinute) {
     }
 
     public static final Map<String, Prod> TABLE = new LinkedHashMap<>();
@@ -21,7 +58,7 @@ public final class SpawnerMobs {
     static {
         for (String r : ROWS) {
             String[] p = r.split(" ");
-            TABLE.put("minecraft:" + p[0], new Prod(p[0], "minecraft:" + p[1], Integer.parseInt(p[2])));
+            TABLE.put("minecraft:" + p[0], new Prod(p[0], "minecraft:" + p[1], Double.parseDouble(p[2])));
         }
     }
 
