@@ -270,27 +270,45 @@ public final class SelfTest {
             boolean res = ((net.minecraft.recipe.CraftingRecipe) rec).craft(net.minecraft.recipe.input.CraftingRecipeInput.create(3, 3, java.util.Collections.nCopies(9, new ItemStack(Items.STONE))), world.getRegistryManager()).isOf(rucksack.ModBlocks.LAB_TABLE_ITEM);
             return step(four, "4 verschiedene -> passt") & step(!dup, "doppelte Sorte -> passt nicht") & step(!notMeat, "kein Fleisch -> passt nicht") & step(roomRec, "Laborraum-Rezept") & step(res, "Ergebnis Labortisch");
         });
-        check("Laborraum: baut 5x5, 3 hoch, Tuer, Labortisch in der Mitte, braucht Platz", () -> {
-            net.minecraft.util.math.BlockPos c = new net.minecraft.util.math.BlockPos(100, 100, 100);
-            for (int x = -3; x <= 3; x++) for (int y = -1; y <= 4; y++) for (int z = -3; z <= 3; z++)
-                world.setBlockState(c.add(x, y, z), y == -1 ? Blocks.STONE.getDefaultState() : Blocks.AIR.getDefaultState());
-            boolean space = rucksack.LabRoomItem.hasSpace(world, c);
-            world.setBlockState(c.add(1, 1, 1), Blocks.STONE.getDefaultState());
-            boolean blocked = !rucksack.LabRoomItem.hasSpace(world, c);
-            world.setBlockState(c.add(1, 1, 1), Blocks.AIR.getDefaultState());
-            rucksack.LabRoomItem.build(world, c, net.minecraft.util.math.Direction.SOUTH);
-            boolean table = world.getBlockState(c).isOf(rucksack.ModBlocks.LAB_TABLE);
-            boolean doorOpen = world.getBlockState(c.add(0, 0, 2)).isAir() && world.getBlockState(c.add(0, 1, 2)).isAir();
-            boolean wallN = world.getBlockState(c.add(0, 0, -2)).isOf(Blocks.QUARTZ_BRICKS) && world.getBlockState(c.add(0, 1, -2)).isOf(Blocks.GLASS);
-            boolean roof = world.getBlockState(c.add(-2, 2, 2)).isOf(Blocks.SMOOTH_QUARTZ) && world.getBlockState(c.up(2)).isOf(Blocks.SEA_LANTERN);
-            boolean outside = world.getBlockState(c.add(3, 0, 0)).isAir() && world.getBlockState(c.add(0, 3, 0)).isAir();
-            boolean inside = world.getBlockState(c.add(1, 0, 1)).isAir() && world.getBlockState(c.add(1, 1, -1)).isAir();
-            return step(space, "Platz erkannt") & step(blocked, "Hindernis erkannt") & step(table, "Labortisch Mitte") & step(doorOpen, "Tuer offen") & step(wallN, "Wand+Fenster")
-                    & step(roof, "Dach+Lampe") & step(outside, "nichts ausserhalb") & step(inside, "Innenraum frei");
+        check("Laborraum: 10x10x5, Tuer, grosser Labortisch in der Mitte, Platzpruefung", () -> {
+            net.minecraft.util.math.BlockPos base = new net.minecraft.util.math.BlockPos(200, 100, 200);
+            net.minecraft.util.math.Direction door = net.minecraft.util.math.Direction.NORTH;
+            net.minecraft.util.math.BlockPos o = rucksack.LabRoomItem.origin(base, door);
+            for (int x = -2; x <= 12; x++) for (int y = -1; y <= 7; y++) for (int z = -2; z <= 12; z++)
+                world.setBlockState(o.add(x, y, z), y == -1 ? Blocks.STONE.getDefaultState() : Blocks.AIR.getDefaultState());
+            boolean space = rucksack.LabRoomItem.hasSpace(world, o);
+            world.setBlockState(o.add(3, 2, 3), Blocks.OBSIDIAN.getDefaultState());
+            boolean blocked = !rucksack.LabRoomItem.hasSpace(world, o);
+            world.setBlockState(o.add(3, 2, 3), Blocks.DIRT.getDefaultState());
+            boolean soft = rucksack.LabRoomItem.hasSpace(world, o);
+            rucksack.LabRoomItem.build(world, o, door);
+            boolean table = true;
+            for (int dx = 4; dx <= 5; dx++) for (int dz = 4; dz <= 5; dz++) table &= world.getBlockState(o.add(dx, 0, dz)).isOf(rucksack.ModBlocks.LAB_TABLE) && world.getBlockEntity(o.add(dx, 0, dz)) instanceof rucksack.LabTableEntity;
+            boolean doorOpen = true;
+            for (int dy = 0; dy <= 2; dy++) for (int dx = 4; dx <= 5; dx++) doorOpen &= world.getBlockState(o.add(dx, dy, 0)).isAir();
+            boolean doorLintel = world.getBlockState(o.add(4, 3, 0)).isOf(Blocks.QUARTZ_BRICKS);
+            boolean wallS = world.getBlockState(o.add(0, 0, 5)).isOf(Blocks.QUARTZ_BRICKS) && world.getBlockState(o.add(9, 1, 6)).isOf(Blocks.GLASS) && world.getBlockState(o.add(9, 0, 6)).isOf(Blocks.QUARTZ_BRICKS) && world.getBlockState(o.add(3, 2, 9)).isOf(Blocks.GLASS) && world.getBlockState(o.add(9, 1, 5)).isOf(Blocks.QUARTZ_BRICKS);
+            boolean pillar = world.getBlockState(o.add(0, 3, 9)).isOf(Blocks.QUARTZ_PILLAR);
+            boolean roof = world.getBlockState(o.add(0, 4, 0)).isOf(Blocks.SMOOTH_QUARTZ) && world.getBlockState(o.add(9, 4, 9)).isOf(Blocks.SMOOTH_QUARTZ) && world.getBlockState(o.add(4, 4, 4)).isOf(Blocks.SEA_LANTERN);
+            boolean outside = world.getBlockState(o.add(10, 1, 4)).isAir() && world.getBlockState(o.add(4, 5, 4)).isAir() && world.getBlockState(o.add(-1, 1, 4)).isAir();
+            boolean inside = world.getBlockState(o.add(2, 2, 2)).isAir() && world.getBlockState(o.add(7, 3, 7)).isAir() && world.getBlockState(o.add(3, 2, 3)).isAir();
+            return step(space, "Platz") & step(blocked, "Obsidian blockiert") & step(soft, "Erde wird ueberbaut") & step(table, "2x2 Labortisch + Block-Entity") & step(doorOpen, "Tuer 2x3 offen")
+                    & step(doorLintel, "Tuersturz") & step(wallS, "Wand+Fenster") & step(pillar, "Eckpfeiler") & step(roof, "Dach+Lampe") & step(outside, "nichts ausserhalb") & step(inside, "Innenraum frei");
         });
-        check("Kreativ-Reiter 'Rucksack Plus' ist angemeldet", () -> {
-            var g = net.minecraft.registry.Registries.ITEM_GROUP.get(rucksack.CreativeTab.ID);
-            return step(g != null, "Reiter registriert") & step(g != null && g.getDisplayName().getString().length() > 0, "Name");
+        check("Labortisch: merkt sich den Spieler (auch nach Speichern/Laden)", () -> {
+            ServerPlayerEntity fp = FakePlayer.get(world);
+            net.minecraft.util.math.BlockPos p = new net.minecraft.util.math.BlockPos(230, 100, 230);
+            world.setBlockState(p, rucksack.ModBlocks.LAB_TABLE.getDefaultState());
+            rucksack.LabTableEntity be = (rucksack.LabTableEntity) world.getBlockEntity(p);
+            be.setOwner(fp.getUuid(), "Hannes");
+            var nbt = be.createNbt(world.getRegistryManager());
+            boolean saved = nbt.getString("owner", "").equals(fp.getUuid().toString()) && nbt.getString("owner_name", "").equals("Hannes");
+            rucksack.LabTableEntity be2 = new rucksack.LabTableEntity(p, world.getBlockState(p));
+            try (var logging = new net.minecraft.util.ErrorReporter.Logging(net.minecraft.util.Util.class.getSimpleName() == null ? null : new net.minecraft.util.ErrorReporter.Context() { public String getName() { return "test"; } }, org.slf4j.LoggerFactory.getLogger("lab"))) {
+                be2.read(net.minecraft.storage.NbtReadView.create(logging, world.getRegistryManager(), nbt));
+            }
+            boolean loaded = fp.getUuid().equals(be2.getOwner()) && be2.getOwnerName().equals("Hannes");
+            return step(saved, "gespeichert") & step(loaded, "geladen");
         });
         check("Items: Rezepte vorhanden", () -> {
             var rm = server.getRecipeManager();

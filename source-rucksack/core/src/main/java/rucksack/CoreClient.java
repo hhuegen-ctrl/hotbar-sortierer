@@ -25,6 +25,8 @@ public final class CoreClient {
         KeyBinding.Category category = KeyBinding.Category.create(Identifier.of("rucksackplus", "main"));
         toggleKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.rucksackplus.toggle", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_V, category));
+        ClientPlayNetworking.registerGlobalReceiver(OpenLabPayload.ID,
+                (payload, context) -> context.client().setScreen(new LabScreen(payload.owner(), payload.name())));
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             while (toggleKey.wasPressed()) {
                 if (mc.player != null && mc.currentScreen == null) {

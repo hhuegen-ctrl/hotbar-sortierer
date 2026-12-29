@@ -9,7 +9,9 @@
   "key.rucksackplus.toggle": "Multitool umschalten (Behutsamkeit/Glück)",
   "block.rucksackplus.lab_table": "Labortisch",
   "item.rucksackplus.lab_room": "Laborraum",
-  "rucksackplus.lab.table": "Der Labortisch hat noch keine Funktion.",
-  "rucksackplus.lab.nospace": "Hier ist nicht genug Platz für den Laborraum (5x5, 3 hoch).",
-  "itemGroup.rucksackplus.main": "Rucksack Plus"
+  "rucksackplus.lab.nospace": "Hier ist nicht genug Platz für den Laborraum (10x10, 5 hoch).",
+  "itemGroup.rucksackplus.main": "Rucksack Plus",
+  "rucksackplus.lab.title": "Labor-Hologramm",
+  "rucksackplus.lab.away": "Spieler nicht in der Nähe",
+  "rucksackplus.lab.hint": "Esc zum Schließen"
 }

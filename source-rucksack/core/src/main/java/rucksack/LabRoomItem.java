@@ -5,6 +5,7 @@ import net.minecraft.block.Blocks;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemUsageContext;
+import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
@@ -13,23 +14,40 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.World;
 
-/** Laborraum: beim Platzieren entsteht ein Raum, 5x5 gross und 3 Bloecke hoch, mit Labortisch in der Mitte. */
+/** Laborraum: beim Platzieren entsteht ein Raum, 10x10 gross und 5 Bloecke hoch, mit grossem Labortisch in der Mitte. */
 public class LabRoomItem extends Item {
+    public static final int SIZE = 10;
+    public static final int HEIGHT = 5;
+
     public LabRoomItem(Settings settings) {
         super(settings);
     }
 
-    /** Mitte der Grundflaeche (unterste Ebene) und Tuerseite aus Klickposition und Blickrichtung. */
-    public static BlockPos center(BlockPos clicked, Direction side, Direction facing) {
-        return clicked.offset(side).offset(facing, 2);
+    /**
+     * Ecke des Raums mit den kleinsten Koordinaten. base ist die Stelle vor dem Spieler, door die Seite des Raums, an der
+     * die Tuer liegt (zum Spieler hin). Die Mitte der Tuerwand liegt auf base.
+     */
+    public static BlockPos origin(BlockPos base, Direction door) {
+        return switch (door) {
+            case NORTH -> base.add(-4, 0, 0);
+            case SOUTH -> base.add(-4, 0, -(SIZE - 1));
+            case WEST -> base.add(0, 0, -4);
+            default -> base.add(-(SIZE - 1), 0, -4);
+        };
     }
 
-    public static boolean hasSpace(World world, BlockPos center) {
-        for (int dx = -2; dx <= 2; dx++) {
-            for (int dy = 0; dy <= 2; dy++) {
-                for (int dz = -2; dz <= 2; dz++) {
-                    BlockState s = world.getBlockState(center.add(dx, dy, dz));
-                    if (!s.isAir() && !s.isReplaceable()) {
+    /** Weiche, natuerliche Bloecke duerfen vom Raum ueberbaut werden (Gras, Erde, Sand, Stein, Laub, Staemme). */
+    private static boolean canReplace(BlockState s) {
+        return s.isAir() || s.isReplaceable() || s.isIn(BlockTags.DIRT) || s.isIn(BlockTags.SAND)
+                || s.isIn(BlockTags.BASE_STONE_OVERWORLD) || s.isIn(BlockTags.LEAVES) || s.isIn(BlockTags.LOGS)
+                || s.isOf(Blocks.GRAVEL) || s.isOf(Blocks.SNOW_BLOCK) || s.isOf(Blocks.CLAY);
+    }
+
+    public static boolean hasSpace(World world, BlockPos origin) {
+        for (int dx = 0; dx < SIZE; dx++) {
+            for (int dy = 0; dy < HEIGHT; dy++) {
+                for (int dz = 0; dz < SIZE; dz++) {
+                    if (!canReplace(world.getBlockState(origin.add(dx, dy, dz)))) {
                         return false;
                     }
                 }
@@ -38,40 +56,53 @@ public class LabRoomItem extends Item {
         return true;
     }
 
-    /** Baut den Raum. door ist die Seite (von der Mitte aus), an der die Tuer liegt. */
-    public static void build(World world, BlockPos center, Direction door) {
+    /** Baut den Raum. door ist die Seite, an der die Tuer liegt. */
+    public static void build(World world, BlockPos origin, Direction door) {
         BlockState wall = Blocks.QUARTZ_BRICKS.getDefaultState();
         BlockState pillar = Blocks.QUARTZ_PILLAR.getDefaultState();
         BlockState glass = Blocks.GLASS.getDefaultState();
         BlockState roof = Blocks.SMOOTH_QUARTZ.getDefaultState();
-        for (int dx = -2; dx <= 2; dx++) {
-            for (int dz = -2; dz <= 2; dz++) {
-                boolean edge = Math.abs(dx) == 2 || Math.abs(dz) == 2;
-                boolean corner = Math.abs(dx) == 2 && Math.abs(dz) == 2;
-                for (int dy = 0; dy <= 1; dy++) {
-                    BlockPos p = center.add(dx, dy, dz);
+        BlockState air = Blocks.AIR.getDefaultState();
+        int last = SIZE - 1;
+        for (int dx = 0; dx < SIZE; dx++) {
+            for (int dz = 0; dz < SIZE; dz++) {
+                boolean edge = dx == 0 || dz == 0 || dx == last || dz == last;
+                boolean corner = (dx == 0 || dx == last) && (dz == 0 || dz == last);
+                // Position entlang der Wand und ob dieses Feld auf der Tuerwand liegt
+                boolean onDoorWall = switch (door) {
+                    case NORTH -> dz == 0;
+                    case SOUTH -> dz == last;
+                    case WEST -> dx == 0;
+                    default -> dx == last;
+                };
+                int along = (dx == 0 || dx == last) ? dz : dx; // Position entlang der jeweiligen Wand
+                for (int dy = 0; dy < HEIGHT - 1; dy++) {
+                    BlockPos p = origin.add(dx, dy, dz);
                     if (!edge) {
-                        world.setBlockState(p, Blocks.AIR.getDefaultState());
-                        continue;
-                    }
-                    boolean isDoor = dx == door.getOffsetX() * 2 && dz == door.getOffsetZ() * 2
-                            || (door.getAxis() == Direction.Axis.X ? (dx == door.getOffsetX() * 2 && dz == 0) : (dz == door.getOffsetZ() * 2 && dx == 0));
-                    boolean middle = !corner && (dx == 0 || dz == 0);
-                    if (isDoor && middle) {
-                        world.setBlockState(p, Blocks.AIR.getDefaultState());
+                        world.setBlockState(p, air);
                     } else if (corner) {
                         world.setBlockState(p, pillar);
-                    } else if (dy == 1 && middle) {
+                    } else if (onDoorWall && (along == 4 || along == 5) && dy <= 2) {
+                        world.setBlockState(p, air); // Tuer: 2 breit, 3 hoch
+                    } else if ((dy == 1 || dy == 2) && (along == 2 || along == 3 || along == 6 || along == 7)) {
                         world.setBlockState(p, glass);
                     } else {
                         world.setBlockState(p, wall);
                     }
                 }
-                world.setBlockState(center.add(dx, 2, dz), roof);
+                world.setBlockState(origin.add(dx, HEIGHT - 1, dz), roof);
             }
         }
-        world.setBlockState(center.up(2), Blocks.SEA_LANTERN.getDefaultState());
-        world.setBlockState(center, ModBlocks.LAB_TABLE.getDefaultState());
+        // Beleuchtung im Dach
+        for (int[] l : new int[][] { { 2, 2 }, { 2, 7 }, { 7, 2 }, { 7, 7 }, { 4, 4 }, { 5, 5 }, { 4, 5 }, { 5, 4 } }) {
+            world.setBlockState(origin.add(l[0], HEIGHT - 1, l[1]), Blocks.SEA_LANTERN.getDefaultState());
+        }
+        // grosser Tisch in der Mitte: 2x2 Labortische
+        for (int dx = 4; dx <= 5; dx++) {
+            for (int dz = 4; dz <= 5; dz++) {
+                world.setBlockState(origin.add(dx, 0, dz), ModBlocks.LAB_TABLE.getDefaultState());
+            }
+        }
     }
 
     @Override
@@ -79,16 +110,18 @@ public class LabRoomItem extends Item {
         World world = ctx.getWorld();
         PlayerEntity player = ctx.getPlayer();
         Direction facing = player != null ? player.getHorizontalFacing() : ctx.getHorizontalPlayerFacing();
-        BlockPos center = center(ctx.getBlockPos(), ctx.getSide(), facing);
-        if (!hasSpace(world, center)) {
+        Direction door = facing.getOpposite();
+        BlockPos base = ctx.getBlockPos().offset(ctx.getSide());
+        BlockPos origin = origin(base, door);
+        if (!hasSpace(world, origin)) {
             if (player != null && !world.isClient()) {
                 player.sendMessage(Text.translatable("rucksackplus.lab.nospace"), true);
             }
             return ActionResult.FAIL;
         }
         if (!world.isClient()) {
-            build(world, center, facing.getOpposite());
-            world.playSound(null, center, SoundEvents.BLOCK_ANVIL_PLACE, SoundCategory.BLOCKS, 1.0f, 1.0f);
+            build(world, origin, door);
+            world.playSound(null, base, SoundEvents.BLOCK_ANVIL_PLACE, SoundCategory.BLOCKS, 1.0f, 1.0f);
             if (player == null || !player.isCreative()) {
                 ctx.getStack().decrement(1);
             }

@@ -27,6 +27,7 @@ public final class CoreMain {
         ModItems.init();
         SickleHarvest.init();
         ModeSwitch.init();
+        net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry.playS2C().register(OpenLabPayload.ID, OpenLabPayload.CODEC);
         StarterKit.init();
         CreativeTab.init();
         Hooks.api = Backpack::addSlots;
