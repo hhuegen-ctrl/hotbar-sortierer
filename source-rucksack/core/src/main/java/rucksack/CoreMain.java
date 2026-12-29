@@ -28,6 +28,7 @@ public final class CoreMain {
         SickleHarvest.init();
         ModeSwitch.init();
         StarterKit.init();
+        CreativeTab.init();
         Hooks.api = Backpack::addSlots;
         System.out.println("[Rucksack Plus] Kern gestartet.");
     }

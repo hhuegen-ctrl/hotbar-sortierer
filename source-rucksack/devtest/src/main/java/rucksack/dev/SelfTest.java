@@ -288,6 +288,10 @@ public final class SelfTest {
             return step(space, "Platz erkannt") & step(blocked, "Hindernis erkannt") & step(table, "Labortisch Mitte") & step(doorOpen, "Tuer offen") & step(wallN, "Wand+Fenster")
                     & step(roof, "Dach+Lampe") & step(outside, "nichts ausserhalb") & step(inside, "Innenraum frei");
         });
+        check("Kreativ-Reiter 'Rucksack Plus' ist angemeldet", () -> {
+            var g = net.minecraft.registry.Registries.ITEM_GROUP.get(rucksack.CreativeTab.ID);
+            return step(g != null, "Reiter registriert") & step(g != null && g.getDisplayName().getString().length() > 0, "Name");
+        });
         check("Items: Rezepte vorhanden", () -> {
             var rm = server.getRecipeManager();
             int n = 0;

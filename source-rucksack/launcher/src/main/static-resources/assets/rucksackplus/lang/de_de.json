@@ -10,5 +10,6 @@
   "block.rucksackplus.lab_table": "Labortisch",
   "item.rucksackplus.lab_room": "Laborraum",
   "rucksackplus.lab.table": "Der Labortisch hat noch keine Funktion.",
-  "rucksackplus.lab.nospace": "Hier ist nicht genug Platz für den Laborraum (5x5, 3 hoch)."
+  "rucksackplus.lab.nospace": "Hier ist nicht genug Platz für den Laborraum (5x5, 3 hoch).",
+  "itemGroup.rucksackplus.main": "Rucksack Plus"
 }
