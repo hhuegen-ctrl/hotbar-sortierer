@@ -24,13 +24,26 @@ public class UpgradeScreen extends Screen {
     @Override
     protected void init() {
         int x0 = (this.width - W) / 2;
-        int h = 28 + (Upgrade.REQS.size() + 1) * 11 + 40;
+        int h = height();
         int y0 = Math.max(4, (this.height - h) / 2);
-        int by = y0 + h - 28;
+        int by = y0 + h - 28 - (creative() ? 24 : 0);
         this.addDrawableChild(ButtonWidget.builder(Text.literal("Gegenstände abgeben"), b -> ClientPlayNetworking.send(new UpgradeActionPayload(0)))
                 .dimensions(x0 + 8, by, 118, 20).build());
         this.addDrawableChild(ButtonWidget.builder(Text.literal(unlocked ? "Freigeschaltet" : "Freischalten (1000 Level)"), b -> ClientPlayNetworking.send(new UpgradeActionPayload(1)))
                 .dimensions(x0 + 134, by, 118, 20).build());
+        if (creative()) {
+            this.addDrawableChild(ButtonWidget.builder(Text.literal("Alles abgeben (Kreativ)"), b -> ClientPlayNetworking.send(new UpgradeActionPayload(2)))
+                    .dimensions(x0 + 8, by + 24, 244, 20).build());
+        }
+    }
+
+    private static boolean creative() {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        return mc.player != null && mc.player.isCreative();
+    }
+
+    private static int height() {
+        return 28 + (Upgrade.REQS.size() + 1) * 11 + 40 + (creative() ? 24 : 0);
     }
 
     @Override
@@ -42,7 +55,7 @@ public class UpgradeScreen extends Screen {
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
         super.render(ctx, mouseX, mouseY, delta);
         int x0 = (this.width - W) / 2;
-        int h = 28 + (Upgrade.REQS.size() + 1) * 11 + 40;
+        int h = height();
         int y0 = Math.max(4, (this.height - h) / 2);
         ctx.fill(x0, y0, x0 + W, y0 + h, 0xE0061018);
         ctx.fill(x0, y0, x0 + W, y0 + 1, 0xFF3CC8DC);

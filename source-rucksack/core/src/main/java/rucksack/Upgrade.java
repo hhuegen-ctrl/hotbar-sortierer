@@ -80,8 +80,23 @@ public final class Upgrade {
             } else if (payload.action() == 1) {
                 tryUnlock(p);
                 sendList(p);
+            } else if (payload.action() == 2) {
+                creativeFill(p);
+                sendList(p);
             }
         });
+    }
+
+    /** Kreativmodus: alles auf einmal abgeben. Im Survival passiert nichts. */
+    public static void creativeFill(ServerPlayerEntity p) {
+        if (!p.isCreative()) {
+            return;
+        }
+        Map<String, Integer> full = new HashMap<>();
+        for (Req r : REQS) {
+            full.put(r.key(), r.count());
+        }
+        p.setAttached(PROGRESS, full);
     }
 
     public static boolean unlocked(PlayerEntity p) {

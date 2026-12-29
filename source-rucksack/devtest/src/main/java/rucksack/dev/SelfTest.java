@@ -361,6 +361,19 @@ public final class SelfTest {
             boolean p7 = step(rucksack.Upgrade.tryUnlock(fp) && rucksack.Upgrade.unlocked(fp) && fp.experienceLevel == 0, "1000 Level bezahlt und freigeschaltet");
             return p1 & p2 & p3 & p4 & p5 & p6 & p7;
         });
+        check("Upgrade: Kreativ gibt alles auf einmal ab", () -> {
+            ServerPlayerEntity fp = FakePlayer.get(world);
+            fp.setAttached(rucksack.Upgrade.UNLOCKED, false);
+            fp.setAttached(rucksack.Upgrade.PROGRESS, new java.util.HashMap<>());
+            fp.changeGameMode(net.minecraft.world.GameMode.CREATIVE);
+            rucksack.Upgrade.creativeFill(fp);
+            boolean a = step(rucksack.Upgrade.allItemsDone(fp), "Kreativ: alles abgegeben");
+            fp.setAttached(rucksack.Upgrade.PROGRESS, new java.util.HashMap<>());
+            fp.changeGameMode(net.minecraft.world.GameMode.SURVIVAL);
+            rucksack.Upgrade.creativeFill(fp);
+            boolean b = step(!rucksack.Upgrade.allItemsDone(fp), "Survival: nichts passiert");
+            return a & b;
+        });
         check("Fluggeraet: gesperrt ohne Upgrade", () -> {
             ServerPlayerEntity fp = FakePlayer.get(world);
             fp.setAttached(rucksack.Upgrade.UNLOCKED, false);
