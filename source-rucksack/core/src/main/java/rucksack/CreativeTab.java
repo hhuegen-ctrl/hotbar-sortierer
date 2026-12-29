@@ -37,6 +37,8 @@ public final class CreativeTab {
                 .entries((ctx, entries) -> {
                     entries.add(ModBlocks.LAB_TABLE_ITEM);
                     entries.add(ModBlocks.LAB_ROOM);
+                    entries.add(ModBlocks.LAB_CHEST_ITEM);
+                    entries.add(ModBlocks.COCKPIT_ITEM);
                     for (Item i : tools()) {
                         entries.add(i);
                     }
@@ -51,6 +53,7 @@ public final class CreativeTab {
         ItemGroupEvents.modifyEntriesEvent(ItemGroups.FUNCTIONAL).register(e -> {
             e.add(ModBlocks.LAB_TABLE_ITEM);
             e.add(ModBlocks.LAB_ROOM);
+            e.add(ModBlocks.LAB_CHEST_ITEM);
         });
     }
 }

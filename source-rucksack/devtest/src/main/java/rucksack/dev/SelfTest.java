@@ -323,6 +323,137 @@ public final class SelfTest {
             var init = be.toInitialChunkDataNbt(world.getRegistryManager());
             return step(all, "alle 4 Tische haben den Besitzer") & step(pkt != null, "Update-Paket") & step(init.getString("owner", "").equals(fp.getUuid().toString()), "Besitzer im Chunk-Paket");
         });
+        // ----- Charakter-Upgrade / Fluggeraet -----
+        check("Upgrade: Eintragen in die Truhe, Fortschritt und Freischalten", () -> {
+            ServerPlayerEntity fp = FakePlayer.get(world);
+            fp.setAttached(rucksack.Upgrade.UNLOCKED, false);
+            fp.setAttached(rucksack.Upgrade.PROGRESS, new java.util.HashMap<>());
+            net.minecraft.inventory.SimpleInventory inv = new net.minecraft.inventory.SimpleInventory(27);
+            inv.setStack(0, new ItemStack(Items.NETHERITE_BLOCK, 5));
+            inv.setStack(1, new ItemStack(Items.DIRT, 3));
+            rucksack.Upgrade.absorb(fp, inv);
+            boolean p1 = step(rucksack.Upgrade.progress(fp, rucksack.Upgrade.REQS.get(0)) == 5, "5 Netherit-Bloecke gefressen");
+            boolean p2 = step(inv.getStack(0).isEmpty() && inv.getStack(1).getCount() == 3, "Dreck bleibt liegen");
+            // ueberzaehlige werden nicht gefressen
+            inv.setStack(0, new ItemStack(Items.NETHERITE_BLOCK, 9));
+            rucksack.Upgrade.absorb(fp, inv);
+            boolean p3 = step(rucksack.Upgrade.progress(fp, rucksack.Upgrade.REQS.get(0)) == 9 && inv.getStack(0).getCount() == 5, "nur bis 9, Rest 5 bleibt");
+            // Rakete Flugdauer 1 zaehlt nicht, Dauer 3 schon
+            ItemStack r1 = new ItemStack(Items.FIREWORK_ROCKET, 10);
+            r1.set(net.minecraft.component.DataComponentTypes.FIREWORKS, new net.minecraft.component.type.FireworksComponent(1, java.util.List.of()));
+            ItemStack r3 = new ItemStack(Items.FIREWORK_ROCKET, 10);
+            r3.set(net.minecraft.component.DataComponentTypes.FIREWORKS, new net.minecraft.component.type.FireworksComponent(3, java.util.List.of()));
+            net.minecraft.inventory.SimpleInventory inv2 = new net.minecraft.inventory.SimpleInventory(27);
+            inv2.setStack(0, r1);
+            inv2.setStack(1, r3);
+            rucksack.Upgrade.absorb(fp, inv2);
+            rucksack.Upgrade.Req rr = rucksack.Upgrade.REQS.stream().filter(q -> q.key().equals("rocket")).findFirst().get();
+            boolean p4 = step(rucksack.Upgrade.progress(fp, rr) == 10 && inv2.getStack(0).getCount() == 10, "nur Raketen mit Flugdauer 3");
+            // Freischalten: ohne alles geht nichts
+            fp.experienceLevel = 2000;
+            boolean p5 = step(!rucksack.Upgrade.tryUnlock(fp), "ohne alle Items kein Freischalten");
+            java.util.Map<String, Integer> full = new java.util.HashMap<>();
+            for (rucksack.Upgrade.Req q : rucksack.Upgrade.REQS) full.put(q.key(), q.count());
+            fp.setAttached(rucksack.Upgrade.PROGRESS, full);
+            fp.experienceLevel = 999;
+            boolean p6 = step(!rucksack.Upgrade.tryUnlock(fp), "999 Level reichen nicht");
+            fp.experienceLevel = 1000;
+            boolean p7 = step(rucksack.Upgrade.tryUnlock(fp) && rucksack.Upgrade.unlocked(fp) && fp.experienceLevel == 0, "1000 Level bezahlt und freigeschaltet");
+            return p1 & p2 & p3 & p4 & p5 & p6 & p7;
+        });
+        check("Fluggeraet: gesperrt ohne Upgrade", () -> {
+            ServerPlayerEntity fp = FakePlayer.get(world);
+            fp.setAttached(rucksack.Upgrade.UNLOCKED, false);
+            rucksack.Aircraft.action(fp, 0);
+            return step(rucksack.Aircraft.form(fp) == 0, "keine Verwandlung ohne Upgrade");
+        });
+        check("Fluggeraet: gross, Hitbox 5x5x3, 50 Herzen, Koerper, zurueck", () -> {
+            ServerPlayerEntity fp = FakePlayer.get(world);
+            fp.setAttached(rucksack.Upgrade.UNLOCKED, true);
+            fp.refreshPositionAndAngles(0.5, 250.0, 0.5, 0.0f, 0.0f);
+            fp.setHealth(fp.getMaxHealth());
+            double normalW = fp.getBoundingBox().getLengthX();
+            rucksack.Aircraft.action(fp, 0);
+            boolean a = step(rucksack.Aircraft.form(fp) == 1, "Form 1");
+            boolean b = step(Math.abs(fp.getBoundingBox().getLengthX() - 5.0) < 0.01 && Math.abs(fp.getBoundingBox().getLengthZ() - 5.0) < 0.01 && Math.abs(fp.getBoundingBox().getLengthY() - 3.0) < 0.01,
+                    "Hitbox " + fp.getBoundingBox().getLengthX() + "x" + fp.getBoundingBox().getLengthY() + " (vorher " + normalW + ")");
+            boolean c = step(fp.getMaxHealth() == 100.0f && fp.getHealth() == 100.0f, "100 HP = 50 Herzen sofort voll: " + fp.getHealth() + "/" + fp.getMaxHealth());
+            boolean d = step(fp.hasStatusEffect(net.minecraft.entity.effect.StatusEffects.INVISIBILITY), "Spieler unsichtbar");
+            rucksack.FluggeraetEntity body = rucksack.Aircraft.findBody(server, rucksack.Aircraft.bodyUuid(fp));
+            boolean e = step(body != null && body.getEntityWorld() == world, "Koerper existiert");
+            fp.refreshPositionAndAngles(3.5, 250.0, 3.5, 90.0f, 0.0f);
+            for (int i = 0; i < 3; i++) server.getPlayerManager().getPlayerList(); // Tick-Handler laeuft nur fuer echte Spieler: manuell folgen
+            boolean f = step(body != null && body.canHit() == false, "Koerper nicht angreifbar, solange man draussen ist");
+            // Fluegel
+            rucksack.Aircraft.action(fp, 1);
+            boolean g = step(rucksack.Aircraft.form(fp) == 2 && fp.getAbilities().allowFlying, "Fluegel: Flug erlaubt");
+            rucksack.Aircraft.action(fp, 1);
+            boolean h = step(rucksack.Aircraft.form(fp) == 1 && !fp.getAbilities().allowFlying, "Fluegel weg: kein Flug");
+            // zurueck
+            fp.setHealth(50.0f);
+            rucksack.Aircraft.action(fp, 0);
+            boolean i2 = step(rucksack.Aircraft.form(fp) == 0 && fp.getMaxHealth() == 20.0f && fp.getHealth() == 10.0f, "zurueck: 50/5 = 10 HP: " + fp.getHealth());
+            boolean j = step(Math.abs(fp.getBoundingBox().getLengthX() - normalW) < 0.01 && !fp.hasStatusEffect(net.minecraft.entity.effect.StatusEffects.INVISIBILITY), "normal gross und sichtbar");
+            boolean k = step(rucksack.Aircraft.findBody(server, body == null ? null : body.getUuid()) == null, "Koerper entfernt");
+            return a & b & c & d & e & f & g & h & i2 & j & k;
+        });
+        check("Fluggeraet: wenig Leben wird mal 5 genommen", () -> {
+            ServerPlayerEntity fp = FakePlayer.get(world);
+            fp.setAttached(rucksack.Upgrade.UNLOCKED, true);
+            fp.refreshPositionAndAngles(0.5, 250.0, 0.5, 0.0f, 0.0f);
+            fp.setHealth(4.0f); // 2 Herzen
+            rucksack.Aircraft.action(fp, 0);
+            boolean a = step(fp.getHealth() == 20.0f, "2 Herzen x5 = 10 Herzen (20 HP): " + fp.getHealth());
+            rucksack.Aircraft.action(fp, 0);
+            boolean b = step(Math.abs(fp.getHealth() - 4.0f) < 0.01, "zurueck 20/5 = 4: " + fp.getHealth());
+            fp.setHealth(fp.getMaxHealth());
+            return a & b;
+        });
+        check("Fluggeraet: kein Platz -> keine Verwandlung", () -> {
+            ServerPlayerEntity fp = FakePlayer.get(world);
+            fp.setAttached(rucksack.Upgrade.UNLOCKED, true);
+            net.minecraft.util.math.BlockPos bp = new net.minecraft.util.math.BlockPos(40, 250, 40);
+            fp.refreshPositionAndAngles(40.5, 250.0, 40.5, 0.0f, 0.0f);
+            world.setBlockState(bp.add(2, 1, 0), net.minecraft.block.Blocks.STONE.getDefaultState());
+            rucksack.Aircraft.action(fp, 0);
+            boolean a = step(rucksack.Aircraft.form(fp) == 0, "Stein im Weg: bleibt normal");
+            world.setBlockState(bp.add(2, 1, 0), net.minecraft.block.Blocks.AIR.getDefaultState());
+            return a;
+        });
+        check("Basis: Dimension existiert, Betreten, Fuehrerhaus, zurueck", () -> {
+            ServerPlayerEntity fp = FakePlayer.get(world);
+            ServerWorld pocket = server.getWorld(rucksack.Aircraft.POCKET);
+            if (!step(pocket != null, "Basis-Dimension geladen")) return false;
+            fp.setAttached(rucksack.Upgrade.UNLOCKED, true);
+            fp.refreshPositionAndAngles(0.5, 250.0, 0.5, 0.0f, 0.0f);
+            rucksack.Aircraft.action(fp, 2);
+            boolean a = step(!rucksack.Aircraft.inBase(fp), "ohne gross keine Basis");
+            rucksack.Aircraft.action(fp, 0);
+            rucksack.Aircraft.action(fp, 2);
+            boolean b = step(rucksack.Aircraft.inBase(fp) && fp.getEntityWorld() == pocket, "in der Basis-Dimension");
+            boolean c = step(Math.abs(fp.getBoundingBox().getLengthX() - 0.6) < 0.01 && Math.abs(fp.getBoundingBox().getLengthY() - 1.8) < 0.01, "in der Basis normale Hitbox");
+            boolean d = step(fp.getMaxHealth() == 100.0f, "50 Herzen bleiben in der Basis");
+            boolean e = step(pocket.getBlockState(rucksack.Aircraft.COCKPIT_POS).isOf(rucksack.ModBlocks.COCKPIT), "Fuehrerhaus gebaut");
+            boolean f = step(pocket.getBlockState(new net.minecraft.util.math.BlockPos(50, 62, 53)).isSolid(), "Boden unter dem Eingang");
+            rucksack.FluggeraetEntity body = rucksack.Aircraft.findBody(server, rucksack.Aircraft.bodyUuid(fp));
+            boolean g = step(body != null && body.canHit() && body.isInBase(), "Koerper draussen ist angreifbar");
+            float hp = fp.getHealth();
+            // der Test-Spieler ist unverwundbar, deshalb pruefen wir nur, dass der Schlag weitergeleitet wird
+            boolean h = step(rucksack.FluggeraetEntity.forward(fp, world.getDamageSources().generic(), 10.0f), "Schaden am Koerper wird an den Spieler weitergeleitet");
+            // Rand: ausserhalb 0..99 wird zurueckgesetzt
+            fp.refreshPositionAndAngles(150.0, 70.0, 50.0, 0.0f, 0.0f);
+            boolean i = step(!rucksack.Aircraft.inside(new net.minecraft.util.math.BlockPos(150, 70, 50)) && rucksack.Aircraft.inside(new net.minecraft.util.math.BlockPos(99, 163, 0)) && !rucksack.Aircraft.inside(new net.minecraft.util.math.BlockPos(50, 164, 50)), "Grenzen 100x100x100");
+            fp.refreshPositionAndAngles(50.5, 64.0, 53.5, 0.0f, 0.0f);
+            // Rechtsklick auf Fuehrerhaus
+            world.getServer(); 
+            pocket.getBlockState(rucksack.Aircraft.COCKPIT_POS).onUse(pocket, fp, new net.minecraft.util.hit.BlockHitResult(Vec3d.ofCenter(rucksack.Aircraft.COCKPIT_POS), net.minecraft.util.math.Direction.UP, rucksack.Aircraft.COCKPIT_POS, false));
+            boolean j = step(!rucksack.Aircraft.inBase(fp) && fp.getEntityWorld() == world, "Fuehrerhaus bringt zurueck in die Welt");
+            boolean k = step(Math.abs(fp.getBoundingBox().getLengthX() - 5.0) < 0.01, "wieder gross");
+            boolean l = step(rucksack.Aircraft.findBody(server, rucksack.Aircraft.bodyUuid(fp)) != null && !rucksack.Aircraft.findBody(server, rucksack.Aircraft.bodyUuid(fp)).isInBase(), "Koerper wieder normal");
+            rucksack.Aircraft.action(fp, 0);
+            fp.setHealth(fp.getMaxHealth());
+            return a & b & c & d & e & f & g & h & i & j & k & l;
+        });
         check("Items: Rezepte vorhanden", () -> {
             var rm = server.getRecipeManager();
             int n = 0;

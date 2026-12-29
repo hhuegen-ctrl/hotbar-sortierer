@@ -3,6 +3,10 @@
     {
       "id": "rucksackplus:lab_table",
       "required": false
+    },
+    {
+      "id": "rucksackplus:lab_chest",
+      "required": false
     }
   ]
 }

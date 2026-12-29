@@ -103,6 +103,8 @@ public class LabRoomItem extends Item {
                 world.setBlockState(origin.add(dx, 0, dz), ModBlocks.LAB_TABLE.getDefaultState());
             }
         }
+        // Labor-Truhe fuer die Upgrade-Kosten
+        world.setBlockState(origin.add(1, 0, 1), ModBlocks.LAB_CHEST.getDefaultState());
     }
 
     @Override

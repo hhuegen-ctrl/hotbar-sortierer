@@ -13,5 +13,13 @@
   "itemGroup.rucksackplus.main": "Rucksack Plus",
   "rucksackplus.lab.title": "Labor-Hologramm",
   "rucksackplus.lab.away": "Spieler nicht in der Nähe",
-  "rucksackplus.lab.hint": "Esc zum Schließen"
+  "rucksackplus.lab.hint": "Esc zum Schließen",
+  "block.rucksackplus.lab_chest": "Labor-Truhe",
+  "block.rucksackplus.cockpit": "Führerhaus",
+  "entity.rucksackplus.fluggeraet": "Käfer-Körper",
+  "rucksackplus.upgrade.chest": "Labor-Truhe (Gegenstände werden verschluckt)",
+  "rucksackplus.upgrade.title": "Charakter-Upgrade",
+  "key.rucksackplus.transform": "Verwandeln (normal / groß)",
+  "key.rucksackplus.wings": "Flügel aus-/einklappen",
+  "key.rucksackplus.base": "In die Basis gehen"
 }

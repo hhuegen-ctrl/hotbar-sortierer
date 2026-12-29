@@ -13,5 +13,13 @@
   "itemGroup.rucksackplus.main": "Rucksack Plus",
   "rucksackplus.lab.title": "Lab Hologram",
   "rucksackplus.lab.away": "Player is not nearby",
-  "rucksackplus.lab.hint": "Press Esc to close"
+  "rucksackplus.lab.hint": "Press Esc to close",
+  "block.rucksackplus.lab_chest": "Lab Chest",
+  "block.rucksackplus.cockpit": "Cockpit",
+  "entity.rucksackplus.fluggeraet": "Beetle Body",
+  "rucksackplus.upgrade.chest": "Lab Chest (items are swallowed)",
+  "rucksackplus.upgrade.title": "Character Upgrade",
+  "key.rucksackplus.transform": "Transform (normal / giant)",
+  "key.rucksackplus.wings": "Toggle wings",
+  "key.rucksackplus.base": "Enter base"
 }

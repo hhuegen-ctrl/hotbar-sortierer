@@ -24,11 +24,14 @@ public final class CoreMain {
         }
         Backpack.init();
         ModBlocks.init();
+        ModEntities.init();
         ModItems.init();
         SickleHarvest.init();
         ModeSwitch.init();
         net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry.playS2C().register(OpenLabPayload.ID, OpenLabPayload.CODEC);
         StarterKit.init();
+        Upgrade.init();
+        Aircraft.init();
         CreativeTab.init();
         Hooks.api = Backpack::addSlots;
         System.out.println("[Rucksack Plus] Kern gestartet.");

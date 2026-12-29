@@ -9,7 +9,8 @@
     "VillagerEntityMixin",
     "PlayerScreenHandlerMixin",
     "SlotMixin",
-    "LabRecipeMixin"
+    "LabRecipeMixin",
+    "PlayerDimensionsMixin"
   ],
   "client": [
     "InventoryScreenMixin"
