@@ -90,6 +90,15 @@ public class BuyConfirmScreen extends Screen {
     }
 
     @Override
+    public boolean keyPressed(net.minecraft.client.input.KeyInput input) {
+        if (CoreMain.openKey.matchesKey(input)) {
+            close();
+            return true;
+        }
+        return super.keyPressed(input);
+    }
+
+    @Override
     public boolean shouldPause() {
         return false;
     }

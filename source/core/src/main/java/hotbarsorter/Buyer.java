@@ -1,12 +1,15 @@
 package hotbarsorter;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.util.InputUtil;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.ingame.GenericContainerScreen;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
@@ -42,7 +45,7 @@ public final class Buyer {
         }
     }
 
-    private enum Phase { IDLE, WAIT_SORT, PREVIEW, ASK, BUYING }
+    private enum Phase { IDLE, WAIT_SORT, PREVIEW, ASK, BUYING, REPORT }
 
     private enum Step { OPEN_SHOP, WAIT_SHOP, OPEN_AH, WAIT_AH, AFTER_CLICK, EQUIP }
 
@@ -55,6 +58,7 @@ public final class Buyer {
     private static int layout;
     private static int idx;
     private static int ticks;
+    private static boolean keyDown;
     private static boolean equipDone;
     private static boolean equipStarted;
     /** Nur in der Preispruefung: Preise pro Regel, damit gleiche Teile nicht mehrfach gesucht werden. */
@@ -74,50 +78,15 @@ public final class Buyer {
         if (mc.player == null || phase != Phase.IDLE) {
             return;
         }
-        SorterConfig cfg = SorterConfig.get();
-        List<ItemStack> pool = new ArrayList<>();
-        int free = 0;
-        for (int i = 0; i < SorterConfig.SLOTS; i++) {
-            ItemStack st = mc.player.getInventory().getStack(i);
-            pool.add(st.copy());
-            if (i < SorterConfig.MAIN_END && st.isEmpty()) {
-                free++;
-            }
-        }
-        // Reihenfolge: Hotbar, Ruestung, Zweithand, zuletzt der Rucksack
-        List<Integer> order = new ArrayList<>();
-        for (int i = 0; i < SorterConfig.HOTBAR; i++) {
-            order.add(i);
-        }
-        for (int i = 36; i <= SorterConfig.OFFHAND; i++) {
-            order.add(i);
-        }
-        for (int i = SorterConfig.HOTBAR; i < SorterConfig.MAIN_END; i++) {
-            order.add(i);
-        }
-        List<Want> missing = new ArrayList<>();
-        for (int i : order) {
-            SlotRule r = cfg.getRule(layoutIndex, i);
-            if (!r.isItem()) {
-                continue;
-            }
-            boolean found = false;
-            for (ItemStack s : pool) {
-                if (r.matches(s)) {
-                    s.setCount(0); // ist vergeben
-                    found = true;
-                    break;
-                }
-            }
-            if (!found) {
-                missing.add(new Want(r, i));
-            }
-        }
+        int[] freeOut = new int[1];
+        List<Want> missing = computeMissing(mc, layoutIndex, freeOut);
+        int free = freeOut[0];
         if (missing.isEmpty()) {
             return;
         }
         if (free == 0) {
             say(mc, "Dein Inventar ist voll. Räume Platz frei, dann kann ich einkaufen.", false);
+            report(mc, layoutIndex, new ArrayList<>());
             return;
         }
         // Platz: Hotbar-Teile bleiben im Inventar, Ruestung/Zweithand werden nach dem Kauf angelegt
@@ -146,6 +115,7 @@ public final class Buyer {
         missing = kept;
         if (missing.isEmpty()) {
             say(mc, "Zu wenig Platz im Inventar. Räume etwas frei.", false);
+            report(mc, layoutIndex, new ArrayList<>());
             return;
         }
         if (missing.size() < total) {
@@ -159,6 +129,92 @@ public final class Buyer {
         AH_USED.clear();
         phase = Phase.WAIT_SORT;
         say(mc, "Es fehlen " + missing.size() + " Teil(e). Ich prüfe die Preise ...", false);
+    }
+
+    /** Welche Item-Regeln des Layouts sind im Inventar nicht erfuellt? Reihenfolge: Hotbar, Ruestung, Zweithand, Rucksack. */
+    private static List<Want> computeMissing(MinecraftClient mc, int layoutIndex, int[] freeOut) {
+        SorterConfig cfg = SorterConfig.get();
+        List<ItemStack> pool = new ArrayList<>();
+        int free = 0;
+        for (int i = 0; i < SorterConfig.SLOTS; i++) {
+            ItemStack st = mc.player.getInventory().getStack(i);
+            pool.add(st.copy());
+            if (i < SorterConfig.MAIN_END && st.isEmpty()) {
+                free++;
+            }
+        }
+        freeOut[0] = free;
+        List<Integer> order = new ArrayList<>();
+        for (int i = 0; i < SorterConfig.HOTBAR; i++) {
+            order.add(i);
+        }
+        for (int i = 36; i <= SorterConfig.OFFHAND; i++) {
+            order.add(i);
+        }
+        for (int i = SorterConfig.HOTBAR; i < SorterConfig.MAIN_END; i++) {
+            order.add(i);
+        }
+        List<Want> missing = new ArrayList<>();
+        for (int i : order) {
+            SlotRule r = cfg.getRule(layoutIndex, i);
+            if (!r.isItem()) {
+                continue;
+            }
+            boolean found = false;
+            for (ItemStack st : pool) {
+                if (r.matches(st)) {
+                    st.setCount(0); // ist vergeben
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) {
+                missing.add(new Want(r, i));
+            }
+        }
+        return missing;
+    }
+
+    /** Sagt dem Spieler, was nach dem Einkauf noch im Inventar fehlt, damit er es selbst kaufen kann. */
+    private static void report(MinecraftClient mc, int layoutIndex, List<Want> history) {
+        if (mc.player == null) {
+            return;
+        }
+        List<Want> missing = computeMissing(mc, layoutIndex, new int[1]);
+        if (missing.isEmpty()) {
+            say(mc, "Alles ist da. Dir fehlt nichts mehr.", false);
+            return;
+        }
+        Map<String, Integer> count = new LinkedHashMap<>();
+        Map<String, String> name = new LinkedHashMap<>();
+        Map<String, String> reason = new LinkedHashMap<>();
+        for (Want w : missing) {
+            String k = w.rule.key();
+            count.merge(k, 1, Integer::sum);
+            name.putIfAbsent(k, w.rule.fullName());
+        }
+        for (Want h : history) {
+            String k = h.rule.key();
+            if (h.problem != null && count.containsKey(k)) {
+                reason.putIfAbsent(k, h.problem);
+            }
+        }
+        say(mc, "Das fehlt dir noch und musst du selbst kaufen:", false);
+        for (Map.Entry<String, Integer> e : count.entrySet()) {
+            int n = e.getValue();
+            String why = reason.get(e.getKey());
+            mc.player.sendMessage(Text.literal(" - " + (n > 1 ? n + "× " : "") + name.get(e.getKey())
+                    + (why != null ? " (" + why + ")" : "")), false);
+        }
+    }
+
+    private static void abort(MinecraftClient mc, String text) {
+        closeScreen(mc);
+        int l = layout;
+        List<Want> history = wants;
+        say(mc, text, false);
+        report(mc, l, history);
+        reset();
     }
 
     public static void confirmed() {
@@ -176,7 +232,8 @@ public final class Buyer {
     public static void cancel(boolean message) {
         if (phase != Phase.IDLE && message) {
             MinecraftClient mc = MinecraftClient.getInstance();
-            say(mc, "Einkauf abgebrochen. Es wurde nichts gekauft.", false);
+            abort(mc, "Einkauf abgebrochen.");
+            return;
         }
         reset();
     }
@@ -293,11 +350,33 @@ public final class Buyer {
     // ---------- Ablauf, einmal pro Tick ----------
 
     public static void tick(MinecraftClient mc) {
+        boolean down = false;
+        try {
+            down = InputUtil.isKeyPressed(mc.getWindow(), KeyBindingHelper.getBoundKeyOf(CoreMain.openKey).getCode());
+        } catch (RuntimeException e) {
+            // Taste nicht lesbar: kein Abbruch per Taste
+        }
+        boolean pressedNow = down && !keyDown;
+        keyDown = down;
+        if (pressedNow && (phase == Phase.WAIT_SORT || phase == Phase.PREVIEW || phase == Phase.BUYING)) {
+            abort(mc, "Einkauf mit K abgebrochen.");
+            return;
+        }
         if (phase == Phase.IDLE || phase == Phase.ASK) {
             return;
         }
         if (mc.player == null || mc.getNetworkHandler() == null || mc.interactionManager == null) {
             reset();
+            return;
+        }
+        if (phase == Phase.REPORT) {
+            ticks++;
+            if (!Sorter.isBusy() && ticks >= 25) {
+                int l = layout;
+                List<Want> history = wants;
+                reset();
+                report(mc, l, history);
+            }
             return;
         }
         if (phase == Phase.WAIT_SORT) {
@@ -498,6 +577,7 @@ public final class Buyer {
                         && "Auktionshaus".equals(w.source) && !title(g).contains("auction")) {
                     say(mc, "Ein Bestätigungsfenster ist aufgegangen. Ich höre auf, damit nichts Falsches "
                             + "passiert. Schalte die Bestätigung im Auktionshaus aus oder klicke selbst.", false);
+                    report(mc, layout, wants);
                     reset();
                     return;
                 }
@@ -525,11 +605,8 @@ public final class Buyer {
                 }
             }
             if (found == 0) {
-                StringBuilder sb = new StringBuilder("Nichts davon gefunden: ");
-                for (int i = 0; i < wants.size(); i++) {
-                    sb.append(i > 0 ? ", " : "").append(wants.get(i).rule.fullName());
-                }
-                say(mc, sb.toString(), false);
+                say(mc, "Ich habe nichts davon im Shop oder Auktionshaus gefunden.", false);
+                report(mc, layout, wants);
                 reset();
                 return;
             }
@@ -545,11 +622,10 @@ public final class Buyer {
                     skipped.append(skipped.length() > 0 ? ", " : "").append(w.rule.fullName());
                 }
             }
-            say(mc, "Fertig: " + bought + " gekauft."
-                    + (skipped.length() > 0 ? " Ausgelassen: " + skipped : ""), false);
-            int l = layout;
-            reset();
-            Sorter.start(mc, l, false);
+            say(mc, "Einkauf beendet: " + bought + " gekauft.", false);
+            Sorter.start(mc, layout, false);
+            phase = Phase.REPORT;
+            ticks = 0;
         }
     }
 }

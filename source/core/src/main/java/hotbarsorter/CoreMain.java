@@ -27,7 +27,9 @@ public final class CoreMain {
 
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             while (openKey.wasPressed()) {
-                mc.setScreen(new SorterScreen());
+                if (!Buyer.isActive()) { // waehrend eines Einkaufs bricht K nur ab
+                    mc.setScreen(new SorterScreen());
+                }
             }
             for (int i = 0; i < SorterConfig.LAYOUTS; i++) {
                 while (LAYOUT_KEYS[i].wasPressed()) {
