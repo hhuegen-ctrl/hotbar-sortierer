@@ -28,6 +28,7 @@ import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.RegistryOps;
 import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.screen.PlayerScreenHandler;
 import net.minecraft.screen.slot.SlotActionType;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -37,9 +38,7 @@ import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.village.TradeOffer;
 import net.minecraft.village.VillagerProfession;
-import rucksack.Backpack;
-import rucksack.BackpackHandler;
-import rucksack.BackpackView;
+import rucksack.launcher.Backpack;
 
 /** Prueft auf einem echten Test-Server, was sich ohne Spieler pruefen laesst. */
 public final class SelfTest {
@@ -146,47 +145,59 @@ public final class SelfTest {
         });
 
         // ----- Rucksack -----
-        check("Rucksack: 3 Reihen am Anfang, Inhalt bleibt erhalten, Ausbau kostet 10 Level", () -> {
+        check("Rucksack: 18 Zusatz-Plaetze im Inventar, Reihen erst nach Ausbau offen", () -> {
             ServerPlayerEntity fp = FakePlayer.get(world);
-            fp.addExperienceLevels(25);
-            if (!step(Backpack.rows(fp) == 3, "3 Reihen am Anfang")) {
+            Backpack.setLevel(fp, 0);
+            PlayerScreenHandler h = fp.playerScreenHandler;
+            if (!step(h.slots.size() == 46 + 18, "Slotzahl " + h.slots.size())) {
                 return false;
             }
-            BackpackView view = new BackpackView(fp);
-            view.setStack(0, new ItemStack(Items.DIRT, 128));
-            BackpackView again = new BackpackView(fp);
-            if (!step(again.getStack(0).getCount() == 128 && again.getStack(0).isOf(Items.DIRT), "Inhalt bleibt erhalten, ist: " + again.getStack(0))) {
+            if (!step(!h.getSlot(46).isEnabled() && !h.getSlot(63).isEnabled(), "am Anfang alles zu")) {
                 return false;
             }
-            BackpackHandler h = new BackpackHandler(1, fp.getInventory(), again, fp);
-            // Gesperrte Reihe: Klick mit Item in der Hand aendert nichts
-            h.setCursorStack(new ItemStack(Items.STONE, 5));
-            h.onSlotClick(30, 0, SlotActionType.PICKUP, fp);
-            if (!step(again.getStack(30).isOf(Items.BARRIER) && h.getCursorStack().getCount() == 5, "gesperrter Slot unveraendert, ist: " + again.getStack(30) + ", Cursor " + h.getCursorStack())) {
+            Backpack.setLevel(fp, 1);
+            if (!step(h.getSlot(46).isEnabled() && h.getSlot(54).isEnabled() && !h.getSlot(55).isEnabled(), "Reihe 1 offen")) {
+                return false;
+            }
+            Backpack.setLevel(fp, 2);
+            return h.getSlot(63).isEnabled();
+        });
+        check("Rucksack: gesperrter Platz nimmt nichts an, offener Platz speichert (auch 128er-Stapel)", () -> {
+            ServerPlayerEntity fp = FakePlayer.get(world);
+            Backpack.setLevel(fp, 0);
+            PlayerScreenHandler h = fp.playerScreenHandler;
+            h.setCursorStack(new ItemStack(Items.DIRT, 5));
+            h.onSlotClick(46, 0, SlotActionType.PICKUP, fp);
+            if (!step(h.getCursorStack().getCount() == 5 && h.getSlot(46).getStack().isEmpty(), "gesperrt nimmt nichts an")) {
                 return false;
             }
             h.setCursorStack(ItemStack.EMPTY);
-            // Ausbau
-            int before = fp.experienceLevel;
-            h.onSlotClick(BackpackView.UPGRADE_SLOT, 0, SlotActionType.PICKUP, fp);
-            if (!step(Backpack.rows(fp) == 4 && fp.experienceLevel == before - 10, "Ausbau auf 4 Reihen, Reihen=" + Backpack.rows(fp) + " Level " + before + "->" + fp.experienceLevel)) {
+            Backpack.setLevel(fp, 1);
+            h.setCursorStack(new ItemStack(Items.DIRT, 128));
+            h.onSlotClick(46, 0, SlotActionType.PICKUP, fp);
+            if (!step(h.getCursorStack().isEmpty() && h.getSlot(46).getStack().getCount() == 128, "128 Erde liegt im Slot")) {
                 return false;
             }
-            if (!step(again.getStack(27).isEmpty() && again.getStack(0).isOf(Items.DIRT), "neue Reihe leer, Slot 27: " + again.getStack(27))) {
-                return false;
-            }
-            h.onSlotClick(BackpackView.UPGRADE_SLOT, 0, SlotActionType.PICKUP, fp);
-            h.onSlotClick(BackpackView.UPGRADE_SLOT, 0, SlotActionType.PICKUP, fp); // jetzt ist Schluss
-            return Backpack.rows(fp) == 5 && fp.experienceLevel == before - 20;
+            PlayerScreenHandler again = new PlayerScreenHandler(fp.getInventory(), true, fp);
+            boolean kept = again.getSlot(46).getStack().isOf(Items.DIRT) && again.getSlot(46).getStack().getCount() == 128;
+            h.getSlot(46).setStack(ItemStack.EMPTY);
+            return step(kept, "Inhalt bleibt in neuem Fenster");
+        });
+        check("Rucksack: Ausbau kostet 10 Level, zwei Reihen sind das Maximum", () -> {
+            ServerPlayerEntity fp = FakePlayer.get(world);
+            Backpack.setLevel(fp, 0);
+            fp.setExperienceLevel(25);
+            boolean a = Backpack.tryUpgrade(fp);
+            boolean b = Backpack.tryUpgrade(fp);
+            boolean c = Backpack.tryUpgrade(fp);
+            return step(a && b && !c && Backpack.level(fp) == 2 && fp.experienceLevel == 5,
+                    "Stufe " + Backpack.level(fp) + " Level " + fp.experienceLevel);
         });
         check("Rucksack: zu wenig Level -> kein Ausbau", () -> {
             ServerPlayerEntity fp = FakePlayer.get(world);
             Backpack.setLevel(fp, 0);
             fp.setExperienceLevel(3);
-            BackpackView view = new BackpackView(fp);
-            BackpackHandler h = new BackpackHandler(2, fp.getInventory(), view, fp);
-            h.onSlotClick(BackpackView.UPGRADE_SLOT, 0, SlotActionType.PICKUP, fp);
-            return Backpack.rows(fp) == 3 && fp.experienceLevel == 3;
+            return !Backpack.tryUpgrade(fp) && Backpack.level(fp) == 0 && fp.experienceLevel == 3;
         });
         world.setChunkForced(0, 0, true);
         int[] ticks = { 0 };
@@ -202,9 +213,8 @@ public final class SelfTest {
     private static void deathTest(MinecraftServer server, ServerWorld world) {
         check("Rucksack: beim Tod fallen die Items", () -> {
             ServerPlayerEntity fp = FakePlayer.get(world);
-            Backpack.setLevel(fp, 0);
-            BackpackView view = new BackpackView(fp);
-            view.setStack(1, new ItemStack(Items.GOLD_INGOT, 7));
+            Backpack.setLevel(fp, 2);
+            fp.playerScreenHandler.getSlot(46).setStack(new ItemStack(Items.GOLD_INGOT, 7));
             ServerLivingEntityEvents.AFTER_DEATH.invoker().afterDeath(fp, world.getDamageSources().generic());
             boolean empty = Backpack.contents(fp).stream().allMatch(ItemStack::isEmpty);
             List<ItemEntity> drops = world.getEntitiesByClass(ItemEntity.class, new Box(fp.getX() - 3, fp.getY() - 3, fp.getZ() - 3, fp.getX() + 3, fp.getY() + 3, fp.getZ() + 3), e -> true);

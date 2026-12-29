@@ -10,6 +10,7 @@ public class DevMain implements ModInitializer {
     @Override
     public void onInitialize() {
         StackSupport.init();
+        rucksack.launcher.Backpack.init();
         CoreMain.init();
         ServerLifecycleEvents.SERVER_STARTED.register(SelfTest::run);
     }

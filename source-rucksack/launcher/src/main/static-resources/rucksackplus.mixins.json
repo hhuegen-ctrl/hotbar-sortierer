@@ -6,7 +6,11 @@
   "mixins": [
     "ItemStackMixin",
     "InventoryMixin",
-    "VillagerEntityMixin"
+    "VillagerEntityMixin",
+    "PlayerScreenHandlerMixin"
+  ],
+  "client": [
+    "InventoryScreenMixin"
   ],
   "injectors": {
     "defaultRequire": 0
