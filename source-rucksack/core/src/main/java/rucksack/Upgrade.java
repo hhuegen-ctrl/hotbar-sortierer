@@ -83,6 +83,8 @@ public final class Upgrade {
             } else if (payload.action() == 2) {
                 creativeFill(p);
                 sendList(p);
+            } else if (payload.action() == 3) {
+                Aircraft.backToNormal(p);
             }
         });
     }

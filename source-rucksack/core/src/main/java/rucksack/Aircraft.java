@@ -148,6 +148,17 @@ public final class Aircraft {
         }
     }
 
+    /** Knopf im Upgrade-Menue: wieder ganz normaler Spieler (aus jedem grossen Zustand ausser in der Basis). */
+    public static void backToNormal(ServerPlayerEntity p) {
+        if (inBase(p)) {
+            msg(p, "Du bist in der Basis. Geh zum Führerhaus, um zurückzukehren.", Formatting.YELLOW);
+        } else if (form(p) == 0) {
+            msg(p, "Du bist schon ein normaler Spieler.", Formatting.YELLOW);
+        } else {
+            toNormal(p);
+        }
+    }
+
     // ---------------------------------------------------------------- Groesse und Herzen
 
     /** Passt der grosse Koerper (5x5, 3 hoch) an die Stelle des Spielers? */

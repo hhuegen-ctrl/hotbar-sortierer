@@ -26,15 +26,25 @@ public class UpgradeScreen extends Screen {
         int x0 = (this.width - W) / 2;
         int h = height();
         int y0 = Math.max(4, (this.height - h) / 2);
-        int by = y0 + h - 28 - (creative() ? 24 : 0);
+        int by = y0 + h - 28 - extra() * 24;
         this.addDrawableChild(ButtonWidget.builder(Text.literal("Gegenstände abgeben"), b -> ClientPlayNetworking.send(new UpgradeActionPayload(0)))
                 .dimensions(x0 + 8, by, 118, 20).build());
         this.addDrawableChild(ButtonWidget.builder(Text.literal(unlocked ? "Freigeschaltet" : "Freischalten (1000 Level)"), b -> ClientPlayNetworking.send(new UpgradeActionPayload(1)))
                 .dimensions(x0 + 134, by, 118, 20).build());
+        int row = 1;
+        if (unlocked) {
+            this.addDrawableChild(ButtonWidget.builder(Text.literal("Zurückverwandeln (normaler Spieler)"), b -> ClientPlayNetworking.send(new UpgradeActionPayload(3)))
+                    .dimensions(x0 + 8, by + 24 * row, 244, 20).build());
+            row++;
+        }
         if (creative()) {
             this.addDrawableChild(ButtonWidget.builder(Text.literal("Alles abgeben (Kreativ)"), b -> ClientPlayNetworking.send(new UpgradeActionPayload(2)))
-                    .dimensions(x0 + 8, by + 24, 244, 20).build());
+                    .dimensions(x0 + 8, by + 24 * row, 244, 20).build());
         }
+    }
+
+    private int extra() {
+        return (unlocked ? 1 : 0) + (creative() ? 1 : 0);
     }
 
     private static boolean creative() {
@@ -42,8 +52,8 @@ public class UpgradeScreen extends Screen {
         return mc.player != null && mc.player.isCreative();
     }
 
-    private static int height() {
-        return 28 + (Upgrade.REQS.size() + 1) * 11 + 40 + (creative() ? 24 : 0);
+    private int height() {
+        return 28 + (Upgrade.REQS.size() + 1) * 11 + 40 + extra() * 24;
     }
 
     @Override

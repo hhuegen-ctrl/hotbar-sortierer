@@ -410,6 +410,20 @@ public final class SelfTest {
             boolean k = step(rucksack.Aircraft.findBody(server, body == null ? null : body.getUuid()) == null, "Koerper entfernt");
             return a & b & c & d & e & f & g & h & i2 & j & k;
         });
+        check("Fluggeraet: Menue-Knopf zurueck zum normalen Spieler (auch mit Fluegeln)", () -> {
+            ServerPlayerEntity fp = FakePlayer.get(world);
+            fp.setAttached(rucksack.Upgrade.UNLOCKED, true);
+            fp.refreshPositionAndAngles(0.5, 250.0, 0.5, 0.0f, 0.0f);
+            fp.setHealth(fp.getMaxHealth());
+            rucksack.Aircraft.action(fp, 0);
+            rucksack.Aircraft.action(fp, 1);
+            boolean a = step(rucksack.Aircraft.form(fp) == 2, "Form 2 vorbereitet");
+            rucksack.Aircraft.backToNormal(fp);
+            boolean b = step(rucksack.Aircraft.form(fp) == 0 && fp.getMaxHealth() == 20.0f && !fp.getAbilities().allowFlying, "wieder normal, kein Flug");
+            boolean c = step(Math.abs(fp.getBoundingBox().getLengthX() - 0.6) < 0.01, "normale Hitbox");
+            rucksack.Aircraft.backToNormal(fp);
+            return a & b & c & step(rucksack.Aircraft.form(fp) == 0, "nochmal drücken schadet nicht");
+        });
         check("Fluggeraet: wenig Leben wird mal 5 genommen", () -> {
             ServerPlayerEntity fp = FakePlayer.get(world);
             fp.setAttached(rucksack.Upgrade.UNLOCKED, true);
