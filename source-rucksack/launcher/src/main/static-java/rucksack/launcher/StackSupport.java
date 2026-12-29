@@ -1,8 +1,8 @@
 package rucksack.launcher;
 
 import net.fabricmc.fabric.api.item.v1.DefaultItemComponentEvents;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.item.ItemStack;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.ItemStack;
 
 /** Stapelgroesse 128 statt 64. Nur aktiv, wenn Minecraft das Speichern solcher Stapel auch erlaubt. */
 public final class StackSupport {
@@ -17,7 +17,7 @@ public final class StackSupport {
     private static boolean codecAllows128() {
         try {
             return ItemStack.CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE,
-                    new ItemStack(net.minecraft.item.Items.DIRT, LIMIT)).result().isPresent();
+                    new ItemStack(net.minecraft.world.item.Items.DIRT, LIMIT)).result().isPresent();
         } catch (Throwable t) {
             return false;
         }
@@ -29,8 +29,8 @@ public final class StackSupport {
                 System.out.println("[Rucksack Plus] Speicher-Grenze nicht angehoben: Stapel bleiben bei 64.");
                 return;
             }
-            context.modify(item -> item.getMaxCount() == 64,
-                    (builder, item) -> builder.add(DataComponentTypes.MAX_STACK_SIZE, LIMIT));
+            context.modify(item -> item.getDefaultMaxStackSize() == 64,
+                    (builder, item) -> builder.set(DataComponents.MAX_STACK_SIZE, LIMIT));
         });
     }
 }

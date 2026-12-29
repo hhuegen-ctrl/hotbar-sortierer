@@ -1,31 +1,31 @@
 package rucksack;
 
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockEntityProvider;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
 
 /** Labortisch: Rechtsklick oeffnet das Labor-Menue mit dem drehenden Hologramm des Spielers. */
-public class LabTableBlock extends Block implements BlockEntityProvider {
-    public LabTableBlock(Settings settings) {
+public class LabTableBlock extends Block implements EntityBlock {
+    public LabTableBlock(Properties settings) {
         super(settings);
     }
 
     @Override
-    public BlockEntity createBlockEntity(BlockPos pos, BlockState state) {
+    public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new LabTableEntity(pos, state);
     }
 
     @Override
-    protected ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player, BlockHitResult hit) {
-        if (!world.isClient() && player instanceof ServerPlayerEntity sp) {
+    protected InteractionResult useWithoutItem(BlockState state, Level world, BlockPos pos, Player player, BlockHitResult hit) {
+        if (!world.isClientSide() && player instanceof ServerPlayer sp) {
             if (world.getBlockEntity(pos) instanceof LabTableEntity) {
                 // alle zusammenhaengenden Labortische (der grosse 2x2-Tisch) bekommen denselben Spieler
                 java.util.ArrayDeque<BlockPos> todo = new java.util.ArrayDeque<>();
@@ -35,18 +35,18 @@ public class LabTableBlock extends Block implements BlockEntityProvider {
                 while (!todo.isEmpty() && seen.size() <= 16) {
                     BlockPos c = todo.poll();
                     if (world.getBlockEntity(c) instanceof LabTableEntity t) {
-                        t.setOwner(sp.getUuid(), sp.getName().getString());
+                        t.setOwner(sp.getUUID(), sp.getName().getString());
                     }
-                    for (net.minecraft.util.math.Direction d : net.minecraft.util.math.Direction.Type.HORIZONTAL) {
-                        BlockPos n = c.offset(d);
-                        if (world.getBlockState(n).isOf(this) && seen.add(n)) {
+                    for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                        BlockPos n = c.relative(d);
+                        if (world.getBlockState(n).is(this) && seen.add(n)) {
                             todo.add(n);
                         }
                     }
                 }
-                ServerPlayNetworking.send(sp, new OpenLabPayload(sp.getUuid(), sp.getName().getString()));
+                ServerPlayNetworking.send(sp, new OpenLabPayload(sp.getUUID(), sp.getName().getString()));
             }
         }
-        return ActionResult.SUCCESS;
+        return InteractionResult.SUCCESS;
     }
 }

@@ -1,25 +1,25 @@
 package rucksack;
 
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemUsageContext;
-import net.minecraft.registry.tag.BlockTags;
-import net.minecraft.sound.SoundCategory;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.text.Text;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 
 /** Laborraum: beim Platzieren entsteht ein Raum, 10x10 gross und 5 Bloecke hoch, mit grossem Labortisch in der Mitte. */
 public class LabRoomItem extends Item {
     public static final int SIZE = 10;
     public static final int HEIGHT = 5;
 
-    public LabRoomItem(Settings settings) {
+    public LabRoomItem(Properties settings) {
         super(settings);
     }
 
@@ -29,25 +29,25 @@ public class LabRoomItem extends Item {
      */
     public static BlockPos origin(BlockPos base, Direction door) {
         return switch (door) {
-            case NORTH -> base.add(-4, 0, 0);
-            case SOUTH -> base.add(-4, 0, -(SIZE - 1));
-            case WEST -> base.add(0, 0, -4);
-            default -> base.add(-(SIZE - 1), 0, -4);
+            case NORTH -> base.offset(-4, 0, 0);
+            case SOUTH -> base.offset(-4, 0, -(SIZE - 1));
+            case WEST -> base.offset(0, 0, -4);
+            default -> base.offset(-(SIZE - 1), 0, -4);
         };
     }
 
     /** Weiche, natuerliche Bloecke duerfen vom Raum ueberbaut werden (Gras, Erde, Sand, Stein, Laub, Staemme). */
     private static boolean canReplace(BlockState s) {
-        return s.isAir() || s.isReplaceable() || s.isIn(BlockTags.DIRT) || s.isIn(BlockTags.SAND)
-                || s.isIn(BlockTags.BASE_STONE_OVERWORLD) || s.isIn(BlockTags.LEAVES) || s.isIn(BlockTags.LOGS)
-                || s.isOf(Blocks.GRAVEL) || s.isOf(Blocks.SNOW_BLOCK) || s.isOf(Blocks.CLAY);
+        return s.isAir() || s.canBeReplaced() || s.is(BlockTags.DIRT) || s.is(BlockTags.SAND)
+                || s.is(BlockTags.BASE_STONE_OVERWORLD) || s.is(BlockTags.LEAVES) || s.is(BlockTags.LOGS)
+                || s.is(Blocks.GRAVEL) || s.is(Blocks.SNOW_BLOCK) || s.is(Blocks.CLAY);
     }
 
-    public static boolean hasSpace(World world, BlockPos origin) {
+    public static boolean hasSpace(Level world, BlockPos origin) {
         for (int dx = 0; dx < SIZE; dx++) {
             for (int dy = 0; dy < HEIGHT; dy++) {
                 for (int dz = 0; dz < SIZE; dz++) {
-                    if (!canReplace(world.getBlockState(origin.add(dx, dy, dz)))) {
+                    if (!canReplace(world.getBlockState(origin.offset(dx, dy, dz)))) {
                         return false;
                     }
                 }
@@ -57,12 +57,12 @@ public class LabRoomItem extends Item {
     }
 
     /** Baut den Raum. door ist die Seite, an der die Tuer liegt. */
-    public static void build(World world, BlockPos origin, Direction door) {
-        BlockState wall = Blocks.QUARTZ_BRICKS.getDefaultState();
-        BlockState pillar = Blocks.QUARTZ_PILLAR.getDefaultState();
-        BlockState glass = Blocks.GLASS.getDefaultState();
-        BlockState roof = Blocks.SMOOTH_QUARTZ.getDefaultState();
-        BlockState air = Blocks.AIR.getDefaultState();
+    public static void build(Level world, BlockPos origin, Direction door) {
+        BlockState wall = Blocks.QUARTZ_BRICKS.defaultBlockState();
+        BlockState pillar = Blocks.QUARTZ_PILLAR.defaultBlockState();
+        BlockState glass = Blocks.GLASS.defaultBlockState();
+        BlockState roof = Blocks.SMOOTH_QUARTZ.defaultBlockState();
+        BlockState air = Blocks.AIR.defaultBlockState();
         int last = SIZE - 1;
         for (int dx = 0; dx < SIZE; dx++) {
             for (int dz = 0; dz < SIZE; dz++) {
@@ -77,57 +77,57 @@ public class LabRoomItem extends Item {
                 };
                 int along = (dx == 0 || dx == last) ? dz : dx; // Position entlang der jeweiligen Wand
                 for (int dy = 0; dy < HEIGHT - 1; dy++) {
-                    BlockPos p = origin.add(dx, dy, dz);
+                    BlockPos p = origin.offset(dx, dy, dz);
                     if (!edge) {
-                        world.setBlockState(p, air);
+                        world.setBlockAndUpdate(p, air);
                     } else if (corner) {
-                        world.setBlockState(p, pillar);
+                        world.setBlockAndUpdate(p, pillar);
                     } else if (onDoorWall && (along == 4 || along == 5) && dy <= 2) {
-                        world.setBlockState(p, air); // Tuer: 2 breit, 3 hoch
+                        world.setBlockAndUpdate(p, air); // Tuer: 2 breit, 3 hoch
                     } else if ((dy == 1 || dy == 2) && (along == 2 || along == 3 || along == 6 || along == 7)) {
-                        world.setBlockState(p, glass);
+                        world.setBlockAndUpdate(p, glass);
                     } else {
-                        world.setBlockState(p, wall);
+                        world.setBlockAndUpdate(p, wall);
                     }
                 }
-                world.setBlockState(origin.add(dx, HEIGHT - 1, dz), roof);
+                world.setBlockAndUpdate(origin.offset(dx, HEIGHT - 1, dz), roof);
             }
         }
         // Beleuchtung im Dach
         for (int[] l : new int[][] { { 2, 2 }, { 2, 7 }, { 7, 2 }, { 7, 7 }, { 4, 4 }, { 5, 5 }, { 4, 5 }, { 5, 4 } }) {
-            world.setBlockState(origin.add(l[0], HEIGHT - 1, l[1]), Blocks.SEA_LANTERN.getDefaultState());
+            world.setBlockAndUpdate(origin.offset(l[0], HEIGHT - 1, l[1]), Blocks.SEA_LANTERN.defaultBlockState());
         }
         // grosser Tisch in der Mitte: 2x2 Labortische
         for (int dx = 4; dx <= 5; dx++) {
             for (int dz = 4; dz <= 5; dz++) {
-                world.setBlockState(origin.add(dx, 0, dz), ModBlocks.LAB_TABLE.getDefaultState());
+                world.setBlockAndUpdate(origin.offset(dx, 0, dz), ModBlocks.LAB_TABLE.defaultBlockState());
             }
         }
         // Labor-Truhe fuer die Upgrade-Kosten
-        world.setBlockState(origin.add(1, 0, 1), ModBlocks.LAB_CHEST.getDefaultState());
+        world.setBlockAndUpdate(origin.offset(1, 0, 1), ModBlocks.LAB_CHEST.defaultBlockState());
     }
 
     @Override
-    public ActionResult useOnBlock(ItemUsageContext ctx) {
-        World world = ctx.getWorld();
-        PlayerEntity player = ctx.getPlayer();
-        Direction facing = player != null ? player.getHorizontalFacing() : ctx.getHorizontalPlayerFacing();
+    public InteractionResult useOn(UseOnContext ctx) {
+        Level world = ctx.getLevel();
+        Player player = ctx.getPlayer();
+        Direction facing = player != null ? player.getDirection() : ctx.getHorizontalDirection();
         Direction door = facing.getOpposite();
-        BlockPos base = ctx.getBlockPos().offset(ctx.getSide());
+        BlockPos base = ctx.getClickedPos().relative(ctx.getClickedFace());
         BlockPos origin = origin(base, door);
         if (!hasSpace(world, origin)) {
-            if (player != null && !world.isClient()) {
-                player.sendMessage(Text.translatable("rucksackplus.lab.nospace"), true);
+            if (player != null && !world.isClientSide()) {
+                player.sendOverlayMessage(Component.translatable("rucksackplus.lab.nospace"));
             }
-            return ActionResult.FAIL;
+            return InteractionResult.FAIL;
         }
-        if (!world.isClient()) {
+        if (!world.isClientSide()) {
             build(world, origin, door);
-            world.playSound(null, base, SoundEvents.BLOCK_ANVIL_PLACE, SoundCategory.BLOCKS, 1.0f, 1.0f);
+            world.playSound(null, base, SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 1.0f, 1.0f);
             if (player == null || !player.isCreative()) {
-                ctx.getStack().decrement(1);
+                ctx.getItemInHand().shrink(1);
             }
         }
-        return ActionResult.SUCCESS;
+        return InteractionResult.SUCCESS;
     }
 }

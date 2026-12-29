@@ -1,6 +1,6 @@
 package rucksack;
 
-import net.minecraft.client.render.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
 
 public class FluggeraetRenderState extends EntityRenderState {
     public float yaw;

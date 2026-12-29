@@ -1,7 +1,7 @@
 package rucksack;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.ingame.CreativeInventoryScreen;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 
 /** Nur auf dem Client benutzen (greift auf Client-Klassen zu). */
 final class ClientCheck {
@@ -9,6 +9,6 @@ final class ClientCheck {
     }
 
     static boolean inCreativeScreen() {
-        return MinecraftClient.getInstance().currentScreen instanceof CreativeInventoryScreen;
+        return Minecraft.getInstance().gui.screen() instanceof CreativeModeInventoryScreen;
     }
 }

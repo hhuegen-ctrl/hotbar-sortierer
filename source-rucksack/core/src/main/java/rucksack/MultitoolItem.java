@@ -1,29 +1,29 @@
 package rucksack;
 
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemUsageContext;
-import net.minecraft.item.Items;
-import net.minecraft.util.ActionResult;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.context.UseOnContext;
 
 /** Multitool: Rechtsklick entrindet (Axt), macht Pfade (Schaufel) und Ackerland (Hacke). */
 public class MultitoolItem extends Item {
-    public MultitoolItem(Settings settings) {
+    public MultitoolItem(Properties settings) {
         super(settings);
     }
 
     @Override
-    public ActionResult useOnBlock(ItemUsageContext context) {
-        ActionResult r = Items.IRON_AXE.useOnBlock(context);
-        if (r.isAccepted()) {
+    public InteractionResult useOn(UseOnContext context) {
+        InteractionResult r = Items.IRON_AXE.useOn(context);
+        if (r.consumesAction()) {
             return r;
         }
-        boolean sneaking = context.getPlayer() != null && context.getPlayer().isSneaking();
+        boolean sneaking = context.getPlayer() != null && context.getPlayer().isShiftKeyDown();
         Item first = sneaking ? Items.IRON_SHOVEL : Items.IRON_HOE;
         Item second = sneaking ? Items.IRON_HOE : Items.IRON_SHOVEL;
-        r = first.useOnBlock(context);
-        if (r.isAccepted()) {
+        r = first.useOn(context);
+        if (r.consumesAction()) {
             return r;
         }
-        return second.useOnBlock(context);
+        return second.useOn(context);
     }
 }

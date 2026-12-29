@@ -1,19 +1,19 @@
 package rucksack;
 
-import net.minecraft.network.RegistryByteBuf;
-import net.minecraft.network.codec.PacketCodec;
-import net.minecraft.network.packet.CustomPayload;
-import net.minecraft.util.Identifier;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
 
 /** Client bittet den Server, das Multitool zwischen Behutsamkeit und Glueck umzuschalten. */
-public record ToggleModePayload() implements CustomPayload {
-    public static final CustomPayload.Id<ToggleModePayload> ID =
-            new CustomPayload.Id<>(Identifier.of("rucksackplus", "toggle_mode"));
-    public static final PacketCodec<RegistryByteBuf, ToggleModePayload> CODEC =
-            PacketCodec.unit(new ToggleModePayload());
+public record ToggleModePayload() implements CustomPacketPayload {
+    public static final CustomPacketPayload.Type<ToggleModePayload> ID =
+            new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath("rucksackplus", "toggle_mode"));
+    public static final StreamCodec<RegistryFriendlyByteBuf, ToggleModePayload> CODEC =
+            StreamCodec.unit(new ToggleModePayload());
 
     @Override
-    public CustomPayload.Id<? extends CustomPayload> getId() {
+    public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
         return ID;
     }
 }

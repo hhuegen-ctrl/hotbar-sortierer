@@ -1,17 +1,17 @@
 package rucksack;
 
-import net.minecraft.block.AbstractBlock;
-import net.minecraft.block.Block;
 import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.entity.BlockEntityType;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.Item;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.Registry;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.util.Identifier;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
 
 /** Labortisch (Block) und Laborraum (Item). */
 public final class ModBlocks {
@@ -33,30 +33,30 @@ public final class ModBlocks {
             return;
         }
         inited = true;
-        Identifier id = Identifier.of("rucksackplus", "lab_table");
-        RegistryKey<Block> bk = RegistryKey.of(RegistryKeys.BLOCK, id);
-        LAB_TABLE = Registry.register(Registries.BLOCK, bk,
-                new LabTableBlock(AbstractBlock.Settings.copy(Blocks.ENCHANTING_TABLE).registryKey(bk)));
-        LAB_TABLE_ENTITY = Registry.register(Registries.BLOCK_ENTITY_TYPE, id,
+        Identifier id = Identifier.fromNamespaceAndPath("rucksackplus", "lab_table");
+        ResourceKey<Block> bk = ResourceKey.create(Registries.BLOCK, id);
+        LAB_TABLE = Registry.register(BuiltInRegistries.BLOCK, bk,
+                new LabTableBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.ENCHANTING_TABLE).setId(bk)));
+        LAB_TABLE_ENTITY = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, id,
                 FabricBlockEntityTypeBuilder.create(LabTableEntity::new, LAB_TABLE).build());
-        RegistryKey<Item> ik = RegistryKey.of(RegistryKeys.ITEM, id);
-        LAB_TABLE_ITEM = Registry.register(Registries.ITEM, ik,
-                new BlockItem(LAB_TABLE, new Item.Settings().useBlockPrefixedTranslationKey().registryKey(ik)));
-        Identifier cid = Identifier.of("rucksackplus", "lab_chest");
-        RegistryKey<Block> cbk = RegistryKey.of(RegistryKeys.BLOCK, cid);
-        LAB_CHEST = Registry.register(Registries.BLOCK, cbk,
-                new UpgradeChestBlock(AbstractBlock.Settings.copy(Blocks.ENCHANTING_TABLE).registryKey(cbk)));
-        RegistryKey<Item> cik = RegistryKey.of(RegistryKeys.ITEM, cid);
-        LAB_CHEST_ITEM = Registry.register(Registries.ITEM, cik,
-                new BlockItem(LAB_CHEST, new Item.Settings().useBlockPrefixedTranslationKey().registryKey(cik)));
-        Identifier kid = Identifier.of("rucksackplus", "cockpit");
-        RegistryKey<Block> kbk = RegistryKey.of(RegistryKeys.BLOCK, kid);
-        COCKPIT = Registry.register(Registries.BLOCK, kbk,
-                new CockpitBlock(AbstractBlock.Settings.copy(Blocks.BEDROCK).registryKey(kbk)));
-        RegistryKey<Item> kik = RegistryKey.of(RegistryKeys.ITEM, kid);
-        COCKPIT_ITEM = Registry.register(Registries.ITEM, kik,
-                new BlockItem(COCKPIT, new Item.Settings().useBlockPrefixedTranslationKey().registryKey(kik)));
-        RegistryKey<Item> rk = RegistryKey.of(RegistryKeys.ITEM, Identifier.of("rucksackplus", "lab_room"));
-        LAB_ROOM = Registry.register(Registries.ITEM, rk, new LabRoomItem(new Item.Settings().maxCount(1).registryKey(rk)));
+        ResourceKey<Item> ik = ResourceKey.create(Registries.ITEM, id);
+        LAB_TABLE_ITEM = Registry.register(BuiltInRegistries.ITEM, ik,
+                new BlockItem(LAB_TABLE, new Item.Properties().useBlockDescriptionPrefix().setId(ik)));
+        Identifier cid = Identifier.fromNamespaceAndPath("rucksackplus", "lab_chest");
+        ResourceKey<Block> cbk = ResourceKey.create(Registries.BLOCK, cid);
+        LAB_CHEST = Registry.register(BuiltInRegistries.BLOCK, cbk,
+                new UpgradeChestBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.ENCHANTING_TABLE).setId(cbk)));
+        ResourceKey<Item> cik = ResourceKey.create(Registries.ITEM, cid);
+        LAB_CHEST_ITEM = Registry.register(BuiltInRegistries.ITEM, cik,
+                new BlockItem(LAB_CHEST, new Item.Properties().useBlockDescriptionPrefix().setId(cik)));
+        Identifier kid = Identifier.fromNamespaceAndPath("rucksackplus", "cockpit");
+        ResourceKey<Block> kbk = ResourceKey.create(Registries.BLOCK, kid);
+        COCKPIT = Registry.register(BuiltInRegistries.BLOCK, kbk,
+                new CockpitBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.BEDROCK).setId(kbk)));
+        ResourceKey<Item> kik = ResourceKey.create(Registries.ITEM, kid);
+        COCKPIT_ITEM = Registry.register(BuiltInRegistries.ITEM, kik,
+                new BlockItem(COCKPIT, new Item.Properties().useBlockDescriptionPrefix().setId(kik)));
+        ResourceKey<Item> rk = ResourceKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("rucksackplus", "lab_room"));
+        LAB_ROOM = Registry.register(BuiltInRegistries.ITEM, rk, new LabRoomItem(new Item.Properties().stacksTo(1).setId(rk)));
     }
 }

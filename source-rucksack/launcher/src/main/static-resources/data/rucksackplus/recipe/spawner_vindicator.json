@@ -1,0 +1,35 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "category": "misc",
+ "pattern": [
+  "DDD",
+  "DXD",
+  "DDD"
+ ],
+ "key": {
+  "D": "minecraft:diamond_block",
+  "X": "minecraft:iron_axe"
+ },
+ "result": {
+  "id": "minecraft:spawner",
+  "count": 1,
+  "components": {
+   "minecraft:block_entity_data": {
+    "id": "minecraft:mob_spawner",
+    "SpawnData": {
+     "entity": {
+      "id": "minecraft:vindicator"
+     }
+    }
+   },
+   "minecraft:item_name": {
+    "translate": "entity.minecraft.vindicator",
+    "extra": [
+     {
+      "text": "-Spawner"
+     }
+    ]
+   }
+  }
+ }
+}

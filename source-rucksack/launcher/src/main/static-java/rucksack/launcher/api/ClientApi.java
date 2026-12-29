@@ -1,18 +1,18 @@
 package rucksack.launcher.api;
 
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 
 /** Haken im Inventar-Bildschirm; die Arbeit macht der austauschbare Kern. */
 public interface ClientApi {
-    void initHead(HandledScreen<?> screen);
+    void initHead(AbstractContainerScreen<?> screen);
 
-    void initTail(HandledScreen<?> screen);
+    void initTail(AbstractContainerScreen<?> screen);
 
-    void beforeRender(HandledScreen<?> screen);
+    void beforeRender(AbstractContainerScreen<?> screen);
 
-    void drawBackground(HandledScreen<?> screen, DrawContext ctx);
+    void drawBackground(AbstractContainerScreen<?> screen, GuiGraphicsExtractor ctx);
 
     /** Um wie viele Pixel der normale Inhalt des Inventars nach rechts rutscht (Platz fuer linke Rucksack-Spalten). */
-    int shiftX(HandledScreen<?> screen);
+    int shiftX(AbstractContainerScreen<?> screen);
 }

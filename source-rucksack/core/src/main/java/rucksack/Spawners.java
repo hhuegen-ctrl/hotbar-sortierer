@@ -1,0 +1,295 @@
+package rucksack;
+
+import java.lang.reflect.Field;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import com.mojang.serialization.Codec;
+
+import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerBlockEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.TypedEntityData;
+import net.minecraft.world.level.BaseSpawner;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntityTypes;
+import net.minecraft.world.level.block.entity.SpawnerBlockEntity;
+
+/**
+ * Spawner wie auf DonutSMP: Sie lassen keine Mobs mehr erscheinen, sondern legen pro Minute einen festen Drop
+ * in ihr eigenes Lager (Rechtsklick oeffnet es wie eine grosse Truhe). Gilt fuer alle Spawner.
+ */
+public final class Spawners {
+    public static final int SLOTS = 54;
+    public static AttachmentType<List<ItemStack>> STORE;
+    public static AttachmentType<Long> LAST;
+
+    /** Ein geladener Spawner mit seinem Lager. */
+    static final class Entry {
+        final SpawnerBlockEntity be;
+        final SimpleContainer box = new SimpleContainer(SLOTS) {
+            @Override
+            public void setChanged() {
+                super.setChanged();
+                if (ready) {
+                    save(Entry.this);
+                }
+            }
+        };
+        boolean ready;
+        String mob = "";
+        long checked = -1000;
+
+        Entry(SpawnerBlockEntity be) {
+            this.be = be;
+        }
+    }
+
+    static final Map<SpawnerBlockEntity, Entry> ENTRIES = new LinkedHashMap<>();
+    private static Field rangeField;
+    private static boolean inited;
+
+    private Spawners() {
+    }
+
+    public static synchronized void init() {
+        if (inited) {
+            return;
+        }
+        inited = true;
+        STORE = AttachmentRegistry.create(Identifier.fromNamespaceAndPath("rucksackplus", "spawner_store"),
+                b -> b.persistent(ItemStack.OPTIONAL_CODEC.listOf()).initializer(ArrayList::new));
+        LAST = AttachmentRegistry.create(Identifier.fromNamespaceAndPath("rucksackplus", "spawner_last"),
+                b -> b.persistent(Codec.LONG));
+        try {
+            rangeField = BaseSpawner.class.getDeclaredField("requiredPlayerRange");
+            rangeField.setAccessible(true);
+        } catch (Exception e) {
+            System.out.println("[Rucksack Plus] Spawner-Feld nicht gefunden: " + e);
+        }
+
+        ServerBlockEntityEvents.BLOCK_ENTITY_LOAD.register((be, level) -> {
+            if (be instanceof SpawnerBlockEntity sb) {
+                register(sb);
+            }
+        });
+        ServerBlockEntityEvents.BLOCK_ENTITY_UNLOAD.register((be, level) -> {
+            if (be instanceof SpawnerBlockEntity sb) {
+                ENTRIES.remove(sb);
+            }
+        });
+        ServerTickEvents.END_LEVEL_TICK.register(Spawners::tick);
+
+        UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
+            if (hand != InteractionHand.MAIN_HAND || player.isShiftKeyDown() || player.isSpectator()) {
+                return InteractionResult.PASS;
+            }
+            BlockPos pos = hit.getBlockPos();
+            if (!world.getBlockState(pos).is(Blocks.SPAWNER)) {
+                return InteractionResult.PASS;
+            }
+            if (!world.isClientSide() && player instanceof ServerPlayer sp
+                    && world.getBlockEntity(pos) instanceof SpawnerBlockEntity sb) {
+                open(sp, sb);
+            }
+            return InteractionResult.SUCCESS;
+        });
+
+        // Abbauen: Spawner bleibt als Gegenstand erhalten, samt Inhalt
+        PlayerBlockBreakEvents.AFTER.register((world, player, pos, state, be) -> {
+            if (world.isClientSide() || !(be instanceof SpawnerBlockEntity sb)) {
+                return;
+            }
+            Entry e = ENTRIES.remove(sb);
+            if (player.isCreative()) {
+                return;
+            }
+            String mob = e != null ? e.mob : mobId(sb);
+            if (mob != null && !mob.isEmpty()) {
+                Block.popResource(world, pos, spawnerItem(mob));
+            }
+            List<ItemStack> inv = sb.getAttached(STORE);
+            if (inv != null) {
+                for (ItemStack s : inv) {
+                    if (!s.isEmpty()) {
+                        Block.popResource(world, pos, s.copy());
+                    }
+                }
+            }
+        });
+    }
+
+    /** Spawner-Gegenstand fuer einen Mob (zum Beispiel "minecraft:creeper"). */
+    public static ItemStack spawnerItem(String mobId) {
+        ItemStack s = new ItemStack(Items.SPAWNER);
+        CompoundTag entity = new CompoundTag();
+        entity.putString("id", mobId);
+        CompoundTag data = new CompoundTag();
+        data.put("entity", entity);
+        CompoundTag tag = new CompoundTag();
+        tag.put("SpawnData", data);
+        s.set(DataComponents.BLOCK_ENTITY_DATA, TypedEntityData.of(BlockEntityTypes.MOB_SPAWNER, tag));
+        EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.parse(mobId));
+        s.set(DataComponents.ITEM_NAME, Component.empty().append(type.getDescription()).append(Component.literal("-Spawner")));
+        return s;
+    }
+
+    /** Mob-Kennung des Spawners, gelesen aus seinen gespeicherten Daten. */
+    static String mobId(SpawnerBlockEntity be) {
+        if (be.getLevel() == null) {
+            return "";
+        }
+        try {
+            CompoundTag t = be.saveWithoutMetadata(be.getLevel().registryAccess());
+            CompoundTag sd = t.getCompound("SpawnData").orElse(null);
+            if (sd == null) {
+                return "";
+            }
+            CompoundTag ent = sd.getCompound("entity").orElse(null);
+            if (ent == null) {
+                return "";
+            }
+            return ent.getString("id").orElse("");
+        } catch (Throwable ex) {
+            return "";
+        }
+    }
+
+    /** Macht den Spawner fuer Mobs "taub": Mindestabstand 0 heisst, er ist nie aktiv. */
+    static void silence(SpawnerBlockEntity be) {
+        try {
+            if (rangeField != null && rangeField.getInt(be.getSpawner()) != 0) {
+                rangeField.setInt(be.getSpawner(), 0);
+            }
+        } catch (Exception ignored) {
+            // egal
+        }
+    }
+
+    static Entry register(SpawnerBlockEntity be) {
+        Entry e = ENTRIES.get(be);
+        if (e != null) {
+            return e;
+        }
+        e = new Entry(be);
+        List<ItemStack> inv = be.getAttached(STORE);
+        if (inv != null) {
+            for (int i = 0; i < inv.size() && i < SLOTS; i++) {
+                e.box.setItem(i, inv.get(i).copy());
+            }
+        }
+        e.ready = true;
+        ENTRIES.put(be, e);
+        silence(be);
+        return e;
+    }
+
+    static void save(Entry e) {
+        List<ItemStack> out = new ArrayList<>(SLOTS);
+        for (int i = 0; i < SLOTS; i++) {
+            out.add(e.box.getItem(i).copy());
+        }
+        e.be.setAttached(STORE, out);
+        e.be.setChanged();
+    }
+
+    static void tick(ServerLevel world) {
+        long now = world.getGameTime();
+        if (now % 20 != 0) {
+            return;
+        }
+        Iterator<Entry> it = ENTRIES.values().iterator();
+        while (it.hasNext()) {
+            Entry e = it.next();
+            if (e.be.isRemoved()) {
+                it.remove();
+                continue;
+            }
+            if (e.be.getLevel() != world) {
+                continue;
+            }
+            silence(e.be);
+            if (now - e.checked >= 100) {
+                e.mob = mobId(e.be);
+                e.checked = now;
+            }
+            produce(e, now);
+        }
+    }
+
+    /** Legt fuer die vergangene Zeit die faelligen Gegenstaende ins Lager. */
+    static int produce(Entry e, long now) {
+        SpawnerMobs.Prod p = SpawnerMobs.TABLE.get(e.mob);
+        if (p == null) {
+            return 0;
+        }
+        Long last = e.be.getAttached(LAST);
+        if (last == null || last > now) {
+            e.be.setAttached(LAST, now);
+            return 0;
+        }
+        long dt = now - last;
+        long n = dt * p.perMinute() / 1200L;
+        if (n <= 0) {
+            return 0;
+        }
+        Item item = BuiltInRegistries.ITEM.getValue(Identifier.parse(p.item()));
+        int want = (int) Math.min(n, 100000);
+        int max = Math.max(1, new ItemStack(item).getMaxStackSize());
+        int left = want;
+        while (left > 0) {
+            ItemStack rest = e.box.addItem(new ItemStack(item, Math.min(left, max)));
+            if (!rest.isEmpty()) {
+                left -= Math.min(left, max) - rest.getCount();
+                break;
+            }
+            left -= Math.min(left, max);
+        }
+        int added = want - left;
+        long used = left == 0 ? (long) Math.ceil(want * 1200.0 / p.perMinute()) : dt;
+        e.be.setAttached(LAST, Math.min(now, last + used));
+        e.be.setChanged();
+        return added;
+    }
+
+    static void open(ServerPlayer sp, SpawnerBlockEntity sb) {
+        Entry e = register(sb);
+        e.mob = mobId(sb);
+        e.checked = sb.getLevel().getGameTime();
+        SpawnerMobs.Prod p = SpawnerMobs.TABLE.get(e.mob);
+        Component title;
+        EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.parse(e.mob.isEmpty() ? "minecraft:pig" : e.mob));
+        if (p != null) {
+            Item item = BuiltInRegistries.ITEM.getValue(Identifier.parse(p.item()));
+            title = Component.empty().append(type.getDescription()).append(Component.literal("-Spawner: " + p.perMinute() + " "))
+                    .append(new ItemStack(item).getHoverName()).append(Component.literal(" pro Minute"));
+        } else {
+            title = Component.empty().append(type.getDescription()).append(Component.literal("-Spawner (produziert nichts)"));
+        }
+        sp.openMenu(new SimpleMenuProvider((id, inv, pl) -> ChestMenu.sixRows(id, inv, e.box), title));
+    }
+}

@@ -1,6 +1,6 @@
 package rucksack.launcher.api;
 
-import net.minecraft.client.gui.widget.ButtonWidget;
+import net.minecraft.client.gui.components.Button;
 
 /** Wird vom Inventar-Bildschirm umgesetzt, damit der Kern an geschuetzte Werte kommt. */
 public interface ScreenOps {
@@ -10,7 +10,7 @@ public interface ScreenOps {
 
     void ruckSetSize(int width, int height);
 
-    void ruckAddButton(ButtonWidget button);
+    void ruckAddButton(Button button);
 
     void ruckReinit();
 }

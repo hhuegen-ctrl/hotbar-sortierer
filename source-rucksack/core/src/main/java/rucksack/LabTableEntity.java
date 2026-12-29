@@ -1,17 +1,16 @@
 package rucksack;
 
 import java.util.UUID;
-
-import net.minecraft.block.BlockState;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.network.listener.ClientPlayPacketListener;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.s2c.play.BlockEntityUpdateS2CPacket;
-import net.minecraft.registry.RegistryWrapper;
-import net.minecraft.storage.ReadView;
-import net.minecraft.storage.WriteView;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderGetter;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 
 /** Merkt sich, welcher Spieler den Labortisch zuletzt geoeffnet hat (fuer das Hologramm). */
 public class LabTableEntity extends BlockEntity {
@@ -33,25 +32,25 @@ public class LabTableEntity extends BlockEntity {
     public void setOwner(UUID id, String name) {
         this.owner = id;
         this.ownerName = name == null ? "" : name;
-        markDirty();
-        if (world != null && !world.isClient()) {
-            world.updateListeners(pos, getCachedState(), getCachedState(), 3); // Spieler in der Naehe bekommen den neuen Besitzer
+        setChanged();
+        if (level != null && !level.isClientSide()) {
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3); // Spieler in der Naehe bekommen den neuen Besitzer
         }
     }
 
     @Override
-    public Packet<ClientPlayPacketListener> toUpdatePacket() {
-        return BlockEntityUpdateS2CPacket.create(this);
+    public Packet<ClientGamePacketListener> getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
     }
 
     @Override
-    public NbtCompound toInitialChunkDataNbt(RegistryWrapper.WrapperLookup registries) {
-        return createComponentlessNbt(registries);
+    public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
+        return saveCustomOnly(registries);
     }
 
     @Override
-    protected void writeData(WriteView view) {
-        super.writeData(view);
+    protected void saveAdditional(ValueOutput view) {
+        super.saveAdditional(view);
         if (owner != null) {
             view.putString("owner", owner.toString());
             view.putString("owner_name", ownerName);
@@ -59,9 +58,9 @@ public class LabTableEntity extends BlockEntity {
     }
 
     @Override
-    protected void readData(ReadView view) {
-        super.readData(view);
-        String s = view.getString("owner", "");
+    protected void loadAdditional(ValueInput view) {
+        super.loadAdditional(view);
+        String s = view.getStringOr("owner", "");
         UUID u = null;
         if (!s.isEmpty()) {
             try {
@@ -71,6 +70,6 @@ public class LabTableEntity extends BlockEntity {
             }
         }
         this.owner = u;
-        this.ownerName = view.getString("owner_name", "");
+        this.ownerName = view.getStringOr("owner_name", "");
     }
 }

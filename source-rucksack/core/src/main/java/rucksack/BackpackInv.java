@@ -2,24 +2,23 @@ package rucksack;
 
 import java.util.ArrayList;
 import java.util.List;
-
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.inventory.Inventories;
-import net.minecraft.inventory.Inventory;
-import net.minecraft.item.ItemStack;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.util.collection.DefaultedList;
+import net.minecraft.core.NonNullList;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
+import net.minecraft.world.ContainerHelper;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 
 /**
  * Die 18 Zusatz-Plaetze. Auf dem Server wird der Inhalt am Spieler gespeichert
  * (und beim ersten Zugriff von dort geladen), auf dem Client kommt er per Slot-Abgleich an.
  */
-public class BackpackInv implements Inventory {
-    private final PlayerEntity owner;
-    private final DefaultedList<ItemStack> stacks = DefaultedList.ofSize(Backpack.SLOTS, ItemStack.EMPTY);
+public class BackpackInv implements Container {
+    private final Player owner;
+    private final NonNullList<ItemStack> stacks = NonNullList.withSize(Backpack.SLOTS, ItemStack.EMPTY);
     private boolean loaded;
 
-    public BackpackInv(PlayerEntity owner) {
+    public BackpackInv(Player owner) {
         this.owner = owner;
     }
 
@@ -28,7 +27,7 @@ public class BackpackInv implements Inventory {
             return;
         }
         loaded = true;
-        if (owner instanceof ServerPlayerEntity sp) {
+        if (owner instanceof ServerPlayer sp) {
             List<ItemStack> saved = Backpack.contents(sp);
             for (int i = 0; i < Backpack.SLOTS && i < saved.size(); i++) {
                 stacks.set(i, saved.get(i).copy());
@@ -37,7 +36,7 @@ public class BackpackInv implements Inventory {
     }
 
     @Override
-    public int size() {
+    public int getContainerSize() {
         return Backpack.SLOTS;
     }
 
@@ -48,39 +47,39 @@ public class BackpackInv implements Inventory {
     }
 
     @Override
-    public ItemStack getStack(int slot) {
+    public ItemStack getItem(int slot) {
         load();
         return stacks.get(slot);
     }
 
     @Override
-    public ItemStack removeStack(int slot, int amount) {
+    public ItemStack removeItem(int slot, int amount) {
         load();
-        ItemStack r = Inventories.splitStack(stacks, slot, amount);
+        ItemStack r = ContainerHelper.removeItem(stacks, slot, amount);
         if (!r.isEmpty()) {
-            markDirty();
+            setChanged();
         }
         return r;
     }
 
     @Override
-    public ItemStack removeStack(int slot) {
+    public ItemStack removeItemNoUpdate(int slot) {
         load();
-        ItemStack r = Inventories.removeStack(stacks, slot);
-        markDirty();
+        ItemStack r = ContainerHelper.takeItem(stacks, slot);
+        setChanged();
         return r;
     }
 
     @Override
-    public void setStack(int slot, ItemStack stack) {
+    public void setItem(int slot, ItemStack stack) {
         load();
         stacks.set(slot, stack);
-        markDirty();
+        setChanged();
     }
 
     @Override
-    public void markDirty() {
-        if (owner instanceof ServerPlayerEntity sp) {
+    public void setChanged() {
+        if (owner instanceof ServerPlayer sp) {
             List<ItemStack> copy = new ArrayList<>(Backpack.SLOTS);
             for (ItemStack s : stacks) {
                 copy.add(s.copy());
@@ -90,17 +89,17 @@ public class BackpackInv implements Inventory {
     }
 
     @Override
-    public boolean canPlayerUse(PlayerEntity player) {
+    public boolean stillValid(Player player) {
         return true;
     }
 
     @Override
-    public void clear() {
+    public void clearContent() {
         load();
         stacks.clear();
         for (int i = 0; i < Backpack.SLOTS; i++) {
             stacks.add(ItemStack.EMPTY);
         }
-        markDirty();
+        setChanged();
     }
 }

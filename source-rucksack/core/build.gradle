@@ -1,5 +1,5 @@
 plugins {
-    id 'fabric-loom' version '1.13.6'
+    id 'net.fabricmc.fabric-loom' version '1.20.2'
 }
 
 version = rootProject.property('core_version')
@@ -8,20 +8,20 @@ base {
 }
 
 dependencies {
-    minecraft "com.mojang:minecraft:1.21.11"
-    mappings "net.fabricmc:yarn:1.21.11+build.6:v2"
-    modImplementation "net.fabricmc:fabric-loader:0.18.6"
-    modImplementation "net.fabricmc.fabric-api:fabric-api:0.141.7+1.21.11"
+    minecraft "com.mojang:minecraft:26.4.1"
+    implementation "net.fabricmc:fabric-loader:0.20.1"
+    implementation "net.fabricmc.fabric-api:fabric-api:0.170.1+26.4.1"
 }
 
 tasks.withType(JavaCompile).configureEach {
     it.options.encoding = "UTF-8"
-    it.options.release = 21
+    it.options.compilerArgs += ["-Xmaxerrs", "2000"]
+    it.options.release = 25
 }
 
 java {
-    sourceCompatibility = JavaVersion.VERSION_21
-    targetCompatibility = JavaVersion.VERSION_21
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
 }
 
 // Die kleinen Haken-Schnittstellen des festen Teils braucht der Kern nur zum Kompilieren,

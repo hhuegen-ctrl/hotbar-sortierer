@@ -12,29 +12,29 @@ import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.block.Blocks;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.SpawnReason;
-import net.minecraft.entity.attribute.EntityAttributeInstance;
-import net.minecraft.entity.attribute.EntityAttributeModifier;
-import net.minecraft.entity.attribute.EntityAttributes;
-import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.entity.effect.StatusEffects;
-import net.minecraft.entity.player.PlayerAbilities;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryKeys;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.text.Text;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Abilities;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Die Verwandlung: 0 = normaler Spieler, 1 = grosser Kaefer (5x5 Hitbox, 3 hoch, 50 Herzen), 2 = Kaefer mit Fluegeln (Flug).
@@ -42,10 +42,10 @@ import net.minecraft.world.World;
  * der grosse Koerper bleibt draussen stehen. Zurueck geht es nur ueber das Fuehrerhaus (Cockpit) in der Basis.
  */
 public final class Aircraft {
-    public static final Identifier GIANT_FLAG = Identifier.of("rucksackplus", "giant_flag");
-    public static final Identifier WINGS_FLAG = Identifier.of("rucksackplus", "wings_flag");
-    public static final Identifier GIANT_HEALTH = Identifier.of("rucksackplus", "giant_health");
-    public static final RegistryKey<World> POCKET = RegistryKey.of(RegistryKeys.WORLD, Identifier.of("rucksackplus", "pocket"));
+    public static final Identifier GIANT_FLAG = Identifier.fromNamespaceAndPath("rucksackplus", "giant_flag");
+    public static final Identifier WINGS_FLAG = Identifier.fromNamespaceAndPath("rucksackplus", "wings_flag");
+    public static final Identifier GIANT_HEALTH = Identifier.fromNamespaceAndPath("rucksackplus", "giant_health");
+    public static final ResourceKey<Level> POCKET = ResourceKey.create(Registries.DIMENSION, Identifier.fromNamespaceAndPath("rucksackplus", "pocket"));
     /**
      * Baubereich der Basis: 100 x 100 x 100 (x 0..99, z 0..99, y 140..239), ganz oben in der Dimension.
      * Drumherum steht ein Bedrock-Kasten (Boden y=139, Decke y=240, Waende bei -1 und 100). Sonst ist die Dimension leer (Void-Biom).
@@ -55,7 +55,7 @@ public final class Aircraft {
     public static final int Y_MIN = 140;
     public static final int Y_MAX = 239;
     public static final BlockPos COCKPIT_POS = new BlockPos(50, 141, 48);
-    public static final Vec3d ENTRY = new Vec3d(50.5, 140.0, 53.5);
+    public static final Vec3 ENTRY = new Vec3(50.5, 140.0, 53.5);
 
     public static AttachmentType<Integer> FORM;
     public static AttachmentType<Boolean> IN_BASE;
@@ -71,28 +71,28 @@ public final class Aircraft {
             return;
         }
         inited = true;
-        FORM = AttachmentRegistry.create(Identifier.of("rucksackplus", "form"), b -> b.persistent(Codec.INT).initializer(() -> 0));
-        IN_BASE = AttachmentRegistry.create(Identifier.of("rucksackplus", "in_base"), b -> b.persistent(Codec.BOOL).initializer(() -> false));
-        BODY = AttachmentRegistry.create(Identifier.of("rucksackplus", "body"), b -> b.persistent(Codec.STRING).initializer(() -> ""));
-        BODY_POS = AttachmentRegistry.create(Identifier.of("rucksackplus", "body_pos"), b -> b.persistent(Codec.STRING).initializer(() -> ""));
-        PayloadTypeRegistry.playC2S().register(FormActionPayload.ID, FormActionPayload.CODEC);
+        FORM = AttachmentRegistry.create(Identifier.fromNamespaceAndPath("rucksackplus", "form"), b -> b.persistent(Codec.INT).initializer(() -> 0));
+        IN_BASE = AttachmentRegistry.create(Identifier.fromNamespaceAndPath("rucksackplus", "in_base"), b -> b.persistent(Codec.BOOL).initializer(() -> false));
+        BODY = AttachmentRegistry.create(Identifier.fromNamespaceAndPath("rucksackplus", "body"), b -> b.persistent(Codec.STRING).initializer(() -> ""));
+        BODY_POS = AttachmentRegistry.create(Identifier.fromNamespaceAndPath("rucksackplus", "body_pos"), b -> b.persistent(Codec.STRING).initializer(() -> ""));
+        PayloadTypeRegistry.serverboundPlay().register(FormActionPayload.ID, FormActionPayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(FormActionPayload.ID, (payload, ctx) -> action(ctx.player(), payload.action()));
         ServerTickEvents.END_SERVER_TICK.register(Aircraft::tick);
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTED.register(Aircraft::keepLoaded);
         ServerPlayerEvents.AFTER_RESPAWN.register((old, now, alive) -> {
             if (!alive) {
-                discardBody(old.getEntityWorld().getServer(), bodyUuid(old));
+                discardBody(old.level().getServer(), bodyUuid(old));
                 reset(now);
             }
         });
         // In der Basis darf nur im 100x100x100-Bereich gebaut werden
-        PlayerBlockBreakEvents.BEFORE.register((world, player, pos, state, be) -> !(world.getRegistryKey().equals(POCKET) && !inside(pos)));
+        PlayerBlockBreakEvents.BEFORE.register((world, player, pos, state, be) -> !(world.dimension().equals(POCKET) && !inside(pos)));
         UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
-            if (world.getRegistryKey().equals(POCKET) && !inside(hit.getBlockPos().offset(hit.getSide())) && !player.getStackInHand(hand).isEmpty()
-                    && player.getStackInHand(hand).getItem() instanceof net.minecraft.item.BlockItem) {
-                return ActionResult.FAIL;
+            if (world.dimension().equals(POCKET) && !inside(hit.getBlockPos().relative(hit.getDirection())) && !player.getItemInHand(hand).isEmpty()
+                    && player.getItemInHand(hand).getItem() instanceof net.minecraft.world.item.BlockItem) {
+                return InteractionResult.FAIL;
             }
-            return ActionResult.PASS;
+            return InteractionResult.PASS;
         });
     }
 
@@ -100,16 +100,16 @@ public final class Aircraft {
         return p.getX() >= B_MIN && p.getX() <= B_MAX && p.getZ() >= B_MIN && p.getZ() <= B_MAX && p.getY() >= Y_MIN && p.getY() <= Y_MAX;
     }
 
-    public static int form(PlayerEntity p) {
+    public static int form(Player p) {
         Integer f = p.getAttached(FORM);
         return f == null ? 0 : f;
     }
 
-    public static boolean inBase(PlayerEntity p) {
+    public static boolean inBase(Player p) {
         return Boolean.TRUE.equals(p.getAttached(IN_BASE));
     }
 
-    public static UUID bodyUuid(PlayerEntity p) {
+    public static UUID bodyUuid(Player p) {
         String s = p.getAttached(BODY);
         if (s == null || s.isEmpty()) {
             return null;
@@ -121,19 +121,19 @@ public final class Aircraft {
         }
     }
 
-    private static void msg(ServerPlayerEntity p, String text, Formatting f) {
-        p.sendMessage(Text.literal(text).formatted(f), true);
+    private static void msg(ServerPlayer p, String text, ChatFormatting f) {
+        p.sendOverlayMessage(Component.literal(text).withStyle(f));
     }
 
-    public static void action(ServerPlayerEntity p, int a) {
+    public static void action(ServerPlayer p, int a) {
         if (!Upgrade.unlocked(p)) {
-            msg(p, "Dafür brauchst du erst das Labor-Upgrade.", Formatting.RED);
+            msg(p, "Dafür brauchst du erst das Labor-Upgrade.", ChatFormatting.RED);
             return;
         }
         switch (a) {
             case 0 -> {
                 if (inBase(p)) {
-                    msg(p, "Du bist in der Basis. Geh zum Führerhaus, um zurückzukehren.", Formatting.YELLOW);
+                    msg(p, "Du bist in der Basis. Geh zum Führerhaus, um zurückzukehren.", ChatFormatting.YELLOW);
                 } else if (form(p) == 0) {
                     toGiant(p);
                 } else {
@@ -142,7 +142,7 @@ public final class Aircraft {
             }
             case 1 -> {
                 if (inBase(p) || form(p) == 0) {
-                    msg(p, "Flügel gehen nur im großen Zustand.", Formatting.YELLOW);
+                    msg(p, "Flügel gehen nur im großen Zustand.", ChatFormatting.YELLOW);
                 } else {
                     setWings(p, form(p) != 2);
                 }
@@ -154,11 +154,11 @@ public final class Aircraft {
     }
 
     /** Knopf im Upgrade-Menue: wieder ganz normaler Spieler (aus jedem grossen Zustand ausser in der Basis). */
-    public static void backToNormal(ServerPlayerEntity p) {
+    public static void backToNormal(ServerPlayer p) {
         if (inBase(p)) {
-            msg(p, "Du bist in der Basis. Geh zum Führerhaus, um zurückzukehren.", Formatting.YELLOW);
+            msg(p, "Du bist in der Basis. Geh zum Führerhaus, um zurückzukehren.", ChatFormatting.YELLOW);
         } else if (form(p) == 0) {
-            msg(p, "Du bist schon ein normaler Spieler.", Formatting.YELLOW);
+            msg(p, "Du bist schon ein normaler Spieler.", ChatFormatting.YELLOW);
         } else {
             toNormal(p);
         }
@@ -167,44 +167,44 @@ public final class Aircraft {
     // ---------------------------------------------------------------- Groesse und Herzen
 
     /** Passt der grosse Koerper (5x5, 3 hoch) an die Stelle des Spielers? */
-    public static boolean hasRoom(ServerPlayerEntity p) {
-        Box box = new Box(p.getX() - 2.5, p.getY(), p.getZ() - 2.5, p.getX() + 2.5, p.getY() + 3.0, p.getZ() + 2.5);
-        return !p.getEntityWorld().getBlockCollisions(p, box).iterator().hasNext();
+    public static boolean hasRoom(ServerPlayer p) {
+        AABB box = new AABB(p.getX() - 2.5, p.getY(), p.getZ() - 2.5, p.getX() + 2.5, p.getY() + 3.0, p.getZ() + 2.5);
+        return !p.level().getBlockCollisions(p, box).iterator().hasNext();
     }
 
-    private static void addFlags(ServerPlayerEntity p) {
-        EntityAttributeInstance scale = p.getAttributeInstance(EntityAttributes.SCALE);
+    private static void addFlags(ServerPlayer p) {
+        AttributeInstance scale = p.getAttribute(Attributes.SCALE);
         if (scale != null) {
             // Betrag 0: aendert nichts an der Groesse, ist nur das (zum Client synchronisierte) Zeichen fuer die grosse Hitbox
-            scale.overwritePersistentModifier(new EntityAttributeModifier(GIANT_FLAG, 0.0, EntityAttributeModifier.Operation.ADD_VALUE));
+            scale.addOrReplacePermanentModifier(new AttributeModifier(GIANT_FLAG, 0.0, AttributeModifier.Operation.ADD_VALUE));
         }
-        EntityAttributeInstance hp = p.getAttributeInstance(EntityAttributes.MAX_HEALTH);
+        AttributeInstance hp = p.getAttribute(Attributes.MAX_HEALTH);
         if (hp != null) {
-            hp.overwritePersistentModifier(new EntityAttributeModifier(GIANT_HEALTH, 80.0, EntityAttributeModifier.Operation.ADD_VALUE));
+            hp.addOrReplacePermanentModifier(new AttributeModifier(GIANT_HEALTH, 80.0, AttributeModifier.Operation.ADD_VALUE));
         }
-        p.addStatusEffect(new StatusEffectInstance(StatusEffects.INVISIBILITY, StatusEffectInstance.INFINITE, 0, false, false, false));
-        p.calculateDimensions();
+        p.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, MobEffectInstance.INFINITE_DURATION, 0, false, false, false));
+        p.refreshDimensions();
     }
 
-    private static void removeBodyFlag(ServerPlayerEntity p) {
-        EntityAttributeInstance scale = p.getAttributeInstance(EntityAttributes.SCALE);
+    private static void removeBodyFlag(ServerPlayer p) {
+        AttributeInstance scale = p.getAttribute(Attributes.SCALE);
         if (scale != null) {
             scale.removeModifier(GIANT_FLAG);
         }
-        p.removeStatusEffect(StatusEffects.INVISIBILITY);
-        p.calculateDimensions();
+        p.removeEffect(MobEffects.INVISIBILITY);
+        p.refreshDimensions();
     }
 
-    private static void removeHealth(ServerPlayerEntity p) {
-        EntityAttributeInstance hp = p.getAttributeInstance(EntityAttributes.MAX_HEALTH);
+    private static void removeHealth(ServerPlayer p) {
+        AttributeInstance hp = p.getAttribute(Attributes.MAX_HEALTH);
         if (hp != null) {
             hp.removeModifier(GIANT_HEALTH);
         }
     }
 
-    public static void toGiant(ServerPlayerEntity p) {
+    public static void toGiant(ServerPlayer p) {
         if (!hasRoom(p)) {
-            msg(p, "Hier ist nicht genug Platz (5 Blöcke breit, 3 hoch).", Formatting.RED);
+            msg(p, "Hier ist nicht genug Platz (5 Blöcke breit, 3 hoch).", ChatFormatting.RED);
             return;
         }
         float hearts = p.getHealth() / 2.0f;
@@ -216,65 +216,65 @@ public final class Aircraft {
         p.setAttached(IN_BASE, false);
         FluggeraetEntity body = spawnBody(p);
         if (body != null) {
-            p.setAttached(BODY, body.getUuid().toString());
+            p.setAttached(BODY, body.getUUID().toString());
         }
-        p.getEntityWorld().playSound(null, p.getBlockPos(), net.minecraft.sound.SoundEvents.ENTITY_IRON_GOLEM_REPAIR, net.minecraft.sound.SoundCategory.PLAYERS, 1.0f, 0.5f);
-        msg(p, "Du bist jetzt groß.", Formatting.GOLD);
+        p.level().playSound(null, p.blockPosition(), net.minecraft.sounds.SoundEvents.IRON_GOLEM_REPAIR, net.minecraft.sounds.SoundSource.PLAYERS, 1.0f, 0.5f);
+        msg(p, "Du bist jetzt groß.", ChatFormatting.GOLD);
     }
 
-    public static void toNormal(ServerPlayerEntity p) {
+    public static void toNormal(ServerPlayer p) {
         float newHealth = Math.max(1.0f, Math.min(20.0f, p.getHealth() / 5.0f));
         setWingsInternal(p, false);
         removeBodyFlag(p);
         removeHealth(p);
         p.setHealth(newHealth);
         p.setAttached(FORM, 0);
-        discardBody(p.getEntityWorld().getServer(), bodyUuid(p));
+        discardBody(p.level().getServer(), bodyUuid(p));
         p.setAttached(BODY, "");
-        msg(p, "Du bist wieder normal.", Formatting.GOLD);
+        msg(p, "Du bist wieder normal.", ChatFormatting.GOLD);
     }
 
     /** Fluegel auspacken (Flug) oder einpacken. */
-    public static void setWings(ServerPlayerEntity p, boolean on) {
+    public static void setWings(ServerPlayer p, boolean on) {
         setWingsInternal(p, on);
         p.setAttached(FORM, on ? 2 : 1);
-        if (on && !p.isOnGround()) {
-            p.startGliding();
+        if (on && !p.onGround()) {
+            p.startFallFlying();
         }
-        msg(p, on ? "Flügel ausgeklappt: In der Luft Leertaste drücken, dann mit Raketen in der Hand fliegen." : "Flügel eingeklappt.", Formatting.AQUA);
+        msg(p, on ? "Flügel ausgeklappt: In der Luft Leertaste drücken, dann mit Raketen in der Hand fliegen." : "Flügel eingeklappt.", ChatFormatting.AQUA);
     }
 
     /**
      * Fluegel: man fliegt wie mit einer Elytra (in der Luft Leertaste, dann Raketen in der Hand benutzen).
      * Das Zeichen dafuer ist ein Eintrag mit Betrag 0 am Groessen-Attribut (wird zum Client uebertragen, der Mixin erlaubt dann das Gleiten).
      */
-    private static void setWingsInternal(ServerPlayerEntity p, boolean on) {
-        EntityAttributeInstance scale = p.getAttributeInstance(EntityAttributes.SCALE);
+    private static void setWingsInternal(ServerPlayer p, boolean on) {
+        AttributeInstance scale = p.getAttribute(Attributes.SCALE);
         if (scale != null) {
             if (on) {
-                scale.overwritePersistentModifier(new EntityAttributeModifier(WINGS_FLAG, 0.0, EntityAttributeModifier.Operation.ADD_VALUE));
+                scale.addOrReplacePermanentModifier(new AttributeModifier(WINGS_FLAG, 0.0, AttributeModifier.Operation.ADD_VALUE));
             } else {
                 scale.removeModifier(WINGS_FLAG);
             }
         }
-        if (!on && p.isGliding()) {
-            p.stopGliding();
+        if (!on && p.isFallFlying()) {
+            p.stopFallFlying();
         }
         setFlightOff(p);
     }
 
     // ---------------------------------------------------------------- Koerper
 
-    private static FluggeraetEntity spawnBody(ServerPlayerEntity p) {
-        ServerWorld w = p.getEntityWorld();
-        FluggeraetEntity e = ModEntities.FLUGGERAET.create(w, SpawnReason.TRIGGERED);
+    private static FluggeraetEntity spawnBody(ServerPlayer p) {
+        ServerLevel w = p.level();
+        FluggeraetEntity e = ModEntities.FLUGGERAET.create(w, EntitySpawnReason.TRIGGERED);
         if (e == null) {
             return null;
         }
-        e.refreshPositionAndAngles(p.getX(), p.getY(), p.getZ(), p.getYaw(), 0.0f);
-        e.setOwner(p.getUuid());
+        e.snapTo(p.getX(), p.getY(), p.getZ(), p.getYRot(), 0.0f);
+        e.setOwner(p.getUUID());
         e.setWings(form(p) == 2);
-        w.spawnEntity(e);
+        w.addFreshEntity(e);
         return e;
     }
 
@@ -282,7 +282,7 @@ public final class Aircraft {
         if (id == null) {
             return null;
         }
-        for (ServerWorld w : server.getWorlds()) {
+        for (ServerLevel w : server.getAllLevels()) {
             Entity e = w.getEntity(id);
             if (e instanceof FluggeraetEntity f) {
                 return f;
@@ -298,7 +298,7 @@ public final class Aircraft {
         }
     }
 
-    private static void reset(ServerPlayerEntity p) {
+    private static void reset(ServerPlayer p) {
         p.setAttached(FORM, 0);
         p.setAttached(IN_BASE, false);
         p.setAttached(BODY, "");
@@ -307,123 +307,123 @@ public final class Aircraft {
 
     /** Jeden Tick: Koerper folgt dem Spieler, kein Fallschaden, Spieler in der Basis bleibt im Baubereich. */
     private static void tick(MinecraftServer server) {
-        for (ServerPlayerEntity p : server.getPlayerManager().getPlayerList()) {
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             int f = form(p);
             if (f <= 0) {
                 continue;
             }
             p.fallDistance = 0.0;
             if (inBase(p)) {
-                ServerWorld pw = server.getWorld(POCKET);
-                if (pw != null && p.getEntityWorld() == pw) {
+                ServerLevel pw = server.getLevel(POCKET);
+                if (pw != null && p.level() == pw) {
                     ensureBox(pw);
                 }
                 clampToBase(p);
                 continue;
             }
             FluggeraetEntity body = findBody(server, bodyUuid(p));
-            if (body == null && p.age % 20 == 0) {
+            if (body == null && p.tickCount % 20 == 0) {
                 body = spawnBody(p);
                 if (body != null) {
-                    p.setAttached(BODY, body.getUuid().toString());
+                    p.setAttached(BODY, body.getUUID().toString());
                 }
             }
             if (body != null) {
                 body.setInBase(false);
                 body.setWings(f == 2);
-                if (body.getEntityWorld() != p.getEntityWorld()) {
+                if (body.level() != p.level()) {
                     continue;
                 }
-                body.refreshPositionAndAngles(p.getX(), p.getY(), p.getZ(), p.getYaw(), 0.0f);
+                body.snapTo(p.getX(), p.getY(), p.getZ(), p.getYRot(), 0.0f);
             }
         }
     }
 
-    private static void clampToBase(ServerPlayerEntity p) {
-        if (!p.getEntityWorld().getRegistryKey().equals(POCKET)) {
+    private static void clampToBase(ServerPlayer p) {
+        if (!p.level().dimension().equals(POCKET)) {
             return;
         }
         double x = Math.max(B_MIN + 0.5, Math.min(B_MAX + 0.5, p.getX()));
         double z = Math.max(B_MIN + 0.5, Math.min(B_MAX + 0.5, p.getZ()));
         double y = Math.max(Y_MIN + 0.0, Math.min(Y_MAX - 2.0, p.getY()));
         if (x != p.getX() || z != p.getZ() || y != p.getY()) {
-            p.teleport(p.getEntityWorld(), x, y, z, java.util.Set.of(), p.getYaw(), p.getPitch(), false);
-            msg(p, "Das ist die Grenze deiner Basis (100 x 100 x 100).", Formatting.YELLOW);
+            p.teleportTo(p.level(), x, y, z, java.util.Set.of(), p.getYRot(), p.getXRot(), false);
+            msg(p, "Das ist die Grenze deiner Basis (100 x 100 x 100).", ChatFormatting.YELLOW);
         }
     }
 
     // ---------------------------------------------------------------- Basis
 
-    public static void enterBase(ServerPlayerEntity p) {
+    public static void enterBase(ServerPlayer p) {
         if (form(p) == 0 || inBase(p)) {
-            msg(p, "In die Basis geht es nur im großen Zustand.", Formatting.YELLOW);
+            msg(p, "In die Basis geht es nur im großen Zustand.", ChatFormatting.YELLOW);
             return;
         }
-        MinecraftServer server = p.getEntityWorld().getServer();
-        ServerWorld pocket = server.getWorld(POCKET);
+        MinecraftServer server = p.level().getServer();
+        ServerLevel pocket = server.getLevel(POCKET);
         if (pocket == null) {
-            msg(p, "Die Basis-Dimension ist nicht geladen.", Formatting.RED);
+            msg(p, "Die Basis-Dimension ist nicht geladen.", ChatFormatting.RED);
             return;
         }
         FluggeraetEntity body = findBody(server, bodyUuid(p));
         if (body == null) {
             body = spawnBody(p);
             if (body != null) {
-                p.setAttached(BODY, body.getUuid().toString());
+                p.setAttached(BODY, body.getUUID().toString());
             }
         }
         if (body != null) {
-            body.refreshPositionAndAngles(p.getX(), p.getY(), p.getZ(), p.getYaw(), 0.0f);
+            body.snapTo(p.getX(), p.getY(), p.getZ(), p.getYRot(), 0.0f);
             body.setInBase(true);
             body.setWings(form(p) == 2);
         }
-        p.setAttached(BODY_POS, p.getEntityWorld().getRegistryKey().getValue() + ";" + p.getX() + ";" + p.getY() + ";" + p.getZ() + ";" + p.getYaw());
+        p.setAttached(BODY_POS, p.level().dimension().identifier() + ";" + p.getX() + ";" + p.getY() + ";" + p.getZ() + ";" + p.getYRot());
         keepLoaded(server);
         ensureBox(pocket);
         ensureCockpit(pocket);
         removeBodyFlag(p); // innen wieder normale Hitbox, die 50 Herzen bleiben
-        EntityAttributeInstance sc = p.getAttributeInstance(EntityAttributes.SCALE);
+        AttributeInstance sc = p.getAttribute(Attributes.SCALE);
         if (sc != null) {
             sc.removeModifier(WINGS_FLAG);
         }
-        if (p.isGliding()) {
-            p.stopGliding();
+        if (p.isFallFlying()) {
+            p.stopFallFlying();
         }
         setFlightOff(p);
         p.setAttached(IN_BASE, true);
-        p.teleport(pocket, ENTRY.x, ENTRY.y, ENTRY.z, java.util.Set.of(), 180.0f, 0.0f, true);
-        msg(p, "Du bist in deiner Basis. Zurück geht es über das Führerhaus.", Formatting.GOLD);
+        p.teleportTo(pocket, ENTRY.x, ENTRY.y, ENTRY.z, java.util.Set.of(), 180.0f, 0.0f, true);
+        msg(p, "Du bist in deiner Basis. Zurück geht es über das Führerhaus.", ChatFormatting.GOLD);
     }
 
-    private static void setFlightOff(ServerPlayerEntity p) {
-        PlayerAbilities ab = p.getAbilities();
+    private static void setFlightOff(ServerPlayer p) {
+        Abilities ab = p.getAbilities();
         if (!p.isCreative() && !p.isSpectator()) {
-            ab.allowFlying = false;
+            ab.mayfly = false;
             ab.flying = false;
-            ab.setFlySpeed(0.05f);
-            p.sendAbilitiesUpdate();
+            ab.setFlyingSpeed(0.05f);
+            p.onUpdateAbilities();
         }
     }
 
-    public static void leaveBase(ServerPlayerEntity p) {
+    public static void leaveBase(ServerPlayer p) {
         if (!inBase(p)) {
             return;
         }
-        MinecraftServer server = p.getEntityWorld().getServer();
+        MinecraftServer server = p.level().getServer();
         String s = p.getAttached(BODY_POS);
         if (s == null || s.isEmpty()) {
-            msg(p, "Der Körper wurde nicht gefunden.", Formatting.RED);
+            msg(p, "Der Körper wurde nicht gefunden.", ChatFormatting.RED);
             return;
         }
         String[] a = s.split(";");
-        ServerWorld w = null;
-        for (ServerWorld sw : server.getWorlds()) {
-            if (sw.getRegistryKey().getValue().toString().equals(a[0])) {
+        ServerLevel w = null;
+        for (ServerLevel sw : server.getAllLevels()) {
+            if (sw.dimension().identifier().toString().equals(a[0])) {
                 w = sw;
             }
         }
         if (w == null) {
-            msg(p, "Die Welt des Körpers wurde nicht gefunden.", Formatting.RED);
+            msg(p, "Die Welt des Körpers wurde nicht gefunden.", ChatFormatting.RED);
             return;
         }
         double x = Double.parseDouble(a[1]);
@@ -431,13 +431,13 @@ public final class Aircraft {
         double z = Double.parseDouble(a[3]);
         float yaw = Float.parseFloat(a[4]);
         p.setAttached(IN_BASE, false);
-        p.teleport(w, x, y, z, java.util.Set.of(), yaw, 0.0f, true);
+        p.teleportTo(w, x, y, z, java.util.Set.of(), yaw, 0.0f, true);
         addFlags(p);
         FluggeraetEntity body = findBody(server, bodyUuid(p));
         if (body == null) {
             body = spawnBody(p);
             if (body != null) {
-                p.setAttached(BODY, body.getUuid().toString());
+                p.setAttached(BODY, body.getUUID().toString());
             }
         }
         if (body != null) {
@@ -446,12 +446,12 @@ public final class Aircraft {
         if (form(p) == 2) {
             setWingsInternal(p, true);
         }
-        msg(p, "Du steuerst wieder deinen großen Körper.", Formatting.GOLD);
+        msg(p, "Du steuerst wieder deinen großen Körper.", ChatFormatting.GOLD);
     }
 
     /** Haelt den ganzen Bedrock-Kasten (Chunks -1..6) dauerhaft geladen, auch wenn niemand dort ist. */
     public static void keepLoaded(MinecraftServer server) {
-        ServerWorld pocket = server.getWorld(POCKET);
+        ServerLevel pocket = server.getLevel(POCKET);
         if (pocket == null) {
             return;
         }
@@ -463,60 +463,60 @@ public final class Aircraft {
     }
 
     /** Baut den Bedrock-Kasten um den Baubereich, falls er noch fehlt (innen bleibt alles frei). */
-    public static void ensureBox(ServerWorld w) {
+    public static void ensureBox(ServerLevel w) {
         BlockPos a = new BlockPos(B_MIN - 1, Y_MIN - 1, B_MIN - 1);
         BlockPos b = new BlockPos(B_MAX + 1, Y_MAX + 1, B_MAX + 1);
-        if (w.getBlockState(a).isOf(Blocks.BEDROCK) && w.getBlockState(b).isOf(Blocks.BEDROCK)
-                && w.getBlockState(new BlockPos(B_MIN - 1, (Y_MIN + Y_MAX) / 2, 50)).isOf(Blocks.BEDROCK)) {
+        if (w.getBlockState(a).is(Blocks.BEDROCK) && w.getBlockState(b).is(Blocks.BEDROCK)
+                && w.getBlockState(new BlockPos(B_MIN - 1, (Y_MIN + Y_MAX) / 2, 50)).is(Blocks.BEDROCK)) {
             return;
         }
-        net.minecraft.block.BlockState bed = Blocks.BEDROCK.getDefaultState();
-        int flags = net.minecraft.block.Block.NOTIFY_LISTENERS;
-        BlockPos.Mutable m = new BlockPos.Mutable();
+        net.minecraft.world.level.block.state.BlockState bed = Blocks.BEDROCK.defaultBlockState();
+        int flags = net.minecraft.world.level.block.Block.UPDATE_CLIENTS;
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         for (int x = a.getX(); x <= b.getX(); x++) {
             for (int z = a.getZ(); z <= b.getZ(); z++) {
-                w.setBlockState(m.set(x, a.getY(), z), bed, flags);
-                w.setBlockState(m.set(x, b.getY(), z), bed, flags);
+                w.setBlock(m.set(x, a.getY(), z), bed, flags);
+                w.setBlock(m.set(x, b.getY(), z), bed, flags);
             }
         }
         for (int y = a.getY() + 1; y < b.getY(); y++) {
             for (int t = a.getX(); t <= b.getX(); t++) {
-                w.setBlockState(m.set(t, y, a.getZ()), bed, flags);
-                w.setBlockState(m.set(t, y, b.getZ()), bed, flags);
-                w.setBlockState(m.set(a.getX(), y, t), bed, flags);
-                w.setBlockState(m.set(b.getX(), y, t), bed, flags);
+                w.setBlock(m.set(t, y, a.getZ()), bed, flags);
+                w.setBlock(m.set(t, y, b.getZ()), bed, flags);
+                w.setBlock(m.set(a.getX(), y, t), bed, flags);
+                w.setBlock(m.set(b.getX(), y, t), bed, flags);
             }
         }
     }
 
     /** Baut beim ersten Betreten das Fuehrerhaus: kleine Plattform mit dem Cockpit-Block, den man nicht abbauen kann. */
-    public static void ensureCockpit(ServerWorld w) {
-        if (w.getBlockState(COCKPIT_POS).isOf(ModBlocks.COCKPIT)) {
+    public static void ensureCockpit(ServerLevel w) {
+        if (w.getBlockState(COCKPIT_POS).is(ModBlocks.COCKPIT)) {
             return;
         }
         for (int dx = -2; dx <= 2; dx++) {
             for (int dz = -2; dz <= 2; dz++) {
-                w.setBlockState(COCKPIT_POS.add(dx, -1, dz), Blocks.QUARTZ_BLOCK.getDefaultState());
+                w.setBlockAndUpdate(COCKPIT_POS.offset(dx, -1, dz), Blocks.QUARTZ_BLOCK.defaultBlockState());
             }
         }
         for (int dy = 0; dy <= 2; dy++) {
             for (int dx = -2; dx <= 2; dx += 4) {
                 for (int dz = -2; dz <= 2; dz += 4) {
-                    w.setBlockState(COCKPIT_POS.add(dx, dy, dz), Blocks.QUARTZ_PILLAR.getDefaultState());
+                    w.setBlockAndUpdate(COCKPIT_POS.offset(dx, dy, dz), Blocks.QUARTZ_PILLAR.defaultBlockState());
                 }
             }
         }
         for (int dx = -2; dx <= 2; dx++) {
             for (int dz = -2; dz <= 2; dz++) {
-                w.setBlockState(COCKPIT_POS.add(dx, 3, dz), Blocks.SMOOTH_QUARTZ.getDefaultState());
+                w.setBlockAndUpdate(COCKPIT_POS.offset(dx, 3, dz), Blocks.SMOOTH_QUARTZ.defaultBlockState());
             }
         }
-        w.setBlockState(COCKPIT_POS.add(0, 3, 0), Blocks.SEA_LANTERN.getDefaultState());
+        w.setBlockAndUpdate(COCKPIT_POS.offset(0, 3, 0), Blocks.SEA_LANTERN.defaultBlockState());
         for (int dx = -2; dx <= 2; dx += 4) {
             for (int dz = -2; dz <= 2; dz += 4) {
-                w.setBlockState(COCKPIT_POS.add(dx, -1, dz), Blocks.SEA_LANTERN.getDefaultState());
+                w.setBlockAndUpdate(COCKPIT_POS.offset(dx, -1, dz), Blocks.SEA_LANTERN.defaultBlockState());
             }
         }
-        w.setBlockState(COCKPIT_POS, ModBlocks.COCKPIT.getDefaultState());
+        w.setBlockAndUpdate(COCKPIT_POS, ModBlocks.COCKPIT.defaultBlockState());
     }
 }

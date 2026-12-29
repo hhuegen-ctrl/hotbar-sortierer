@@ -4,15 +4,15 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.client.gui.tooltip.Tooltip;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.text.Text;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.Slot;
 import rucksack.launcher.api.ClientApi;
 import rucksack.launcher.api.ScreenOps;
 import rucksack.launcher.api.SlotOps;
@@ -21,15 +21,15 @@ import rucksack.launcher.api.SlotOps;
 public final class ClientUi implements ClientApi {
     private static final class State {
         int level = -1;
-        ButtonWidget button;
+        Button button;
     }
 
-    private final Map<HandledScreen<?>, State> states = new WeakHashMap<>();
+    private final Map<AbstractContainerScreen<?>, State> states = new WeakHashMap<>();
     /** Wie weit die normalen Slots dieses Fensters aktuell nach rechts geschoben sind. */
-    private final Map<ScreenHandler, Integer> applied = new WeakHashMap<>();
+    private final Map<AbstractContainerMenu, Integer> applied = new WeakHashMap<>();
 
     private static int level() {
-        PlayerEntity p = MinecraftClient.getInstance().player;
+        Player p = Minecraft.getInstance().player;
         return p == null ? 0 : Backpack.level(p);
     }
 
@@ -45,24 +45,24 @@ public final class ClientUi implements ClientApi {
         return Math.max(0, level - Backpack.SIDE_LEVELS);
     }
 
-    private State state(HandledScreen<?> s) {
+    private State state(AbstractContainerScreen<?> s) {
         return states.computeIfAbsent(s, k -> new State());
     }
 
     @Override
-    public int shiftX(HandledScreen<?> screen) {
+    public int shiftX(AbstractContainerScreen<?> screen) {
         return leftPx(level());
     }
 
     @Override
-    public void initHead(HandledScreen<?> screen) {
+    public void initHead(AbstractContainerScreen<?> screen) {
         State st = state(screen);
         st.level = level();
         int left = leftPx(st.level);
         int rows = bottomRows(st.level);
         ((ScreenOps) screen).ruckSetSize(176 + left + rightPx(st.level), 166 + 18 * rows);
         // Normale Plaetze rutschen nach rechts, die Hotbar fuer jede neue Reihe 18 Pixel nach unten
-        ScreenHandler handler = screen.getScreenHandler();
+        AbstractContainerMenu handler = screen.getMenu();
         int before = applied.getOrDefault(handler, 0);
         for (int i = 0; i <= 45 && i < handler.slots.size(); i++) {
             Slot slot = handler.getSlot(i);
@@ -77,32 +77,32 @@ public final class ClientUi implements ClientApi {
     }
 
     @Override
-    public void initTail(HandledScreen<?> screen) {
+    public void initTail(AbstractContainerScreen<?> screen) {
         State st = state(screen);
         ScreenOps ops = (ScreenOps) screen;
         String what = st.level < Backpack.SIDE_LEVELS ? Backpack.COLS_PER_LEVEL + " Spalten" : "1 Reihe";
-        st.button = ButtonWidget.builder(Text.literal("Rucksack+"),
+        st.button = Button.builder(Component.literal("Rucksack+"),
                 b -> ClientPlayNetworking.send(new UpgradePayload()))
-                .dimensions(ops.ruckX() + leftPx(st.level) + 128, ops.ruckY() + 62, 46, 18)
-                .tooltip(Tooltip.of(Text.literal("Inventar um " + what + " erweitern (" + Backpack.COST_LEVELS + " Level)")))
+                .bounds(ops.ruckX() + leftPx(st.level) + 128, ops.ruckY() + 62, 46, 18)
+                .tooltip(Tooltip.create(Component.literal("Inventar um " + what + " erweitern (" + Backpack.COST_LEVELS + " Level)")))
                 .build();
         ops.ruckAddButton(st.button);
         place(screen, st);
     }
 
-    private void place(HandledScreen<?> screen, State st) {
-        PlayerEntity p = MinecraftClient.getInstance().player;
+    private void place(AbstractContainerScreen<?> screen, State st) {
+        Player p = Minecraft.getInstance().player;
         if (st.button == null || p == null) {
             return;
         }
         ScreenOps ops = (ScreenOps) screen;
-        st.button.visible = Backpack.level(p) < Backpack.MAX_LEVEL;
+        st.button.setVisible(Backpack.level(p) < Backpack.MAX_LEVEL);
         st.button.active = p.isCreative() || p.experienceLevel >= Backpack.COST_LEVELS;
         st.button.setPosition(ops.ruckX() + leftPx(st.level) + 128, ops.ruckY() + 62);
     }
 
     @Override
-    public void beforeRender(HandledScreen<?> screen) {
+    public void beforeRender(AbstractContainerScreen<?> screen) {
         State st = state(screen);
         if (st.level != level()) {
             ((ScreenOps) screen).ruckReinit(); // neu aufbauen mit der neuen Groesse
@@ -111,14 +111,14 @@ public final class ClientUi implements ClientApi {
         place(screen, st);
     }
 
-    private static void box(DrawContext ctx, int bx, int by) {
+    private static void box(GuiGraphicsExtractor ctx, int bx, int by) {
         ctx.fill(bx, by, bx + 18, by + 18, 0xFF373737);
         ctx.fill(bx + 1, by + 1, bx + 18, by + 18, 0xFFFFFFFF);
         ctx.fill(bx + 1, by + 1, bx + 17, by + 17, 0xFF8B8B8B);
     }
 
     @Override
-    public void drawBackground(HandledScreen<?> screen, DrawContext ctx) {
+    public void drawBackground(AbstractContainerScreen<?> screen, GuiGraphicsExtractor ctx) {
         int level = level();
         if (level <= 0) {
             return;

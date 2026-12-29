@@ -28,7 +28,9 @@ public final class CoreMain {
         ModItems.init();
         SickleHarvest.init();
         ModeSwitch.init();
-        net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry.playS2C().register(OpenLabPayload.ID, OpenLabPayload.CODEC);
+        net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry.clientboundPlay().register(OpenLabPayload.ID, OpenLabPayload.CODEC);
+        Spawners.init();
+        VillageStart.init();
         StarterKit.init();
         Upgrade.init();
         Aircraft.init();

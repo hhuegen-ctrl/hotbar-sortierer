@@ -1,37 +1,36 @@
 package rucksack.launcher.mixin;
 
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.Avatar;
+import net.minecraft.world.entity.EntityDimensions;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import net.minecraft.entity.EntityDimensions;
-import net.minecraft.entity.EntityPose;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.PlayerLikeEntity;
-import net.minecraft.entity.attribute.EntityAttributeInstance;
-import net.minecraft.entity.attribute.EntityAttributes;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.util.Identifier;
-
 /**
  * Grosse Hitbox (5x5, 3 hoch): wird durch einen Eintrag mit Betrag 0 auf dem Groessen-Attribut erkannt. Der Eintrag wird
  * vom Server zum Client uebertragen, deshalb stimmt die Hitbox auf beiden Seiten.
  */
-@Mixin(PlayerLikeEntity.class)
+@Mixin(Avatar.class)
 public abstract class PlayerDimensionsMixin {
-    private static final Identifier RUCKSACKPLUS_GIANT = Identifier.of("rucksackplus", "giant_flag");
-    private static final EntityDimensions RUCKSACKPLUS_GIANT_DIMS = EntityDimensions.changing(5.0f, 3.0f).withEyeHeight(2.5f);
+    private static final Identifier RUCKSACKPLUS_GIANT = Identifier.fromNamespaceAndPath("rucksackplus", "giant_flag");
+    private static final EntityDimensions RUCKSACKPLUS_GIANT_DIMS = EntityDimensions.scalable(5.0f, 3.0f).withEyeHeight(2.5f);
 
-    @Inject(method = "getBaseDimensions", at = @At("HEAD"), cancellable = true, require = 1)
-    private void rucksackplus$giant(EntityPose pose, CallbackInfoReturnable<EntityDimensions> cir) {
-        if (pose == EntityPose.SLEEPING || pose == EntityPose.DYING) {
+    @Inject(method = "getDefaultDimensions", at = @At("HEAD"), cancellable = true, require = 1)
+    private void rucksackplus$giant(Pose pose, CallbackInfoReturnable<EntityDimensions> cir) {
+        if (pose == Pose.SLEEPING || pose == Pose.DYING) {
             return;
         }
-        if (!((Object) this instanceof PlayerEntity)) {
+        if (!((Object) this instanceof Player)) {
             return;
         }
-        EntityAttributeInstance scale = ((LivingEntity) (Object) this).getAttributeInstance(EntityAttributes.SCALE);
+        AttributeInstance scale = ((LivingEntity) (Object) this).getAttribute(Attributes.SCALE);
         if (scale != null && scale.hasModifier(RUCKSACKPLUS_GIANT)) {
             cir.setReturnValue(RUCKSACKPLUS_GIANT_DIMS);
         }

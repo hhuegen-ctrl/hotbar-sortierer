@@ -1,35 +1,35 @@
 package rucksack;
 
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.inventory.Inventory;
-import net.minecraft.item.ItemStack;
-import net.minecraft.screen.slot.Slot;
+import net.minecraft.world.Container;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
 
 /** Ein Rucksack-Platz: nutzbar, sobald der Rucksack die noetige Ausbaustufe hat. */
 public class BackpackSlot extends Slot {
-    private final PlayerEntity owner;
+    private final Player owner;
     private final int needLevel;
 
-    public BackpackSlot(Inventory inv, int index, int x, int y, int needLevel, PlayerEntity owner) {
-        super(inv, index, x, y);
+    public BackpackSlot(Container inv, int index, int x, int y, int needLevel, Player owner) {
+        super(inv, index, x, y, Slot.Section.INVENTORY);
         this.needLevel = needLevel;
         this.owner = owner;
     }
 
     @Override
-    public boolean isEnabled() {
+    public boolean isActive() {
         // Im Kreativ-Inventar werden alle Plaetze neu angeordnet und wuerden die Hotbar ueberdecken: dort ausblenden
         return Backpack.level(owner) >= needLevel
-                && !(owner.getEntityWorld().isClient() && ClientCheck.inCreativeScreen());
+                && !(owner.level().isClientSide() && ClientCheck.inCreativeScreen());
     }
 
     @Override
-    public boolean canInsert(ItemStack stack) {
-        return isEnabled();
+    public boolean mayPlace(ItemStack stack) {
+        return isActive();
     }
 
     @Override
-    public boolean canTakeItems(PlayerEntity player) {
-        return isEnabled();
+    public boolean mayPickup(Player player) {
+        return isActive();
     }
 }

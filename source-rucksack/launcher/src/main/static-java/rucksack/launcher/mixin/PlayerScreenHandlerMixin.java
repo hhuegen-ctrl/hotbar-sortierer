@@ -1,27 +1,26 @@
 package rucksack.launcher.mixin;
 
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.InventoryMenu;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.screen.PlayerScreenHandler;
-import net.minecraft.screen.ScreenHandler;
 import rucksack.launcher.api.Api;
 import rucksack.launcher.api.Hooks;
 
 /** Haken: der Kern darf Rucksack-Plaetze an das normale Inventar haengen. */
-@Mixin(PlayerScreenHandler.class)
-public abstract class PlayerScreenHandlerMixin extends ScreenHandler {
+@Mixin(InventoryMenu.class)
+public abstract class PlayerScreenHandlerMixin extends AbstractContainerMenu {
     protected PlayerScreenHandlerMixin() {
         super(null, 0);
     }
 
-    @Inject(method = "<init>(Lnet/minecraft/entity/player/PlayerInventory;ZLnet/minecraft/entity/player/PlayerEntity;)V",
+    @Inject(method = "<init>(Lnet/minecraft/world/entity/player/Inventory;ZLnet/minecraft/world/entity/player/Player;)V",
             at = @At("TAIL"))
-    private void rucksackplus$addSlots(PlayerInventory inventory, boolean onServer, PlayerEntity owner, CallbackInfo ci) {
+    private void rucksackplus$addSlots(Inventory inventory, boolean onServer, Player owner, CallbackInfo ci) {
         Api api = Hooks.api;
         if (api != null) {
             api.addSlots(owner, s -> this.addSlot(s));

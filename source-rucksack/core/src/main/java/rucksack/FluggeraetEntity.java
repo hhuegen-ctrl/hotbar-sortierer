@@ -1,33 +1,32 @@
 package rucksack;
 
 import java.util.UUID;
-
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.damage.DamageSource;
-import net.minecraft.entity.data.DataTracker;
-import net.minecraft.entity.data.TrackedData;
-import net.minecraft.entity.data.TrackedDataHandlerRegistry;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.sound.SoundCategory;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.storage.ReadView;
-import net.minecraft.storage.WriteView;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
-import net.minecraft.world.World;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 
 /**
  * Der grosse Koerper (Kaefer, 5x5 Hitbox, 3 hoch). Folgt dem Spieler. Ist der Spieler in der Basis, bleibt der Koerper stehen,
  * kann angegriffen werden, und jeder Treffer geht auf die Herzen des Spielers.
  */
 public class FluggeraetEntity extends Entity {
-    private static final TrackedData<Boolean> WINGS = DataTracker.registerData(FluggeraetEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
-    private static final TrackedData<Boolean> IN_BASE = DataTracker.registerData(FluggeraetEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> WINGS = SynchedEntityData.defineId(FluggeraetEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> IN_BASE = SynchedEntityData.defineId(FluggeraetEntity.class, EntityDataSerializers.BOOLEAN);
     private UUID owner;
 
-    public FluggeraetEntity(EntityType<? extends FluggeraetEntity> type, World world) {
+    public FluggeraetEntity(EntityType<? extends FluggeraetEntity> type, Level world) {
         super(type, world);
         this.setNoGravity(true);
     }
@@ -41,67 +40,67 @@ public class FluggeraetEntity extends Entity {
     }
 
     public boolean hasWings() {
-        return this.dataTracker.get(WINGS);
+        return this.entityData.get(WINGS);
     }
 
     public void setWings(boolean v) {
-        this.dataTracker.set(WINGS, v);
+        this.entityData.set(WINGS, v);
     }
 
     public boolean isInBase() {
-        return this.dataTracker.get(IN_BASE);
+        return this.entityData.get(IN_BASE);
     }
 
     public void setInBase(boolean v) {
-        this.dataTracker.set(IN_BASE, v);
+        this.entityData.set(IN_BASE, v);
     }
 
     @Override
-    protected void initDataTracker(DataTracker.Builder builder) {
-        builder.add(WINGS, false);
-        builder.add(IN_BASE, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(WINGS, false);
+        builder.define(IN_BASE, false);
     }
 
     @Override
     public void tick() {
         super.tick();
-        if (!(this.getEntityWorld() instanceof ServerWorld sw) || this.age % 20 != 0 || owner == null) {
+        if (!(this.level() instanceof ServerLevel sw) || this.tickCount % 20 != 0 || owner == null) {
             return;
         }
-        ServerPlayerEntity p = sw.getServer().getPlayerManager().getPlayer(owner);
+        ServerPlayer p = sw.getServer().getPlayerList().getPlayer(owner);
         // Gehoert der Koerper nicht mehr zum aktuellen Koerper des Spielers (z.B. nach dem Tod), verschwindet er
-        if (p != null && !this.getUuid().equals(Aircraft.bodyUuid(p))) {
+        if (p != null && !this.getUUID().equals(Aircraft.bodyUuid(p))) {
             this.discard();
         }
     }
 
     @Override
-    public boolean damage(ServerWorld world, DamageSource source, float amount) {
+    public boolean hurtServer(ServerLevel world, DamageSource source, float amount) {
         if (!isInBase() || owner == null) {
             return false;
         }
-        return forward(world.getServer().getPlayerManager().getPlayer(owner), source, amount);
+        return forward(world.getServer().getPlayerList().getPlayer(owner), source, amount);
     }
 
     /** Leitet einen Schlag auf den Koerper an den Spieler in der Basis weiter und warnt ihn. */
-    public static boolean forward(ServerPlayerEntity p, DamageSource source, float amount) {
+    public static boolean forward(ServerPlayer p, DamageSource source, float amount) {
         if (p == null || !p.isAlive()) {
             return false;
         }
-        p.damage(p.getEntityWorld(), source, amount);
-        p.sendMessage(Text.literal("Dein Körper wird angegriffen!").formatted(Formatting.RED, Formatting.BOLD), true);
-        p.getEntityWorld().playSound(null, p.getBlockPos(), SoundEvents.BLOCK_BELL_USE, SoundCategory.PLAYERS, 1.0f, 0.6f);
+        p.hurtServer(p.level(), source, amount);
+        p.sendOverlayMessage(Component.literal("Dein Körper wird angegriffen!").withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
+        p.level().playSound(null, p.blockPosition(), SoundEvents.BELL_BLOCK, SoundSource.PLAYERS, 1.0f, 0.6f);
         return true;
     }
 
     /** Nur angreifbar, solange der Spieler in der Basis ist (sonst ist der Spieler selbst das Ziel). */
     @Override
-    public boolean canHit() {
+    public boolean isPickable() {
         return !isRemoved() && isInBase();
     }
 
     @Override
-    public boolean isCollidable(Entity other) {
+    public boolean canBeCollidedWith(Entity other) {
         return false;
     }
 
@@ -111,19 +110,19 @@ public class FluggeraetEntity extends Entity {
     }
 
     @Override
-    protected void readCustomData(ReadView view) {
-        String s = view.getString("owner", "");
+    protected void readAdditionalSaveData(ValueInput view) {
+        String s = view.getStringOr("owner", "");
         try {
             this.owner = s.isEmpty() ? null : UUID.fromString(s);
         } catch (IllegalArgumentException e) {
             this.owner = null;
         }
-        setWings(view.getBoolean("wings", false));
-        setInBase(view.getBoolean("in_base", false));
+        setWings(view.getBooleanOr("wings", false));
+        setInBase(view.getBooleanOr("in_base", false));
     }
 
     @Override
-    protected void writeCustomData(WriteView view) {
+    protected void addAdditionalSaveData(ValueOutput view) {
         if (owner != null) {
             view.putString("owner", owner.toString());
         }

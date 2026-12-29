@@ -1,20 +1,20 @@
 package rucksack;
 
-import net.minecraft.network.RegistryByteBuf;
-import net.minecraft.network.codec.PacketCodec;
-import net.minecraft.network.codec.PacketCodecs;
-import net.minecraft.network.packet.CustomPayload;
-import net.minecraft.util.Identifier;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
 
 /** Client -> Server: 0 = verwandeln (normal <-> gross), 1 = Fluegel aus/ein, 2 = ins Innere (Basis) gehen. */
-public record FormActionPayload(int action) implements CustomPayload {
-    public static final CustomPayload.Id<FormActionPayload> ID =
-            new CustomPayload.Id<>(Identifier.of("rucksackplus", "form_action"));
-    public static final PacketCodec<RegistryByteBuf, FormActionPayload> CODEC =
-            PacketCodecs.VAR_INT.xmap(FormActionPayload::new, FormActionPayload::action).cast();
+public record FormActionPayload(int action) implements CustomPacketPayload {
+    public static final CustomPacketPayload.Type<FormActionPayload> ID =
+            new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath("rucksackplus", "form_action"));
+    public static final StreamCodec<RegistryFriendlyByteBuf, FormActionPayload> CODEC =
+            ByteBufCodecs.VAR_INT.map(FormActionPayload::new, FormActionPayload::action).cast();
 
     @Override
-    public CustomPayload.Id<? extends CustomPayload> getId() {
+    public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
         return ID;
     }
 }

@@ -1,0 +1,35 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "category": "misc",
+ "pattern": [
+  "DDD",
+  "DXD",
+  "DDD"
+ ],
+ "key": {
+  "D": "minecraft:diamond_block",
+  "X": "minecraft:magma_cream"
+ },
+ "result": {
+  "id": "minecraft:spawner",
+  "count": 1,
+  "components": {
+   "minecraft:block_entity_data": {
+    "id": "minecraft:mob_spawner",
+    "SpawnData": {
+     "entity": {
+      "id": "minecraft:magma_cube"
+     }
+    }
+   },
+   "minecraft:item_name": {
+    "translate": "entity.minecraft.magma_cube",
+    "extra": [
+     {
+      "text": "-Spawner"
+     }
+    ]
+   }
+  }
+ }
+}

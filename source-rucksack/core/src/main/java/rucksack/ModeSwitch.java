@@ -4,20 +4,20 @@ import java.util.List;
 
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.LoreComponent;
-import net.minecraft.component.type.NbtComponent;
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.enchantment.EnchantmentHelper;
-import net.minecraft.enchantment.Enchantments;
-import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.registry.Registry;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.Holder;
+import net.minecraft.core.Registry;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.ItemLore;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.Enchantments;
 
 /**
  * Behutsamkeit und Glueck vertragen sich nicht auf einem Gegenstand. Das Multitool merkt sich die
@@ -31,25 +31,25 @@ public final class ModeSwitch {
     }
 
     public static void init() {
-        PayloadTypeRegistry.playC2S().register(ToggleModePayload.ID, ToggleModePayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(ToggleModePayload.ID, ToggleModePayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(ToggleModePayload.ID, (payload, context) -> toggle(context.player()));
     }
 
     /** Zustand: welche Stufen gerade aktiv bzw. geparkt sind. */
-    public static void toggle(ServerPlayerEntity p) {
-        ItemStack stack = p.getMainHandStack();
+    public static void toggle(ServerPlayer p) {
+        ItemStack stack = p.getMainHandItem();
         if (!(stack.getItem() instanceof MultitoolItem)) {
-            p.sendMessage(Text.literal("Halte das Multitool in der Hand."), true);
+            p.sendOverlayMessage(Component.literal("Halte das Multitool in der Hand."));
             return;
         }
-        Registry<Enchantment> reg = p.getRegistryManager().getOrThrow(RegistryKeys.ENCHANTMENT);
-        RegistryEntry<Enchantment> silk = reg.getOrThrow(Enchantments.SILK_TOUCH);
-        RegistryEntry<Enchantment> fortune = reg.getOrThrow(Enchantments.FORTUNE);
-        int liveS = EnchantmentHelper.getLevel(silk, stack);
-        int liveF = EnchantmentHelper.getLevel(fortune, stack);
-        NbtCompound nbt = stack.getOrDefault(DataComponentTypes.CUSTOM_DATA, NbtComponent.DEFAULT).copyNbt();
-        int dormS = nbt.getInt(K_SILK, 0);
-        int dormF = nbt.getInt(K_FORTUNE, 0);
+        Registry<Enchantment> reg = p.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+        Holder<Enchantment> silk = reg.getOrThrow(Enchantments.SILK_TOUCH);
+        Holder<Enchantment> fortune = reg.getOrThrow(Enchantments.FORTUNE);
+        int liveS = EnchantmentHelper.getItemEnchantmentLevel(silk, stack);
+        int liveF = EnchantmentHelper.getItemEnchantmentLevel(fortune, stack);
+        CompoundTag nbt = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        int dormS = nbt.getIntOr(K_SILK, 0);
+        int dormF = nbt.getIntOr(K_FORTUNE, 0);
 
         int nLiveS = 0;
         int nLiveF = 0;
@@ -79,27 +79,27 @@ public final class ModeSwitch {
                 nLiveS = dormS;
             }
         } else {
-            p.sendMessage(Text.literal("Das Multitool hat weder Behutsamkeit noch Glück."), true);
+            p.sendOverlayMessage(Component.literal("Das Multitool hat weder Behutsamkeit noch Glück."));
             return;
         }
 
         final int fS = nLiveS;
         final int fF = nLiveF;
-        EnchantmentHelper.apply(stack, b -> {
+        EnchantmentHelper.updateEnchantments(stack, b -> {
             b.set(silk, fS);
             b.set(fortune, fF);
         });
         final int fDS = nDormS;
         final int fDF = nDormF;
-        NbtComponent.set(DataComponentTypes.CUSTOM_DATA, stack, n -> {
+        CustomData.update(DataComponents.CUSTOM_DATA, stack, n -> {
             n.putInt(K_SILK, fDS);
             n.putInt(K_FORTUNE, fDF);
         });
-        Text mode = nLiveS > 0 ? Text.literal("Behutsamkeit").formatted(Formatting.AQUA)
-                : nLiveF > 0 ? Text.literal("Glück " + roman(nLiveF)).formatted(Formatting.GREEN)
-                : Text.literal("keine (Behutsamkeit/Glück geparkt)").formatted(Formatting.GRAY);
-        stack.set(DataComponentTypes.LORE, new LoreComponent(List.of(Text.literal("Modus: ").formatted(Formatting.GRAY).append(mode))));
-        p.sendMessage(Text.literal("Multitool-Modus: ").append(mode), true);
+        Component mode = nLiveS > 0 ? Component.literal("Behutsamkeit").withStyle(ChatFormatting.AQUA)
+                : nLiveF > 0 ? Component.literal("Glück " + roman(nLiveF)).withStyle(ChatFormatting.GREEN)
+                : Component.literal("keine (Behutsamkeit/Glück geparkt)").withStyle(ChatFormatting.GRAY);
+        stack.set(DataComponents.LORE, new ItemLore(List.of(Component.literal("Modus: ").withStyle(ChatFormatting.GRAY).append(mode))));
+        p.sendOverlayMessage(Component.literal("Multitool-Modus: ").append(mode));
     }
 
     private static String roman(int n) {

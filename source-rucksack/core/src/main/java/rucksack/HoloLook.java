@@ -1,9 +1,9 @@
 package rucksack;
 
-import net.minecraft.client.render.entity.model.BipedEntityModel;
-import net.minecraft.client.render.entity.state.ArmedEntityRenderState;
-import net.minecraft.client.render.entity.state.EntityRenderState;
-import net.minecraft.item.ItemStack;
+import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.renderer.entity.state.ArmedEntityRenderState;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.world.item.ItemStack;
 
 /** Gemeinsames Aussehen des Hologramms (Menue und schwebend): ohne Gegenstand in den Haenden. */
 final class HoloLook {
@@ -14,14 +14,15 @@ final class HoloLook {
         if (st instanceof ArmedEntityRenderState a) {
             a.rightHandItemState.clear();
             a.leftHandItemState.clear();
-            a.rightHandItem = ItemStack.EMPTY;
-            a.leftHandItem = ItemStack.EMPTY;
-            a.rightArmPose = BipedEntityModel.ArmPose.EMPTY;
-            a.leftArmPose = BipedEntityModel.ArmPose.EMPTY;
-            a.handSwingProgress = 0.0f;
+            a.rightHandItemStack = ItemStack.EMPTY;
+            a.leftHandItemStack = ItemStack.EMPTY;
+            a.rightArmPose = HumanoidModel.ArmPose.EMPTY;
+            a.leftArmPose = HumanoidModel.ArmPose.EMPTY;
+            a.swingAnimation = 0.0f;
+            a.currentSwing = null;
         }
-        if (st instanceof net.minecraft.client.render.entity.state.PlayerEntityRenderState p) {
-            p.spyglassState.clear();
+        if (st instanceof net.minecraft.client.renderer.entity.state.AvatarRenderState p) {
+            p.heldOnHead.clear();
         }
     }
 }

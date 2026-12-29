@@ -1,25 +1,24 @@
 package rucksack;
 
 import java.util.UUID;
-
-import net.minecraft.network.RegistryByteBuf;
-import net.minecraft.network.codec.PacketCodec;
-import net.minecraft.network.codec.PacketCodecs;
-import net.minecraft.network.packet.CustomPayload;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.Uuids;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
 
 /** Server sagt dem Client: Labor-Menue oeffnen, Hologramm von diesem Spieler zeigen. */
-public record OpenLabPayload(UUID owner, String name) implements CustomPayload {
-    public static final CustomPayload.Id<OpenLabPayload> ID =
-            new CustomPayload.Id<>(Identifier.of("rucksackplus", "open_lab"));
-    public static final PacketCodec<RegistryByteBuf, OpenLabPayload> CODEC = PacketCodec.tuple(
-            Uuids.PACKET_CODEC, OpenLabPayload::owner,
-            PacketCodecs.STRING, OpenLabPayload::name,
+public record OpenLabPayload(UUID owner, String name) implements CustomPacketPayload {
+    public static final CustomPacketPayload.Type<OpenLabPayload> ID =
+            new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath("rucksackplus", "open_lab"));
+    public static final StreamCodec<RegistryFriendlyByteBuf, OpenLabPayload> CODEC = StreamCodec.composite(
+            UUIDUtil.STREAM_CODEC, OpenLabPayload::owner,
+            ByteBufCodecs.STRING_UTF8, OpenLabPayload::name,
             OpenLabPayload::new);
 
     @Override
-    public CustomPayload.Id<? extends CustomPayload> getId() {
+    public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
         return ID;
     }
 }
