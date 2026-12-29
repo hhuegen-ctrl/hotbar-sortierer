@@ -310,6 +310,19 @@ public final class SelfTest {
             boolean loaded = fp.getUuid().equals(be2.getOwner()) && be2.getOwnerName().equals("Hannes");
             return step(saved, "gespeichert") & step(loaded, "geladen");
         });
+        check("Labortisch: Besitzer wird an alle Tische des 2x2-Tischs weitergegeben und an den Client geschickt", () -> {
+            ServerPlayerEntity fp = FakePlayer.get(world);
+            net.minecraft.util.math.BlockPos p = new net.minecraft.util.math.BlockPos(260, 100, 260);
+            for (int dx = 0; dx < 2; dx++) for (int dz = 0; dz < 2; dz++) world.setBlockState(p.add(dx, 0, dz), rucksack.ModBlocks.LAB_TABLE.getDefaultState());
+            // Weitergabe wie beim Rechtsklick
+            world.getBlockState(p).onUse(world, fp, new net.minecraft.util.hit.BlockHitResult(Vec3d.ofCenter(p), net.minecraft.util.math.Direction.UP, p, false));
+            boolean all = true;
+            for (int dx = 0; dx < 2; dx++) for (int dz = 0; dz < 2; dz++) all &= world.getBlockEntity(p.add(dx, 0, dz)) instanceof rucksack.LabTableEntity t && fp.getUuid().equals(t.getOwner());
+            rucksack.LabTableEntity be = (rucksack.LabTableEntity) world.getBlockEntity(p);
+            var pkt = be.toUpdatePacket();
+            var init = be.toInitialChunkDataNbt(world.getRegistryManager());
+            return step(all, "alle 4 Tische haben den Besitzer") & step(pkt != null, "Update-Paket") & step(init.getString("owner", "").equals(fp.getUuid().toString()), "Besitzer im Chunk-Paket");
+        });
         check("Items: Rezepte vorhanden", () -> {
             var rm = server.getRecipeManager();
             int n = 0;

@@ -26,8 +26,24 @@ public class LabTableBlock extends Block implements BlockEntityProvider {
     @Override
     protected ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player, BlockHitResult hit) {
         if (!world.isClient() && player instanceof ServerPlayerEntity sp) {
-            if (world.getBlockEntity(pos) instanceof LabTableEntity be) {
-                be.setOwner(sp.getUuid(), sp.getName().getString());
+            if (world.getBlockEntity(pos) instanceof LabTableEntity) {
+                // alle zusammenhaengenden Labortische (der grosse 2x2-Tisch) bekommen denselben Spieler
+                java.util.ArrayDeque<BlockPos> todo = new java.util.ArrayDeque<>();
+                java.util.Set<BlockPos> seen = new java.util.HashSet<>();
+                todo.add(pos);
+                seen.add(pos);
+                while (!todo.isEmpty() && seen.size() <= 16) {
+                    BlockPos c = todo.poll();
+                    if (world.getBlockEntity(c) instanceof LabTableEntity t) {
+                        t.setOwner(sp.getUuid(), sp.getName().getString());
+                    }
+                    for (net.minecraft.util.math.Direction d : net.minecraft.util.math.Direction.Type.HORIZONTAL) {
+                        BlockPos n = c.offset(d);
+                        if (world.getBlockState(n).isOf(this) && seen.add(n)) {
+                            todo.add(n);
+                        }
+                    }
+                }
                 ServerPlayNetworking.send(sp, new OpenLabPayload(sp.getUuid(), sp.getName().getString()));
             }
         }
