@@ -5,6 +5,7 @@ import com.mojang.serialization.Codec;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.minecraft.component.DataComponentTypes;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
@@ -15,6 +16,7 @@ import net.minecraft.util.Identifier;
 /** In einer Hardcore-Welt gibt es beim ersten Betreten ein Startpaket: Full Iron. */
 public final class StarterKit {
     public static AttachmentType<Boolean> GIVEN;
+    public static AttachmentType<Boolean> ELYTRA_GIVEN;
 
     private StarterKit() {
     }
@@ -22,11 +24,18 @@ public final class StarterKit {
     public static void init() {
         GIVEN = AttachmentRegistry.create(Identifier.of("rucksackplus", "kit_given"),
                 b -> b.persistent(Codec.BOOL).initializer(() -> false));
+        ELYTRA_GIVEN = AttachmentRegistry.create(Identifier.of("rucksackplus", "kit_elytra_given"),
+                b -> b.persistent(Codec.BOOL).initializer(() -> false));
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             ServerPlayerEntity p = handler.player;
             if (server.isHardcore() && !Boolean.TRUE.equals(p.getAttached(GIVEN))) {
                 give(p);
                 p.setAttached(GIVEN, true);
+                p.setAttached(ELYTRA_GIVEN, true);
+            } else if (server.isHardcore() && !Boolean.TRUE.equals(p.getAttached(ELYTRA_GIVEN))) {
+                // Wer das Startpaket schon hatte, bekommt die Elytra einmal nachtraeglich
+                giveElytra(p);
+                p.setAttached(ELYTRA_GIVEN, true);
             }
         });
     }
@@ -41,6 +50,19 @@ public final class StarterKit {
                 new ItemStack(Items.IRON_AXE), new ItemStack(Items.IRON_SHOVEL), new ItemStack(Items.IRON_HOE) }) {
             p.getInventory().insertStack(s);
         }
-        p.sendMessage(Text.literal("Hardcore-Startpaket: Full Iron. Viel Erfolg!"), false);
+        giveElytra(p);
+        p.sendMessage(Text.literal("Hardcore-Startpaket: Full Iron und eine Elytra (nur 50 Haltbarkeit). Viel Erfolg!"), false);
+    }
+
+    /** Elytra mit nur 50 Haltbarkeit (liegt im Inventar, damit die Eisen-Brustplatte angezogen bleiben kann). */
+    public static ItemStack startElytra() {
+        ItemStack e = new ItemStack(Items.ELYTRA);
+        e.set(DataComponentTypes.MAX_DAMAGE, 50);
+        e.set(DataComponentTypes.DAMAGE, 0);
+        return e;
+    }
+
+    public static void giveElytra(ServerPlayerEntity p) {
+        p.getInventory().offerOrDrop(startElytra());
     }
 }

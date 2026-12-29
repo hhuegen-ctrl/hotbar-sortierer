@@ -374,6 +374,17 @@ public final class SelfTest {
             boolean b = step(!rucksack.Upgrade.allItemsDone(fp), "Survival: nichts passiert");
             return a & b;
         });
+        check("Startpaket: Eisenzeug plus Elytra mit 50 Haltbarkeit", () -> {
+            ServerPlayerEntity fp = FakePlayer.get(world);
+            fp.getInventory().clear();
+            rucksack.StarterKit.give(fp);
+            ItemStack el = ItemStack.EMPTY;
+            for (int i = 0; i < fp.getInventory().size(); i++) if (fp.getInventory().getStack(i).isOf(Items.ELYTRA)) el = fp.getInventory().getStack(i);
+            boolean a = step(!el.isEmpty() && el.getMaxDamage() == 50 && el.getDamage() == 0, "Elytra mit 50 Haltbarkeit: " + (el.isEmpty() ? "fehlt" : el.getMaxDamage()));
+            boolean b = step(fp.getEquippedStack(net.minecraft.entity.EquipmentSlot.CHEST).isOf(Items.IRON_CHESTPLATE), "Eisen-Brustplatte bleibt angezogen");
+            fp.getInventory().clear();
+            return a & b;
+        });
         check("Fluggeraet: gesperrt ohne Upgrade", () -> {
             ServerPlayerEntity fp = FakePlayer.get(world);
             fp.setAttached(rucksack.Upgrade.UNLOCKED, false);
