@@ -10,6 +10,7 @@ import net.minecraft.text.Text;
 
 /** Plant die Tausche und fuehrt pro Tick einen aus, damit kein Paket-Schwall entsteht. */
 public final class Sorter {
+    /** Eintrag: {Slot im Inventar-Fenster, Knopf, Art}. Art 0 = Tausch (SWAP), 1 = Shift-Klick (QUICK_MOVE). */
     private static final ArrayDeque<int[]> QUEUE = new ArrayDeque<>();
 
     private Sorter() {
@@ -72,7 +73,31 @@ public final class Sorter {
             sim[i] = sim[src];
             sim[src] = tmp;
             done[i] = true;
-            QUEUE.add(new int[] { screenSlot(src), i });
+            QUEUE.add(new int[] { screenSlot(src), i, 0 });
+        }
+
+        // Ruestung: nur leere Ruestungsslots fuellen (Shift-Klick legt das Teil an den richtigen Platz)
+        for (int a = 36; a <= 39; a++) {
+            SlotRule c = cfg.getRule(layoutIndex, a);
+            if (c.isNone() || !c.isItem() || c.matches(inv.getStack(a)) || !inv.getStack(a).isEmpty()) {
+                continue;
+            }
+            int src = findSource(c, sim, done);
+            if (src < 0) {
+                continue;
+            }
+            sim[src] = ItemStack.EMPTY;
+            QUEUE.add(new int[] { screenSlot(src), 0, 1 });
+        }
+
+        // Zweithand: Tausch ueber die Taste "F" (Knopf 40)
+        SlotRule off = cfg.getRule(layoutIndex, SorterConfig.OFFHAND);
+        if (!off.isNone() && off.isItem() && !off.matches(inv.getStack(SorterConfig.OFFHAND))) {
+            int src = findSource(off, sim, done);
+            if (src >= 0) {
+                sim[src] = ItemStack.EMPTY;
+                QUEUE.add(new int[] { screenSlot(src), SorterConfig.OFFHAND, 0 });
+            }
         }
 
         if (QUEUE.isEmpty()) {
@@ -85,6 +110,21 @@ public final class Sorter {
         }
     }
 
+    /** Sucht ein passendes Teil im Rucksack, dann in unbelegten Hotbar-Slots. */
+    private static int findSource(SlotRule rule, ItemStack[] sim, boolean[] done) {
+        for (int s = 9; s < 36; s++) {
+            if (rule.matches(sim[s])) {
+                return s;
+            }
+        }
+        for (int s = 0; s < 9; s++) {
+            if (!done[s] && rule.matches(sim[s])) {
+                return s;
+            }
+        }
+        return -1;
+    }
+
     public static void tick(MinecraftClient mc) {
         if (QUEUE.isEmpty()) {
             return;
@@ -95,6 +135,6 @@ public final class Sorter {
         }
         int[] a = QUEUE.poll();
         mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId, a[0], a[1],
-                SlotActionType.SWAP, mc.player);
+                a[2] == 1 ? SlotActionType.QUICK_MOVE : SlotActionType.SWAP, mc.player);
     }
 }

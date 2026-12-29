@@ -94,6 +94,11 @@ public final class SlotRule {
         return map;
     }
 
+    /** Eindeutiger Schluessel der Regel (Item + Enchants). */
+    public String key() {
+        return item == null ? category.name() : toText(item, enchants);
+    }
+
     public boolean isItem() {
         return item != null;
     }

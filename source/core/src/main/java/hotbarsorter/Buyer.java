@@ -1,7 +1,10 @@
 package hotbarsorter;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.Screen;
@@ -45,6 +48,10 @@ public final class Buyer {
     private static int layout;
     private static int idx;
     private static int ticks;
+    /** Nur in der Preispruefung: Preise pro Regel, damit gleiche Teile nicht mehrfach gesucht werden. */
+    private static final Map<String, Double> SHOP_PRICE = new HashMap<>();
+    private static final Map<String, List<Double>> AH_PRICES = new HashMap<>();
+    private static final Map<String, Integer> AH_USED = new HashMap<>();
 
     private Buyer() {
     }
@@ -60,11 +67,27 @@ public final class Buyer {
         }
         SorterConfig cfg = SorterConfig.get();
         List<ItemStack> pool = new ArrayList<>();
-        for (int i = 0; i < 36; i++) {
-            pool.add(mc.player.getInventory().getStack(i).copy());
+        int free = 0;
+        for (int i = 0; i < SorterConfig.SLOTS; i++) {
+            ItemStack st = mc.player.getInventory().getStack(i);
+            pool.add(st.copy());
+            if (i < SorterConfig.MAIN_END && st.isEmpty()) {
+                free++;
+            }
+        }
+        // Reihenfolge: Hotbar, Ruestung, Zweithand, zuletzt der Rucksack
+        List<Integer> order = new ArrayList<>();
+        for (int i = 0; i < SorterConfig.HOTBAR; i++) {
+            order.add(i);
+        }
+        for (int i = 36; i <= SorterConfig.OFFHAND; i++) {
+            order.add(i);
+        }
+        for (int i = SorterConfig.HOTBAR; i < SorterConfig.MAIN_END; i++) {
+            order.add(i);
         }
         List<Want> missing = new ArrayList<>();
-        for (int i = 0; i < SorterConfig.SLOTS; i++) {
+        for (int i : order) {
             SlotRule r = cfg.getRule(layoutIndex, i);
             if (!r.isItem()) {
                 continue;
@@ -84,8 +107,17 @@ public final class Buyer {
         if (missing.isEmpty()) {
             return;
         }
+        if (missing.size() > free) {
+            say(mc, "Zu wenig Platz: Es fehlen " + missing.size() + " Teile, aber nur " + free
+                    + " Inventar-Slots sind frei. Räume das Inventar aus (der Einkauf ist für ein leeres Inventar gedacht).",
+                    false);
+            return;
+        }
         wants = missing;
         layout = layoutIndex;
+        SHOP_PRICE.clear();
+        AH_PRICES.clear();
+        AH_USED.clear();
         phase = Phase.WAIT_SORT;
         say(mc, "Es fehlen " + missing.size() + " Teil(e). Ich prüfe die Preise ...", true);
     }
@@ -182,6 +214,23 @@ public final class Buyer {
         return new double[] { best, bestPrice > Double.MAX_VALUE / 4 ? -1 : bestPrice };
     }
 
+    /** Alle lesbaren Preise passender Angebote, aufsteigend. */
+    private static List<Double> allPrices(GenericContainerScreenHandler h, SlotRule rule, int slotLimit) {
+        int n = Math.min(h.getRows() * 9, slotLimit);
+        List<Double> list = new ArrayList<>();
+        for (int i = 0; i < n; i++) {
+            ItemStack st = h.getSlot(i).getStack();
+            if (rule.matches(st)) {
+                double p = priceOf(st);
+                if (p >= 0) {
+                    list.add(p);
+                }
+            }
+        }
+        Collections.sort(list);
+        return list;
+    }
+
     private static void closeScreen(MinecraftClient mc) {
         if (mc.currentScreen instanceof HandledScreen) {
             mc.player.closeHandledScreen();
@@ -226,6 +275,31 @@ public final class Buyer {
         Want w = wants.get(idx);
         ticks++;
 
+        if (phase == Phase.PREVIEW && step == Step.OPEN_SHOP && ticks == 1) {
+            String key = w.rule.key();
+            if (SHOP_PRICE.containsKey(key)) {
+                w.source = "Shop";
+                w.raw = SHOP_PRICE.get(key);
+                w.price = w.raw;
+                next(Step.OPEN_SHOP);
+                return;
+            }
+            List<Double> cached = AH_PRICES.get(key);
+            if (cached != null) {
+                int used = AH_USED.getOrDefault(key, 0);
+                if (used < cached.size()) {
+                    w.source = "Auktionshaus";
+                    w.raw = cached.get(used);
+                    w.price = w.raw * AH_TAX;
+                    AH_USED.put(key, used + 1);
+                } else {
+                    w.source = null;
+                    w.problem = "nicht genug Angebote";
+                }
+                next(Step.OPEN_SHOP);
+                return;
+            }
+        }
         if (phase == Phase.BUYING && step == Step.OPEN_SHOP && (w.source == null || w.problem != null)) {
             next(Step.OPEN_SHOP); // wurde bei der Preispruefung nicht gefunden: auslassen
             return;
@@ -267,6 +341,7 @@ public final class Buyer {
                         w.source = "Shop";
                         w.raw = offer[1];
                         w.price = offer[1];
+                        SHOP_PRICE.put(w.rule.key(), offer[1]);
                         next(Step.OPEN_SHOP);
                     } else if (w.raw >= 0 && offer[1] > w.raw * 1.10) {
                         w.problem = "Preis gestiegen";
@@ -305,6 +380,21 @@ public final class Buyer {
             case WAIT_AH: {
                 GenericContainerScreen g = container(mc, "auction");
                 if (g != null && ticks >= 5 && hasContent(g.getScreenHandler())) {
+                    if (phase == Phase.PREVIEW) {
+                        List<Double> prices = allPrices(g.getScreenHandler(), w.rule, 45);
+                        AH_PRICES.put(w.rule.key(), prices);
+                        if (prices.isEmpty()) {
+                            w.source = null;
+                            w.problem = "nicht gefunden";
+                        } else {
+                            w.source = "Auktionshaus";
+                            w.raw = prices.get(0);
+                            w.price = w.raw * AH_TAX;
+                            AH_USED.put(w.rule.key(), 1);
+                        }
+                        next(Step.OPEN_SHOP);
+                        return;
+                    }
                     double[] offer = findOffer(g.getScreenHandler(), w.rule, 45);
                     if (offer == null || offer[1] < 0) {
                         w.source = null; // nichts Passendes mit lesbarem Preis

@@ -15,7 +15,11 @@ import net.fabricmc.loader.api.FabricLoader;
 /** Speichert die Layouts in config/hotbar-sortierer.json. */
 public final class SorterConfig {
     public static final int LAYOUTS = 5;
-    public static final int SLOTS = 9;
+    /** Hotbar 0-8 (so wie im Inventar), Rucksack 9-35, Rüstung 36-39 (Schuhe bis Helm), Zweithand 40. */
+    public static final int HOTBAR = 9;
+    public static final int MAIN_END = 36;
+    public static final int OFFHAND = 40;
+    public static final int SLOTS = 41;
 
     public static final class Layout {
         public String name;
@@ -26,6 +30,13 @@ public final class SorterConfig {
             for (int i = 0; i < SLOTS; i++) {
                 slots[i] = (i < cats.length ? cats[i] : Category.NONE).name();
             }
+        }
+
+        /** Vorlage "PvP": Diamant statt Netherit, Rucksack voller Totems, Totem in der Zweithand. */
+        static Layout pvpTemplate() {
+            Layout l = new Layout("PvP");
+            applyPvpTemplate(l, true);
+            return l;
         }
     }
 
@@ -65,10 +76,52 @@ public final class SorterConfig {
         return cfg;
     }
 
+    private static final Category[] OLD_PVP_HOTBAR = {
+        Category.SWORD, Category.AXE, Category.ENDER_PEARL, Category.GOLDEN_APPLE,
+        Category.TOTEM, Category.POTION, Category.RANGED, Category.FOOD, Category.BLOCK };
+
+    private static String item(net.minecraft.item.Item it) {
+        return SlotRule.toText(it, java.util.Collections.emptyMap());
+    }
+
+    /**
+     * Setzt die PvP-Vorlage. Bei einer aelteren Config (nur Hotbar) bleibt die Hotbar
+     * erhalten, wenn der Nutzer sie nicht veraendert hat, wird sie auf Diamant-Items umgestellt.
+     */
+    static void applyPvpTemplate(Layout l, boolean replaceHotbar) {
+        net.minecraft.item.Item[] hotbar = {
+            net.minecraft.item.Items.DIAMOND_SWORD, net.minecraft.item.Items.DIAMOND_AXE,
+            net.minecraft.item.Items.ENDER_PEARL, net.minecraft.item.Items.GOLDEN_APPLE,
+            net.minecraft.item.Items.TOTEM_OF_UNDYING, net.minecraft.item.Items.SHIELD,
+            net.minecraft.item.Items.BOW, net.minecraft.item.Items.COOKED_BEEF,
+            net.minecraft.item.Items.OBSIDIAN };
+        if (replaceHotbar) {
+            for (int i = 0; i < HOTBAR; i++) {
+                l.slots[i] = item(hotbar[i]);
+            }
+        }
+        for (int i = HOTBAR; i < MAIN_END; i++) {
+            l.slots[i] = item(net.minecraft.item.Items.TOTEM_OF_UNDYING);
+        }
+        l.slots[36] = item(net.minecraft.item.Items.DIAMOND_BOOTS);
+        l.slots[37] = item(net.minecraft.item.Items.DIAMOND_LEGGINGS);
+        l.slots[38] = item(net.minecraft.item.Items.DIAMOND_CHESTPLATE);
+        l.slots[39] = item(net.minecraft.item.Items.DIAMOND_HELMET);
+        l.slots[OFFHAND] = item(net.minecraft.item.Items.TOTEM_OF_UNDYING);
+    }
+
+    private static boolean isOldPvpHotbar(Layout l) {
+        for (int i = 0; i < HOTBAR; i++) {
+            if (!OLD_PVP_HOTBAR[i].name().equals(l.slots[i])) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     private void fillDefaults() {
         Layout[] defaults = {
-            new Layout("PvP", Category.SWORD, Category.AXE, Category.ENDER_PEARL, Category.GOLDEN_APPLE,
-                    Category.TOTEM, Category.POTION, Category.RANGED, Category.FOOD, Category.BLOCK),
+            Layout.pvpTemplate(),
             new Layout("Bauen", Category.PICKAXE, Category.AXE, Category.SHOVEL, Category.BLOCK,
                     Category.BLOCK, Category.BLOCK, Category.WATER_BUCKET, Category.FOOD, Category.NONE),
             new Layout("Layout 3"),
@@ -78,17 +131,20 @@ public final class SorterConfig {
         while (layouts.size() < LAYOUTS) {
             layouts.add(defaults[layouts.size()]);
         }
-        for (Layout l : layouts) {
+        for (int li = 0; li < layouts.size(); li++) {
+            Layout l = layouts.get(li);
             if (l.name == null) {
                 l.name = "Layout";
             }
-            if (l.slots == null || l.slots.length != SLOTS) {
-                String[] fixed = new String[SLOTS];
-                for (int i = 0; i < SLOTS; i++) {
-                    fixed[i] = (l.slots != null && i < l.slots.length && l.slots[i] != null)
-                            ? l.slots[i] : Category.NONE.name();
-                }
-                l.slots = fixed;
+            boolean legacy = l.slots == null || l.slots.length < SLOTS;
+            String[] fixed = new String[SLOTS];
+            for (int i = 0; i < SLOTS; i++) {
+                fixed[i] = (l.slots != null && i < l.slots.length && l.slots[i] != null)
+                        ? l.slots[i] : Category.NONE.name();
+            }
+            l.slots = fixed;
+            if (legacy && li == 0) {
+                applyPvpTemplate(l, isOldPvpHotbar(l)); // alte Config: Vorlage auf Layout 1 anwenden
             }
         }
     }
