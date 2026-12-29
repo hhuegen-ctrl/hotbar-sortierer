@@ -23,3 +23,18 @@ java {
     sourceCompatibility = JavaVersion.VERSION_21
     targetCompatibility = JavaVersion.VERSION_21
 }
+
+// Die kleinen Haken-Schnittstellen des festen Teils braucht der Kern nur zum Kompilieren,
+// zur Laufzeit kommen sie vom festen Teil (Eltern-Classloader).
+sourceSets {
+    main {
+        java {
+            srcDir '../launcher/src/main/static-java'
+            include 'rucksack/*.java', 'rucksack/launcher/api/**'
+        }
+    }
+}
+
+tasks.withType(Jar).configureEach {
+    exclude 'rucksack/launcher/**'
+}

@@ -38,7 +38,7 @@ import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.village.TradeOffer;
 import net.minecraft.village.VillagerProfession;
-import rucksack.launcher.Backpack;
+import rucksack.Backpack;
 
 /** Prueft auf einem echten Test-Server, was sich ohne Spieler pruefen laesst. */
 public final class SelfTest {
@@ -149,7 +149,7 @@ public final class SelfTest {
             ServerPlayerEntity fp = FakePlayer.get(world);
             Backpack.setLevel(fp, 0);
             PlayerScreenHandler h = fp.playerScreenHandler;
-            if (!step(h.slots.size() == 46 + 18, "Slotzahl " + h.slots.size())) {
+            if (!step(h.slots.size() == 46 + 18 + 30, "Slotzahl " + h.slots.size())) {
                 return false;
             }
             if (!step(!h.getSlot(46).isEnabled() && !h.getSlot(63).isEnabled(), "am Anfang alles zu")) {
@@ -160,7 +160,15 @@ public final class SelfTest {
                 return false;
             }
             Backpack.setLevel(fp, 2);
-            return h.getSlot(63).isEnabled();
+            if (!step(h.getSlot(63).isEnabled() && !h.getSlot(64).isEnabled(), "Seite voll, unten noch zu")) {
+                return false;
+            }
+            Backpack.setLevel(fp, 3);
+            if (!step(h.getSlot(64).isEnabled() && h.getSlot(78).isEnabled() && !h.getSlot(79).isEnabled(), "erste untere Reihe offen")) {
+                return false;
+            }
+            Backpack.setLevel(fp, 4);
+            return h.getSlot(93).isEnabled();
         });
         check("Rucksack: gesperrter Platz nimmt nichts an, offener Platz speichert (auch 128er-Stapel)", () -> {
             ServerPlayerEntity fp = FakePlayer.get(world);
@@ -186,11 +194,13 @@ public final class SelfTest {
         check("Rucksack: Ausbau kostet 10 Level, zwei Ausbauten sind das Maximum", () -> {
             ServerPlayerEntity fp = FakePlayer.get(world);
             Backpack.setLevel(fp, 0);
-            fp.setExperienceLevel(25);
+            fp.setExperienceLevel(45);
             boolean a = Backpack.tryUpgrade(fp);
             boolean b = Backpack.tryUpgrade(fp);
+            boolean b2 = Backpack.tryUpgrade(fp);
+            boolean b3 = Backpack.tryUpgrade(fp);
             boolean c = Backpack.tryUpgrade(fp);
-            return step(a && b && !c && Backpack.level(fp) == 2 && fp.experienceLevel == 5,
+            return step(a && b && b2 && b3 && !c && Backpack.level(fp) == 4 && fp.experienceLevel == 5,
                     "Stufe " + Backpack.level(fp) + " Level " + fp.experienceLevel);
         });
         check("Rucksack: zu wenig Level -> kein Ausbau", () -> {
@@ -213,8 +223,8 @@ public final class SelfTest {
     private static void deathTest(MinecraftServer server, ServerWorld world) {
         check("Rucksack: beim Tod fallen die Items", () -> {
             ServerPlayerEntity fp = FakePlayer.get(world);
-            Backpack.setLevel(fp, 2);
-            fp.playerScreenHandler.getSlot(46).setStack(new ItemStack(Items.GOLD_INGOT, 7));
+            Backpack.setLevel(fp, 4);
+            fp.playerScreenHandler.getSlot(80).setStack(new ItemStack(Items.GOLD_INGOT, 7));
             ServerLivingEntityEvents.AFTER_DEATH.invoker().afterDeath(fp, world.getDamageSources().generic());
             boolean empty = Backpack.contents(fp).stream().allMatch(ItemStack::isEmpty);
             List<ItemEntity> drops = world.getEntitiesByClass(ItemEntity.class, new Box(fp.getX() - 3, fp.getY() - 3, fp.getZ() - 3, fp.getX() + 3, fp.getY() + 3, fp.getZ() + 3), e -> true);

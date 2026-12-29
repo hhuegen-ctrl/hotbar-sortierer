@@ -1,4 +1,4 @@
-package rucksack.launcher;
+package rucksack;
 
 import java.util.ArrayList;
 import java.util.List;

@@ -1,24 +1,24 @@
-package rucksack.launcher;
+package rucksack;
 
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.inventory.Inventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.screen.slot.Slot;
 
-/** Ein Rucksack-Platz: erst nutzbar, wenn seine Spaltengruppe freigeschaltet ist. */
+/** Ein Rucksack-Platz: nutzbar, sobald der Rucksack die noetige Ausbaustufe hat. */
 public class BackpackSlot extends Slot {
     private final PlayerEntity owner;
-    private final int group;
+    private final int needLevel;
 
-    public BackpackSlot(Inventory inv, int index, int x, int y, int group, PlayerEntity owner) {
+    public BackpackSlot(Inventory inv, int index, int x, int y, int needLevel, PlayerEntity owner) {
         super(inv, index, x, y);
-        this.group = group;
+        this.needLevel = needLevel;
         this.owner = owner;
     }
 
     @Override
     public boolean isEnabled() {
-        return group < Backpack.level(owner);
+        return Backpack.level(owner) >= needLevel;
     }
 
     @Override

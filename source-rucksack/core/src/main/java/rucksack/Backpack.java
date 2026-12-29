@@ -1,7 +1,8 @@
-package rucksack.launcher;
+package rucksack;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 import com.mojang.serialization.Codec;
 
@@ -14,6 +15,7 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.network.codec.PacketCodecs;
+import net.minecraft.screen.slot.Slot;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvents;
@@ -22,15 +24,21 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.ItemScatterer;
 import net.minecraft.world.rule.GameRules;
 
-/** Rucksack: das Inventar (E) wird breiter, pro Ausbau kommen 3 Spalten dazu (3 Reihen x 3 Spalten = 9 Plaetze). */
+/**
+ * Rucksack im Inventar (E). Stufe 1 und 2: je 3 Spalten rechts dazu (Reihen werden 12, dann 15 lang).
+ * Stufe 3 und 4: je eine neue Reihe unten (15 Plaetze).
+ */
 public final class Backpack {
-    /** Anzahl Ausbaustufen. */
-    public static final int EXTRA_ROWS = 2;
+    public static final int MAX_LEVEL = 4;
+    public static final int SIDE_LEVELS = 2;
     public static final int COLS_PER_LEVEL = 3;
     public static final int ROWS = 3;
+    public static final int SIDE_COLS = SIDE_LEVELS * COLS_PER_LEVEL;
+    public static final int SIDE_SLOTS = ROWS * SIDE_COLS;
+    public static final int BOTTOM_COLS = 9 + SIDE_COLS;
+    public static final int BOTTOM_ROWS = MAX_LEVEL - SIDE_LEVELS;
+    public static final int SLOTS = SIDE_SLOTS + BOTTOM_ROWS * BOTTOM_COLS;
     public static final int COST_LEVELS = 10;
-    public static final int COLS = EXTRA_ROWS * COLS_PER_LEVEL;
-    public static final int SLOTS = ROWS * COLS;
 
     public static AttachmentType<Integer> LEVEL;
     public static AttachmentType<List<ItemStack>> CONTENTS;
@@ -72,10 +80,27 @@ public final class Backpack {
         });
     }
 
-    /** Anzahl freigeschalteter Zusatz-Reihen (0 bis 2); auch auf dem Client lesbar. */
+    /** Die Plaetze und ihre Lage im Inventar-Fenster (Slot 46 und weiter). */
+    public static void addSlots(PlayerEntity owner, Consumer<Slot> adder) {
+        BackpackInv inv = new BackpackInv(owner);
+        for (int row = 0; row < ROWS; row++) {
+            for (int col = 0; col < SIDE_COLS; col++) {
+                adder.accept(new BackpackSlot(inv, row * SIDE_COLS + col, 170 + col * 18, 84 + row * 18,
+                        col / COLS_PER_LEVEL + 1, owner));
+            }
+        }
+        for (int row = 0; row < BOTTOM_ROWS; row++) {
+            for (int col = 0; col < BOTTOM_COLS; col++) {
+                adder.accept(new BackpackSlot(inv, SIDE_SLOTS + row * BOTTOM_COLS + col, 8 + col * 18, 164 + row * 18,
+                        SIDE_LEVELS + row + 1, owner));
+            }
+        }
+    }
+
+    /** Aktuelle Ausbaustufe (0 bis 4); auch auf dem Client lesbar. */
     public static int level(PlayerEntity p) {
         Integer v = p.getAttached(LEVEL);
-        return v == null ? 0 : Math.max(0, Math.min(EXTRA_ROWS, v));
+        return v == null ? 0 : Math.max(0, Math.min(MAX_LEVEL, v));
     }
 
     public static void setLevel(ServerPlayerEntity p, int level) {
@@ -91,10 +116,10 @@ public final class Backpack {
         p.setAttached(CONTENTS, list);
     }
 
-    /** Schaltet die naechste Reihe frei, wenn genug Level da sind. */
+    /** Naechster Ausbau, wenn genug Level da sind. */
     public static boolean tryUpgrade(ServerPlayerEntity p) {
         int level = level(p);
-        if (level >= EXTRA_ROWS) {
+        if (level >= MAX_LEVEL) {
             return false;
         }
         boolean free = p.isCreative();
@@ -106,7 +131,9 @@ public final class Backpack {
             p.addExperienceLevels(-COST_LEVELS);
         }
         setLevel(p, level + 1);
-        p.sendMessage(Text.literal("Rucksack ausgebaut: jetzt " + (9 + COLS_PER_LEVEL * (level + 1)) + " Plätze pro Reihe!"), true);
+        p.sendMessage(Text.literal(level + 1 <= SIDE_LEVELS
+                ? "Rucksack ausgebaut: jetzt " + (9 + COLS_PER_LEVEL * (level + 1)) + " Plätze pro Reihe!"
+                : "Rucksack ausgebaut: neue Reihe unten!"), true);
         p.playSound(SoundEvents.ENTITY_PLAYER_LEVELUP, 1.0f, 1.0f);
         return true;
     }

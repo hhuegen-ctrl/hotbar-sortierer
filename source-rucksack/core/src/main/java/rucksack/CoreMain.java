@@ -1,11 +1,29 @@
 package rucksack;
 
-/** Austauschbarer Kern. Der Rucksack selbst liegt im festen Teil (Mixins); hier koennen spaeter Werte per Update geaendert werden. */
+import rucksack.launcher.api.Hooks;
+
+/** Austauschbarer Kern: der ganze Rucksack. Der feste Teil ruft nur ueber kleine Haken hierher. */
 public final class CoreMain {
     private CoreMain() {
     }
 
+    /** Ein alter fester Teil (Version 1.2.0) bringt den Rucksack selbst mit; dann nichts doppelt anmelden. */
+    static boolean oldLauncher() {
+        try {
+            Class.forName("rucksack.launcher.Backpack", false, CoreMain.class.getClassLoader());
+            return true;
+        } catch (ClassNotFoundException e) {
+            return false;
+        }
+    }
+
     public static void init() {
+        if (oldLauncher()) {
+            System.out.println("[Rucksack Plus] Alter fester Teil erkannt, Kern macht nichts.");
+            return;
+        }
+        Backpack.init();
+        Hooks.api = Backpack::addSlots;
         System.out.println("[Rucksack Plus] Kern gestartet.");
     }
 }

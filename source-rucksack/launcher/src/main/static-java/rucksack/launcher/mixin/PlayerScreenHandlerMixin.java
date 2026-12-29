@@ -9,11 +9,10 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.screen.PlayerScreenHandler;
 import net.minecraft.screen.ScreenHandler;
-import rucksack.launcher.Backpack;
-import rucksack.launcher.BackpackInv;
-import rucksack.launcher.BackpackSlot;
+import rucksack.launcher.api.Api;
+import rucksack.launcher.api.Hooks;
 
-/** Haengt die 18 Rucksack-Plaetze (Slot 46 bis 63) rechts neben die drei Inventar-Reihen. */
+/** Haken: der Kern darf Rucksack-Plaetze an das normale Inventar haengen. */
 @Mixin(PlayerScreenHandler.class)
 public abstract class PlayerScreenHandlerMixin extends ScreenHandler {
     protected PlayerScreenHandlerMixin() {
@@ -23,12 +22,9 @@ public abstract class PlayerScreenHandlerMixin extends ScreenHandler {
     @Inject(method = "<init>(Lnet/minecraft/entity/player/PlayerInventory;ZLnet/minecraft/entity/player/PlayerEntity;)V",
             at = @At("TAIL"))
     private void rucksackplus$addSlots(PlayerInventory inventory, boolean onServer, PlayerEntity owner, CallbackInfo ci) {
-        BackpackInv inv = new BackpackInv(owner);
-        for (int row = 0; row < Backpack.ROWS; row++) {
-            for (int col = 0; col < Backpack.COLS; col++) {
-                this.addSlot(new BackpackSlot(inv, row * Backpack.COLS + col, 170 + col * 18, 84 + row * 18,
-                        col / Backpack.COLS_PER_LEVEL, owner));
-            }
+        Api api = Hooks.api;
+        if (api != null) {
+            api.addSlots(owner, s -> this.addSlot(s));
         }
     }
 }

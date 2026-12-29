@@ -17,7 +17,6 @@ public class Launcher implements ModInitializer {
     @Override
     public void onInitialize() {
         StackSupport.init();
-        Backpack.init();
         Path dir = FabricLoader.getInstance().getConfigDir().resolve("rucksack-plus-core");
         String embeddedVersion;
         try (InputStream in = Launcher.class.getResourceAsStream("/core/version.txt")) {

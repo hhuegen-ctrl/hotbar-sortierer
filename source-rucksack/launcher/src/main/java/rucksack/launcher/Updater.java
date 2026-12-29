@@ -118,8 +118,15 @@ public final class Updater {
         try {
             cl.loadClass("rucksack.CoreClient").getMethod("init").invoke(null);
         } catch (Throwable t) {
-            log("Client-Teil des Kerns konnte nicht starten: " + t);
+            log("Client-Teil des Kerns konnte nicht starten: " + root(t));
         }
+    }
+
+    private static Throwable root(Throwable t) {
+        while (t.getCause() != null && t.getCause() != t) {
+            t = t.getCause();
+        }
+        return t;
     }
 
     public String runningVersion() {
@@ -150,7 +157,8 @@ public final class Updater {
             init.invoke(null);
         } catch (Throwable t) {
             // Der Kern hat evtl. schon Tasten angelegt. Ein zweiter Start waere schlimmer, darum kein Rueckfall.
-            log("Kern ist beim Start abgestuerzt (" + jar.getFileName() + "): " + t);
+            log("Kern ist beim Start abgestuerzt (" + jar.getFileName() + "): " + root(t));
+            root(t).printStackTrace(System.out);
             if (!version.equals(embeddedVersion)) {
                 markBad(version); // beim naechsten Start gilt wieder die eingebaute Version
             }
