@@ -270,7 +270,7 @@ public final class SelfTest {
             rucksack.StarterKit.give(fp);
             return step(fp.getEquippedStack(net.minecraft.entity.EquipmentSlot.HEAD).isOf(Items.IRON_HELMET)
                     && fp.getEquippedStack(net.minecraft.entity.EquipmentSlot.FEET).isOf(Items.IRON_BOOTS)
-                    && fp.getInventory().count(Items.IRON_PICKAXE) >= 1 && fp.getInventory().count(Items.IRON_SWORD) >= 1, "Ruestung + Werkzeug");
+                    && fp.getInventory().count(Items.IRON_PICKAXE) >= 1 && fp.getInventory().count(Items.IRON_HOE) >= 1 && fp.getInventory().count(Items.IRON_AXE) >= 1 && fp.getInventory().count(Items.IRON_SHOVEL) >= 1 && fp.getInventory().count(Items.IRON_SWORD) >= 1, "Ruestung + Werkzeug");
         });
         check("Sichel: erntet Gras, Blumen, reifen Weizen, Zuckerrohr (Basis bleibt)", () -> {
             ServerPlayerEntity fp = FakePlayer.get(world);

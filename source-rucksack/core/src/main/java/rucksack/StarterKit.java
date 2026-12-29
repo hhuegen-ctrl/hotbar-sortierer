@@ -31,14 +31,14 @@ public final class StarterKit {
         });
     }
 
-    /** Eisenruestung angezogen, dazu Schwert, Spitzhacke, Axt und Schaufel. */
+    /** Eisenruestung angezogen, dazu Schwert, Spitzhacke, Axt, Schaufel und Hacke (damit das Eisen-Multitool sofort craftbar ist). */
     public static void give(ServerPlayerEntity p) {
         p.equipStack(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
         p.equipStack(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
         p.equipStack(EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS));
         p.equipStack(EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
         for (ItemStack s : new ItemStack[] { new ItemStack(Items.IRON_SWORD), new ItemStack(Items.IRON_PICKAXE),
-                new ItemStack(Items.IRON_AXE), new ItemStack(Items.IRON_SHOVEL) }) {
+                new ItemStack(Items.IRON_AXE), new ItemStack(Items.IRON_SHOVEL), new ItemStack(Items.IRON_HOE) }) {
             p.getInventory().insertStack(s);
         }
         p.sendMessage(Text.literal("Hardcore-Startpaket: Full Iron. Viel Erfolg!"), false);
