@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
@@ -20,8 +21,8 @@ public class SorterScreen extends Screen {
     }
 
     private Text slotLabel(int slot) {
-        Category c = SorterConfig.get().getCategory(selected, slot);
-        return Text.literal((slot + 1) + "  " + c.label);
+        SlotRule c = SorterConfig.get().getRule(selected, slot);
+        return Text.literal((slot + 1) + "  " + c.label());
     }
 
     @Override
@@ -44,7 +45,7 @@ public class SorterScreen extends Screen {
             int col = i % 3;
             int row = i / 3;
             ButtonWidget b = ButtonWidget.builder(slotLabel(i), btn -> {
-                Category next = cfg.getCategory(selected, slot).next(MinecraftClient.getInstance().isShiftPressed());
+                Category next = cfg.getRule(selected, slot).category().next(MinecraftClient.getInstance().isShiftPressed());
                 cfg.setCategory(selected, slot, next);
                 cfg.save();
                 btn.setMessage(slotLabel(slot));
@@ -69,14 +70,37 @@ public class SorterScreen extends Screen {
         SorterConfig cfg = SorterConfig.get();
         for (int i = 0; i < slotButtons.size(); i++) {
             ButtonWidget b = slotButtons.get(i);
-            context.drawItem(cfg.getCategory(selected, i).iconStack(), b.getX() + 3, b.getY() + 2);
+            context.drawItem(cfg.getRule(selected, i).icon(), b.getX() + 3, b.getY() + 2);
         }
         context.drawCenteredTextWithShadow(textRenderer,
-                Text.literal("Klick auf einen Slot: nächste Kategorie. Shift + Klick: zurück."),
+                Text.literal("Linksklick: nächste Kategorie (Shift: zurück). Rechtsklick: bestimmtes Item suchen."),
                 cx, 174, 0xAAAAAA);
         context.drawCenteredTextWithShadow(textRenderer,
                 Text.literal("Tasten ändern: Optionen > Steuerung > Hotbar-Sortierer"),
                 cx, 186, 0xAAAAAA);
+    }
+
+    @Override
+    public boolean mouseClicked(Click click, boolean doubled) {
+        if (click.button() == 1) {
+            for (int i = 0; i < slotButtons.size(); i++) {
+                ButtonWidget b = slotButtons.get(i);
+                if (b.isMouseOver(click.x(), click.y())) {
+                    openSearch(i);
+                    return true;
+                }
+            }
+        }
+        return super.mouseClicked(click, doubled);
+    }
+
+    private void openSearch(int slot) {
+        SorterConfig cfg = SorterConfig.get();
+        final int layout = selected;
+        MinecraftClient.getInstance().setScreen(new ItemSearchScreen(this, "Slot " + (slot + 1), item -> {
+            cfg.setItem(layout, slot, item);
+            cfg.save();
+        }));
     }
 
     @Override

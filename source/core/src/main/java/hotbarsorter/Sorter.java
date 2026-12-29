@@ -34,16 +34,16 @@ public final class Sorter {
         }
         boolean[] done = new boolean[9];
         for (int i = 0; i < 9; i++) {
-            Category c = cfg.getCategory(layoutIndex, i);
-            if (c != Category.NONE && c.matches(sim[i])) {
+            SlotRule c = cfg.getRule(layoutIndex, i);
+            if (!c.isNone() && c.matches(sim[i])) {
                 done[i] = true; // liegt schon richtig
             }
         }
 
         QUEUE.clear();
         for (int i = 0; i < 9; i++) {
-            Category c = cfg.getCategory(layoutIndex, i);
-            if (c == Category.NONE || done[i]) {
+            SlotRule c = cfg.getRule(layoutIndex, i);
+            if (c.isNone() || done[i]) {
                 continue;
             }
             int src = -1;

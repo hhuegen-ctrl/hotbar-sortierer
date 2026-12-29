@@ -98,6 +98,14 @@ public final class SorterConfig {
         layouts.get(layout).slots[slot] = c.name();
     }
 
+    public SlotRule getRule(int layout, int slot) {
+        return SlotRule.parse(layouts.get(layout).slots[slot]);
+    }
+
+    public void setItem(int layout, int slot, net.minecraft.item.Item item) {
+        layouts.get(layout).slots[slot] = SlotRule.toText(item);
+    }
+
     public void save() {
         try {
             Files.writeString(path(), GSON.toJson(this), StandardCharsets.UTF_8);
