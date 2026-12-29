@@ -1,0 +1,4 @@
+build/
+.gradle/
+devtest/run/
+*.log

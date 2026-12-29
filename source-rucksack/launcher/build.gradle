@@ -1,0 +1,58 @@
+plugins {
+    id 'fabric-loom' version '1.13.6'
+}
+
+version = '1.0.0'
+base {
+    archivesName = 'rucksack-plus-1.21.11'
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:1.21.11"
+    mappings "net.fabricmc:yarn:1.21.11+build.6:v2"
+    modImplementation "net.fabricmc:fabric-loader:0.18.6"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:0.141.7+1.21.11"
+}
+
+tasks.withType(JavaCompile).configureEach {
+    it.options.encoding = "UTF-8"
+    it.options.release = 21
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
+
+sourceSets {
+    main {
+        java.srcDirs = ['src/main/java', 'src/main/static-java']
+        resources.srcDirs = ['src/main/resources', 'src/main/static-resources']
+    }
+}
+
+def coreVersion = rootProject.property('core_version')
+
+tasks.register('coreVersionFile') {
+    def out = layout.buildDirectory.file('coreinfo/core/version.txt')
+    outputs.file(out)
+    inputs.property('v', coreVersion)
+    doLast {
+        out.get().asFile.parentFile.mkdirs()
+        out.get().asFile.text = coreVersion
+    }
+}
+
+processResources {
+    dependsOn ':core:remapJar', 'coreVersionFile'
+    inputs.property('version', project.version)
+    from(project(':core').layout.buildDirectory.dir('libs')) {
+        include "core-${coreVersion}.jar"
+        into 'core'
+        rename { 'rucksack-core.jar' }
+    }
+    from(layout.buildDirectory.dir('coreinfo'))
+    filesMatching('fabric.mod.json') {
+        expand 'version': project.version
+    }
+}
