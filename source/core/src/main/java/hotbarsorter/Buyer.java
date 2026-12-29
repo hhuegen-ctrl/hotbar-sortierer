@@ -30,14 +30,21 @@ public final class Buyer {
         String problem;
         boolean bought;
 
-        Want(SlotRule rule) {
+        final int slot;         // Inventar-Index des Slots, fuer den gekauft wird
+
+        Want(SlotRule rule, int slot) {
             this.rule = rule;
+            this.slot = slot;
+        }
+
+        boolean isBackpack() {
+            return slot >= SorterConfig.HOTBAR && slot < SorterConfig.MAIN_END;
         }
     }
 
     private enum Phase { IDLE, WAIT_SORT, PREVIEW, ASK, BUYING }
 
-    private enum Step { OPEN_SHOP, WAIT_SHOP, OPEN_AH, WAIT_AH, AFTER_CLICK }
+    private enum Step { OPEN_SHOP, WAIT_SHOP, OPEN_AH, WAIT_AH, AFTER_CLICK, EQUIP }
 
     private static final double AH_TAX = 1.02;
     private static final int TIMEOUT = 100;
@@ -48,6 +55,8 @@ public final class Buyer {
     private static int layout;
     private static int idx;
     private static int ticks;
+    private static boolean equipDone;
+    private static boolean equipStarted;
     /** Nur in der Preispruefung: Preise pro Regel, damit gleiche Teile nicht mehrfach gesucht werden. */
     private static final Map<String, Double> SHOP_PRICE = new HashMap<>();
     private static final Map<String, List<Double>> AH_PRICES = new HashMap<>();
@@ -101,17 +110,47 @@ public final class Buyer {
                 }
             }
             if (!found) {
-                missing.add(new Want(r));
+                missing.add(new Want(r, i));
             }
         }
         if (missing.isEmpty()) {
             return;
         }
-        if (missing.size() > free) {
-            say(mc, "Zu wenig Platz: Es fehlen " + missing.size() + " Teile, aber nur " + free
-                    + " Inventar-Slots sind frei. Räume das Inventar aus (der Einkauf ist für ein leeres Inventar gedacht).",
-                    false);
+        if (free == 0) {
+            say(mc, "Dein Inventar ist voll. Räume Platz frei, dann kann ich einkaufen.", false);
             return;
+        }
+        // Platz: Hotbar-Teile bleiben im Inventar, Ruestung/Zweithand werden nach dem Kauf angelegt
+        // und geben ihren Platz wieder frei. Der Rucksack kommt zuletzt.
+        int hotbarCount = 0;
+        for (Want w : missing) {
+            if (w.slot < SorterConfig.HOTBAR) {
+                hotbarCount++;
+            }
+        }
+        int total = missing.size();
+        List<Want> kept = new ArrayList<>();
+        int stageA = 0;
+        int backpack = 0;
+        for (Want w : missing) {
+            if (w.isBackpack()) {
+                if (backpack < free - hotbarCount) {
+                    kept.add(w);
+                    backpack++;
+                }
+            } else if (stageA < free) {
+                kept.add(w);
+                stageA++;
+            }
+        }
+        missing = kept;
+        if (missing.isEmpty()) {
+            say(mc, "Zu wenig Platz im Inventar. Räume etwas frei.", false);
+            return;
+        }
+        if (missing.size() < total) {
+            say(mc, "Platz nur für " + missing.size() + " von " + total
+                    + " fehlenden Teilen. Ich kaufe zuerst Hotbar, Rüstung, Zweithand, dann den Rucksack.", false);
         }
         wants = missing;
         layout = layoutIndex;
@@ -119,7 +158,7 @@ public final class Buyer {
         AH_PRICES.clear();
         AH_USED.clear();
         phase = Phase.WAIT_SORT;
-        say(mc, "Es fehlen " + missing.size() + " Teil(e). Ich prüfe die Preise ...", true);
+        say(mc, "Es fehlen " + missing.size() + " Teil(e). Ich prüfe die Preise ...", false);
     }
 
     public static void confirmed() {
@@ -129,6 +168,8 @@ public final class Buyer {
         phase = Phase.BUYING;
         idx = 0;
         ticks = 0;
+        equipDone = false;
+        equipStarted = false;
         step = Step.OPEN_SHOP;
     }
 
@@ -300,6 +341,13 @@ public final class Buyer {
                 return;
             }
         }
+        if (phase == Phase.BUYING && step == Step.OPEN_SHOP && !equipDone && w.isBackpack()
+                && w.source != null && w.problem == null) {
+            step = Step.EQUIP; // erst Ruestung und Zweithand anlegen, damit Platz frei wird
+            ticks = 0;
+            equipStarted = false;
+            return;
+        }
         if (phase == Phase.BUYING && step == Step.OPEN_SHOP && (w.source == null || w.problem != null)) {
             next(Step.OPEN_SHOP); // wurde bei der Preispruefung nicht gefunden: auslassen
             return;
@@ -420,6 +468,27 @@ public final class Buyer {
                 }
                 return;
             }
+
+            case EQUIP:
+                if (mc.currentScreen != null) {
+                    closeScreen(mc);
+                    ticks = 0;
+                    return;
+                }
+                if (!equipStarted) {
+                    if (ticks >= 15) { // Inventar vom Server aktuell abwarten
+                        Sorter.start(mc, layout, false);
+                        equipStarted = true;
+                        ticks = 0;
+                    }
+                    return;
+                }
+                if (!Sorter.isBusy() && ticks >= 15) {
+                    equipDone = true;
+                    step = Step.OPEN_SHOP;
+                    ticks = 0;
+                }
+                return;
 
             case AFTER_CLICK:
                 if (ticks < 10) {
