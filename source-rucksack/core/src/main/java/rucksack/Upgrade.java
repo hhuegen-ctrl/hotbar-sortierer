@@ -97,6 +97,9 @@ public final class Upgrade {
             full.put(r.key(), r.count());
         }
         p.setAttached(PROGRESS, full);
+        if (!unlocked(p)) {
+            p.sendMessage(Text.literal("Alles abgegeben! Jetzt im Menü „Freischalten“ drücken (1000 Level).").formatted(Formatting.GREEN, Formatting.BOLD), true);
+        }
     }
 
     public static boolean unlocked(PlayerEntity p) {
@@ -153,8 +156,13 @@ public final class Upgrade {
             }
         }
         if (eaten > 0) {
+            boolean was = allItemsDone(p);
             p.setAttached(PROGRESS, m);
-            p.sendMessage(Text.literal("Die Labor-Truhe hat " + eaten + " Gegenstände verschluckt.").formatted(Formatting.AQUA), true);
+            if (!was && allItemsDone(p) && !unlocked(p)) {
+                p.sendMessage(Text.literal("Alles abgegeben! Jetzt im Menü „Freischalten“ drücken (1000 Level).").formatted(Formatting.GREEN, Formatting.BOLD), true);
+            } else {
+                p.sendMessage(Text.literal("Die Labor-Truhe hat " + eaten + " Gegenstände verschluckt.").formatted(Formatting.AQUA), true);
+            }
         }
         return eaten;
     }
@@ -224,7 +232,27 @@ public final class Upgrade {
         }
         p.addExperienceLevels(-LEVELS);
         p.setAttached(UNLOCKED, true);
-        p.sendMessage(Text.literal("Upgrade freigeschaltet! Verwandeln mit R.").formatted(Formatting.GOLD), false);
+        announce(p);
         return true;
+    }
+
+    /** Grosse Meldung auf dem Bildschirm plus die Tasten (zeigt die Tasten so, wie sie beim Spieler belegt sind). */
+    public static void announce(ServerPlayerEntity p) {
+        try {
+            p.networkHandler.sendPacket(new net.minecraft.network.packet.s2c.play.TitleFadeS2CPacket(10, 80, 20));
+            p.networkHandler.sendPacket(new net.minecraft.network.packet.s2c.play.SubtitleS2CPacket(
+                    Text.literal("Du kannst dich jetzt in den Käfer verwandeln").formatted(Formatting.AQUA)));
+            p.networkHandler.sendPacket(new net.minecraft.network.packet.s2c.play.TitleS2CPacket(
+                    Text.literal("Verwandlung freigeschaltet!").formatted(Formatting.GOLD, Formatting.BOLD)));
+        } catch (RuntimeException e) {
+            // ohne Verbindung (Test) gibt es keinen Bildschirm
+        }
+        p.sendMessage(Text.literal("Verwandlung freigeschaltet! Deine Tasten:").formatted(Formatting.GOLD, Formatting.BOLD), false);
+        p.sendMessage(Text.keybind("key.rucksackplus.transform").formatted(Formatting.YELLOW)
+                .append(Text.literal(" = normal ⇄ großer Käfer (5x5x3, 50 Herzen)").formatted(Formatting.WHITE)), false);
+        p.sendMessage(Text.keybind("key.rucksackplus.wings").formatted(Formatting.YELLOW)
+                .append(Text.literal(" = Flügel aus-/einklappen (Käfer mit Flügeln, fliegen)").formatted(Formatting.WHITE)), false);
+        p.sendMessage(Text.keybind("key.rucksackplus.base").formatted(Formatting.YELLOW)
+                .append(Text.literal(" = in die Basis (nur als großer Käfer); zurück über das Führerhaus").formatted(Formatting.WHITE)), false);
     }
 }
