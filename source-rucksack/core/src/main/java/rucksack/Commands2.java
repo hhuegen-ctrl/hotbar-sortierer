@@ -1,0 +1,79 @@
+package rucksack;
+
+import net.minecraft.commands.arguments.IntegerArgument;
+
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.Level;
+
+/** Chat-Befehle der Mod: /home, /sethome, /delhome, /rtp. */
+public final class Commands2 {
+    private static boolean inited;
+
+    private Commands2() {
+    }
+
+    public static synchronized void init() {
+        if (inited) {
+            return;
+        }
+        inited = true;
+        Homes.init();
+        CommandRegistrationCallback.EVENT.register((d, access, env) -> {
+            d.register(Commands.literal("home")
+                    .executes(c -> {
+                        Homes.openMenu(c.getSource().getPlayerOrException());
+                        return 1;
+                    })
+                    .then(Commands.argument("nr", IntegerArgument.integer(1, Homes.COUNT)).executes(c -> {
+                        ServerPlayer p = c.getSource().getPlayerOrException();
+                        return Homes.go(p, IntegerArgument.getInteger(c, "nr") - 1) ? 1 : 0;
+                    })));
+            d.register(Commands.literal("homes").executes(c -> {
+                Homes.openMenu(c.getSource().getPlayerOrException());
+                return 1;
+            }));
+            d.register(Commands.literal("sethome")
+                    .executes(c -> {
+                        ServerPlayer p = c.getSource().getPlayerOrException();
+                        Homes.set(p, firstFree(p));
+                        return 1;
+                    })
+                    .then(Commands.argument("nr", IntegerArgument.integer(1, Homes.COUNT)).executes(c -> {
+                        Homes.set(c.getSource().getPlayerOrException(), IntegerArgument.getInteger(c, "nr") - 1);
+                        return 1;
+                    })));
+            d.register(Commands.literal("delhome")
+                    .then(Commands.argument("nr", IntegerArgument.integer(1, Homes.COUNT)).executes(c -> {
+                        Homes.delete(c.getSource().getPlayerOrException(), IntegerArgument.getInteger(c, "nr") - 1);
+                        return 1;
+                    })));
+            d.register(Commands.literal("rtp")
+                    .executes(c -> rtp(c.getSource(), Level.OVERWORLD))
+                    .then(Commands.literal("overworld").executes(c -> rtp(c.getSource(), Level.OVERWORLD)))
+                    .then(Commands.literal("nether").executes(c -> rtp(c.getSource(), Level.NETHER)))
+                    .then(Commands.literal("end").executes(c -> rtp(c.getSource(), Level.END))));
+        });
+    }
+
+    /** Erster freier Platz, sonst der letzte (wird dann ueberschrieben). */
+    static int firstFree(ServerPlayer p) {
+        for (int i = 0; i < Homes.COUNT; i++) {
+            if (!Homes.get(p, i).isSet()) {
+                return i;
+            }
+        }
+        return Homes.COUNT - 1;
+    }
+
+    private static int rtp(CommandSourceStack src, net.minecraft.resources.ResourceKey<Level> dim) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer p = src.getPlayerOrException();
+        var w = src.getServer().getLevel(dim);
+        if (w == null) {
+            return 0;
+        }
+        return Rtp.teleport(p, w) ? 1 : 0;
+    }
+}

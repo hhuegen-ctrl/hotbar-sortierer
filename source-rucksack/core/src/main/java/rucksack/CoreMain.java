@@ -29,6 +29,7 @@ public final class CoreMain {
         SickleHarvest.init();
         ModeSwitch.init();
         net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry.clientboundPlay().register(OpenLabPayload.ID, OpenLabPayload.CODEC);
+        Commands2.init();
         Spawners.init();
         VillageStart.init();
         StarterKit.init();
