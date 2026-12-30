@@ -81,6 +81,7 @@ public final class Commands2 {
                 Rank.show(c.getSource().getPlayerOrException());
                 return 1;
             }));
+            d.register(Commands.literal("raus").executes(c -> Aircraft.exitCommand(c.getSource().getPlayerOrException()) ? 1 : 0));
             d.register(Commands.literal("trash").executes(c -> {
                 Trash.open(c.getSource().getPlayerOrException());
                 return 1;

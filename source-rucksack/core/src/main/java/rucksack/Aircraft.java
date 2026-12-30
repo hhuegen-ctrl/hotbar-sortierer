@@ -105,8 +105,9 @@ public final class Aircraft {
         return f == null ? 0 : f;
     }
 
+    /** In der Basis ist, wer es gespeichert hat oder wer sich in der Basis-Dimension befindet (auch wenn die Merker verloren gingen). */
     public static boolean inBase(Player p) {
-        return Boolean.TRUE.equals(p.getAttached(IN_BASE));
+        return Boolean.TRUE.equals(p.getAttached(IN_BASE)) || p.level().dimension().equals(POCKET);
     }
 
     public static UUID bodyUuid(Player p) {
@@ -203,6 +204,10 @@ public final class Aircraft {
     }
 
     public static void toGiant(ServerPlayer p) {
+        if (p.level().dimension().equals(POCKET)) {
+            msg(p, "In der Basis kannst du dich nicht verwandeln. Geh zum Führerhaus oder gib /raus ein.", ChatFormatting.YELLOW);
+            return;
+        }
         if (!hasRoom(p)) {
             msg(p, "Hier ist nicht genug Platz (5 Blöcke breit, 3 hoch).", ChatFormatting.RED);
             return;
@@ -405,14 +410,42 @@ public final class Aircraft {
         }
     }
 
+    /** Notausgang: wieder ganz normaler Spieler am Welt-Spawn der Oberwelt. Funktioniert immer, auch wenn Merker fehlen. */
+    public static void emergencyExit(ServerPlayer p) {
+        MinecraftServer server = p.level().getServer();
+        setWingsInternal(p, false);
+        removeBodyFlag(p);
+        removeHealth(p);
+        discardBody(server, bodyUuid(p));
+        reset(p);
+        ServerLevel ow = server.overworld();
+        BlockPos spawn = ow.getRespawnData().pos();
+        ow.getChunk(spawn.getX() >> 4, spawn.getZ() >> 4);
+        BlockPos top = ow.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, spawn);
+        p.teleportTo(ow, top.getX() + 0.5, top.getY(), top.getZ() + 0.5, java.util.Set.of(), p.getYRot(), 0.0f, true);
+        p.setHealth(Math.max(1.0f, Math.min(p.getHealth(), p.getMaxHealth())));
+        msg(p, "Du bist wieder draußen (am Welt-Spawn) und ganz normal.", ChatFormatting.GOLD);
+    }
+
+    /** Befehl /raus: aus der Basis heraus. */
+    public static boolean exitCommand(ServerPlayer p) {
+        if (!inBase(p)) {
+            msg(p, "Du bist nicht in der Basis.", ChatFormatting.YELLOW);
+            return false;
+        }
+        leaveBase(p);
+        return true;
+    }
+
     public static void leaveBase(ServerPlayer p) {
         if (!inBase(p)) {
             return;
         }
         MinecraftServer server = p.level().getServer();
         String s = p.getAttached(BODY_POS);
-        if (s == null || s.isEmpty()) {
-            msg(p, "Der Körper wurde nicht gefunden.", ChatFormatting.RED);
+        if (form(p) == 0 || s == null || s.isEmpty()) {
+            // Der Körper ist weg (zum Beispiel weil Merker beim Speichern verloren gingen): sicher nach draußen
+            emergencyExit(p);
             return;
         }
         String[] a = s.split(";");
@@ -422,14 +455,22 @@ public final class Aircraft {
                 w = sw;
             }
         }
+        double x = 0;
+        double y = 0;
+        double z = 0;
+        float yaw = 0;
+        try {
+            x = Double.parseDouble(a[1]);
+            y = Double.parseDouble(a[2]);
+            z = Double.parseDouble(a[3]);
+            yaw = Float.parseFloat(a[4]);
+        } catch (RuntimeException e) {
+            w = null;
+        }
         if (w == null) {
-            msg(p, "Die Welt des Körpers wurde nicht gefunden.", ChatFormatting.RED);
+            emergencyExit(p);
             return;
         }
-        double x = Double.parseDouble(a[1]);
-        double y = Double.parseDouble(a[2]);
-        double z = Double.parseDouble(a[3]);
-        float yaw = Float.parseFloat(a[4]);
         p.setAttached(IN_BASE, false);
         p.teleportTo(w, x, y, z, java.util.Set.of(), yaw, 0.0f, true);
         addFlags(p);

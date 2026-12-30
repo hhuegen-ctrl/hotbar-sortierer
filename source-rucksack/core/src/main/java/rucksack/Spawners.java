@@ -148,6 +148,10 @@ public final class Spawners {
             if (hand != InteractionHand.MAIN_HAND || player.isShiftKeyDown() || player.isSpectator()) {
                 return InteractionResult.PASS;
             }
+            if (player.getMainHandItem().is(Items.SPAWNER)) {
+                // Mit einem Spawner in der Hand wird gesetzt (auch direkt neben einen anderen Spawner), nicht das Menue geoeffnet
+                return InteractionResult.PASS;
+            }
             BlockPos pos = hit.getBlockPos();
             if (!world.getBlockState(pos).is(Blocks.SPAWNER)) {
                 return InteractionResult.PASS;
