@@ -37,21 +37,22 @@ import net.minecraft.world.item.enchantment.Enchantments;
 public final class Rank {
     /** Eine Stufe: ab so vielen Kills gilt sie, mit allem, was dazu gehoert. */
     public record Stage(long kills, String reward, int protection, boolean netherite, int unbreaking, boolean mending,
-            int thorns, boolean extras, double hearts) {
+            int thorns, boolean extras, double hearts, boolean unbreakable, boolean glider) {
     }
 
     /** Die Leiter. Die Herzen sind ein Zuschlag auf alle Herzen: 1.0 = doppelt so viele. */
     public static final Stage[] STAGES = {
-        new Stage(500, "Schutz I auf der ganzen Rüstung", 1, false, 0, false, 0, false, 0.10),
-        new Stage(1_500, "Schutz II, mehr Herzen", 2, false, 0, false, 0, false, 0.20),
-        new Stage(3_000, "Schutz III, mehr Herzen", 3, false, 0, false, 0, false, 0.30),
-        new Stage(5_000, "Netherit-Rüstung, mehr Herzen", 3, true, 0, false, 0, false, 0.40),
-        new Stage(8_000, "Schutz IV, mehr Herzen", 4, true, 0, false, 0, false, 0.50),
-        new Stage(12_000, "Haltbarkeit III, mehr Herzen", 4, true, 3, false, 0, false, 0.60),
-        new Stage(17_000, "Reparatur (Mending), mehr Herzen", 4, true, 3, true, 0, false, 0.70),
-        new Stage(24_000, "Dornen III, mehr Herzen", 4, true, 3, true, 3, false, 0.80),
-        new Stage(32_000, "Federfall, Wasseratmung, Tiefenläufer, mehr Herzen", 4, true, 3, true, 3, true, 0.90),
-        new Stage(40_000, "DOPPELTE HERZEN (20, als Käfer 100)", 4, true, 3, true, 3, true, 1.00),
+        new Stage(500, "Schutz I auf der ganzen Rüstung", 1, false, 0, false, 0, false, 0.10, false, false),
+        new Stage(1_500, "Schutz II, mehr Herzen", 2, false, 0, false, 0, false, 0.20, false, false),
+        new Stage(3_000, "Schutz III, mehr Herzen", 3, false, 0, false, 0, false, 0.30, false, false),
+        new Stage(5_000, "Netherit-Rüstung, mehr Herzen", 3, true, 0, false, 0, false, 0.40, false, false),
+        new Stage(8_000, "Schutz IV, mehr Herzen", 4, true, 0, false, 0, false, 0.50, false, false),
+        new Stage(12_000, "Haltbarkeit III, mehr Herzen", 4, true, 3, false, 0, false, 0.60, false, false),
+        new Stage(17_000, "Reparatur (Mending), mehr Herzen", 4, true, 3, true, 0, false, 0.70, false, false),
+        new Stage(24_000, "Dornen III, mehr Herzen", 4, true, 3, true, 3, false, 0.80, false, false),
+        new Stage(32_000, "Federfall, Wasseratmung, Tiefenläufer, mehr Herzen", 4, true, 3, true, 3, true, 0.90, false, false),
+        new Stage(40_000, "DOPPELTE HERZEN (20, als Käfer 100)", 4, true, 3, true, 3, true, 1.00, false, false),
+        new Stage(50_000, "Rüstung geht nie mehr kaputt, die Netherit-Brustplatte fliegt wie eine Elytra", 4, true, 3, true, 3, true, 1.00, true, true),
     };
 
     public static AttachmentType<Long> KILLS;
@@ -116,7 +117,7 @@ public final class Rank {
         return k == null ? 0 : k;
     }
 
-    /** Wie viele Stufen schon geschafft sind (0 bis 10). */
+    /** Wie viele Stufen schon geschafft sind (0 bis 11). */
     public static int stage(long kills) {
         int s = 0;
         for (Stage st : STAGES) {
@@ -259,6 +260,12 @@ public final class Rank {
             } else if (out.is(Items.NETHERITE_LEGGINGS) || out.is(Items.DIAMOND_LEGGINGS)) {
                 ensure(out, p, Enchantments.SWIFT_SNEAK, 3);
             }
+        }
+        if (st.unbreakable()) {
+            out.set(DataComponents.UNBREAKABLE, net.minecraft.util.Unit.INSTANCE);
+        }
+        if (st.glider() && (out.is(Items.NETHERITE_CHESTPLATE) || out.is(Items.DIAMOND_CHESTPLATE))) {
+            out.set(DataComponents.GLIDER, net.minecraft.util.Unit.INSTANCE);
         }
         return out;
     }
