@@ -54,6 +54,24 @@ public final class Spawners {
     static final double KILLS_PER_MINUTE = 12.0;
     static final long KILLS_MAX = 10_000_000L;
 
+    /** Zeitpunkt (Spielzeit) je Erz-Block, bis zu dem dessen Ertrag schon gezaehlt ist. */
+    public static AttachmentType<java.util.Map<String, Long>> MOD_LAST;
+
+    /** Erz-Bloecke im Lager: liefern zusaetzlich langsam ihr Erz (viel weniger als die Mob-Drops). Pro Sorte zaehlen bis zu MODULE_MAX Bloecke. */
+    record Module(net.minecraft.world.item.Item block, net.minecraft.world.item.Item result, double perMinute, String name) {
+    }
+
+    static final int MODULE_MAX = 8;
+    static final List<Module> MODULES = List.of(
+            new Module(net.minecraft.world.item.Items.COAL_BLOCK, net.minecraft.world.item.Items.COAL, 6.0, "Kohle"),
+            new Module(net.minecraft.world.item.Items.REDSTONE_BLOCK, net.minecraft.world.item.Items.REDSTONE, 6.0, "Redstone"),
+            new Module(net.minecraft.world.item.Items.COPPER_BLOCK.asList().get(0), net.minecraft.world.item.Items.COPPER_INGOT, 4.0, "Kupfer"),
+            new Module(net.minecraft.world.item.Items.LAPIS_BLOCK, net.minecraft.world.item.Items.LAPIS_LAZULI, 4.0, "Lapislazuli"),
+            new Module(net.minecraft.world.item.Items.IRON_BLOCK, net.minecraft.world.item.Items.IRON_INGOT, 3.0, "Eisen"),
+            new Module(net.minecraft.world.item.Items.GOLD_BLOCK, net.minecraft.world.item.Items.GOLD_INGOT, 2.0, "Gold"),
+            new Module(net.minecraft.world.item.Items.EMERALD_BLOCK, net.minecraft.world.item.Items.EMERALD, 1.0, "Smaragd"),
+            new Module(net.minecraft.world.item.Items.DIAMOND_BLOCK, net.minecraft.world.item.Items.DIAMOND, 0.5, "Diamant"));
+
     /** Ein geladener Spawner mit seinem Lager. */
     static final class Entry {
         final SpawnerBlockEntity be;
@@ -101,6 +119,8 @@ public final class Spawners {
                 b -> b.persistent(Codec.LONG));
         KILLS_LAST = AttachmentRegistry.create(Identifier.fromNamespaceAndPath("rucksackplus", "spawner_kills_last"),
                 b -> b.persistent(Codec.LONG));
+        MOD_LAST = AttachmentRegistry.create(Identifier.fromNamespaceAndPath("rucksackplus", "spawner_mod_last"),
+                b -> b.persistent(Codec.unboundedMap(Codec.STRING, Codec.LONG)));
         try {
             rangeField = BaseSpawner.class.getDeclaredField("requiredPlayerRange");
             rangeField.setAccessible(true);
@@ -384,6 +404,7 @@ public final class Spawners {
     /** Legt fuer die vergangene Zeit die faelligen Gegenstaende ins Lager. */
     static int produce(Entry e, long now) {
         accrueKills(e, now);
+        produceModules(e, now);
         SpawnerMobs.Prod p = SpawnerMobs.TABLE.get(e.mob);
         if (p == null) {
             return 0;
@@ -417,6 +438,83 @@ public final class Spawners {
         return added;
     }
 
+    /** Wie viele Bloecke dieser Sorte im Lager liegen (hoechstens MODULE_MAX zaehlen). */
+    static int moduleCount(Entry e, Module m) {
+        int n = 0;
+        for (int i = 0; i < e.box.getContainerSize(); i++) {
+            ItemStack st = e.box.getItem(i);
+            if (st.is(m.block())) {
+                n += st.getCount();
+            }
+        }
+        return Math.min(n, MODULE_MAX);
+    }
+
+    /** Erz-Bloecke im Lager lassen langsam ihr Erz entstehen. Fehlt der Block, steht die Uhr (nachtraeglich gibt es nichts). */
+    static int produceModules(Entry e, long now) {
+        java.util.Map<String, Long> last = new java.util.HashMap<>();
+        java.util.Map<String, Long> old = e.be.getAttached(MOD_LAST);
+        if (old != null) {
+            last.putAll(old);
+        }
+        java.util.Map<String, Long> before = new java.util.HashMap<>(last);
+        int total = 0;
+        for (Module m : MODULES) {
+            String id = BuiltInRegistries.ITEM.getKey(m.block()).toString();
+            int c = moduleCount(e, m);
+            if (c == 0) {
+                last.remove(id);
+                continue;
+            }
+            Long l = last.get(id);
+            if (l == null || l > now) {
+                last.put(id, now);
+                continue;
+            }
+            double rate = m.perMinute() * c;
+            long dt = now - l;
+            long n = (long) Math.floor(dt * rate / 1200.0);
+            if (n <= 0) {
+                continue;
+            }
+            int want = (int) Math.min(n, 100000);
+            int max = Math.max(1, new ItemStack(m.result()).getMaxStackSize());
+            int left = want;
+            while (left > 0) {
+                ItemStack rest = e.box.addItem(new ItemStack(m.result(), Math.min(left, max)));
+                if (!rest.isEmpty()) {
+                    left -= Math.min(left, max) - rest.getCount();
+                    break;
+                }
+                left -= Math.min(left, max);
+            }
+            int added = want - left;
+            total += added;
+            long used = left == 0 ? (long) Math.ceil(want * 1200.0 / rate) : dt;
+            last.put(id, Math.min(now, l + used));
+        }
+        if (!last.equals(before)) {
+            e.be.setAttached(MOD_LAST, last);
+            e.be.setChanged();
+        }
+        return total;
+    }
+
+    /** Kurzer Text: was die Bloecke im Lager gerade zusaetzlich liefern (leer, wenn keine drin liegen). */
+    static String moduleText(Entry e) {
+        StringBuilder sb = new StringBuilder();
+        for (Module m : MODULES) {
+            int c = moduleCount(e, m);
+            if (c > 0) {
+                if (sb.length() > 0) {
+                    sb.append(", ");
+                }
+                sb.append(m.name()).append(" ").append(fmt(m.perMinute() * c)).append("/Min");
+            }
+        }
+        return sb.toString();
+    }
+
     static String fmt(double d) {
         return d == Math.rint(d) ? String.valueOf((long) d) : String.format(java.util.Locale.GERMANY, "%.1f", d);
     }
@@ -436,9 +534,15 @@ public final class Spawners {
             title = Component.empty().append(type.getDescription()).append(Component.literal("-Spawner (produziert nichts)"));
         }
         Component hint = killHint(e, sb);
-        if (hint != null) {
-            sp.sendOverlayMessage(hint);
+        String mods = moduleText(e);
+        if (!mods.isEmpty()) {
+            Component extra = Component.literal("Erz-Blöcke liefern: " + mods).withStyle(net.minecraft.ChatFormatting.AQUA);
+            hint = hint == null ? extra : Component.empty().append(hint).append(Component.literal("  |  ")).append(extra);
+        } else if (hint == null) {
+            hint = Component.literal("Tipp: Eisen-, Gold-, Kupfer-, Kohle-, Redstone-, Lapis-, Smaragd- oder Diamantblöcke ins Lager legen, dann liefert der Spawner zusätzlich langsam Erze (bis zu 8 pro Sorte).")
+                    .withStyle(net.minecraft.ChatFormatting.GRAY);
         }
+        sp.sendOverlayMessage(hint);
         sp.openMenu(new SimpleMenuProvider((id, inv, pl) -> ChestMenu.sixRows(id, inv, e.box), title));
     }
 
