@@ -230,11 +230,15 @@ public final class Aircraft {
     }
 
     public static void toNormal(ServerPlayer p) {
-        float newHealth = Math.max(1.0f, Math.min(20.0f, p.getHealth() / 5.0f));
+        float giantMax = p.getMaxHealth();
+        float giantHealth = p.getHealth();
         setWingsInternal(p, false);
         removeBodyFlag(p);
         removeHealth(p);
-        p.setHealth(newHealth);
+        // Anteil an den Herzen bleibt gleich (volle Herzen gross = volle Herzen normal), egal wie viele Extra-Herzen (Skill, Rang) man hat
+        float normalMax = p.getMaxHealth();
+        float newHealth = giantMax > 0.0f ? giantHealth * normalMax / giantMax : normalMax;
+        p.setHealth(Math.max(1.0f, Math.min(normalMax, newHealth)));
         p.setAttached(FORM, 0);
         discardBody(p.level().getServer(), bodyUuid(p));
         p.setAttached(BODY, "");
@@ -312,10 +316,40 @@ public final class Aircraft {
         p.setAttached(BODY_POS, "");
     }
 
+    /** In der Basis gibt es Regeneration 5, solange man nicht angegriffen wird (nach einem Treffer ca. 5 Sekunden Pause). */
+    static boolean underAttack(ServerPlayer p) {
+        if (p.getLastDamageSource() != null) {
+            return true;
+        }
+        int t = p.getLastHurtByMobTimestamp();
+        return t > 0 && p.tickCount - t < 100 && p.tickCount >= t;
+    }
+
+    static void baseRegenForTest(ServerPlayer p) {
+        baseRegen(p);
+    }
+
+    private static void baseRegen(ServerPlayer p) {
+        if (!inBase(p)) {
+            return;
+        }
+        if (underAttack(p)) {
+            MobEffectInstance cur = p.getEffect(MobEffects.REGENERATION);
+            if (cur != null && cur.getAmplifier() == 4 && cur.getDuration() <= 40) {
+                p.removeEffect(MobEffects.REGENERATION);
+            }
+            return;
+        }
+        if (p.getHealth() < p.getMaxHealth() && p.tickCount % 10 == 0) {
+            p.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 30, 4, true, false, true));
+        }
+    }
+
     /** Jeden Tick: Koerper folgt dem Spieler, kein Fallschaden, Spieler in der Basis bleibt im Baubereich. */
     private static void tick(MinecraftServer server) {
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             repairOutside(p);
+            baseRegen(p);
             int f = form(p);
             if (f <= 0) {
                 continue;
