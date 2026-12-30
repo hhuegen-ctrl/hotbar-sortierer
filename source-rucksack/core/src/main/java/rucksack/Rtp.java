@@ -59,13 +59,13 @@ public final class Rtp {
         int cx = (int) w.getWorldBorder().getCenterX();
         int cz = (int) w.getWorldBorder().getCenterZ();
         boolean end = w.dimension() == Level.END;
-        for (int tries = 0; tries < 40; tries++) {
+        for (int tries = 0; tries < (end ? 150 : 40); tries++) {
             int x;
             int z;
             if (end) {
-                // Haupt-Insel oder die Aussen-Inseln (ab ca. 1000 Bloecke)
+                // Nur die aeusseren End-Inseln (ab ca. 1000 Bloecke), nie die Hauptinsel
                 double ang = r.nextDouble() * Math.PI * 2;
-                double d = r.nextBoolean() ? 20 + r.nextDouble() * 50 : 1000 + r.nextDouble() * 1500;
+                double d = 1100 + r.nextDouble() * 1900;
                 x = cx + (int) (Math.cos(ang) * d);
                 z = cz + (int) (Math.sin(ang) * d);
             } else {

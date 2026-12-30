@@ -19,9 +19,9 @@ public final class TravelerPack {
     static final int STORAGE = 99;
     static final int UPGRADE_SLOTS = 10;
     static final int TOOL_SLOTS = 6;
-    static final String[] UPGRADES = { "MAGNET_UPGRADE", "PICKUP_UPGRADE", "FEEDING_UPGRADE", "REFILL_UPGRADE",
-            "CRAFTING_UPGRADE", "ANVIL_UPGRADE", "STONECUTTER_UPGRADE", "FURNACE_UPGRADE", "BLAST_FURNACE_UPGRADE",
-            "SMOKER_UPGRADE" };
+    static final String[] UPGRADES = { "TANKS_UPGRADE", "MAGNET_UPGRADE", "PICKUP_UPGRADE", "FEEDING_UPGRADE",
+            "REFILL_UPGRADE", "CRAFTING_UPGRADE", "ANVIL_UPGRADE", "STONECUTTER_UPGRADE", "FURNACE_UPGRADE",
+            "JUKEBOX_UPGRADE" };
 
     private TravelerPack() {
     }

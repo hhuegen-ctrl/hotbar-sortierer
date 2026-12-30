@@ -23,6 +23,8 @@ public final class Commands2 {
         Homes.init();
         HardcoreStart.init();
         Cage.init();
+        BigEnderChest.init();
+        TreeFeller.init();
         Skills.init();
         Magnet.init();
         XpBank.init();

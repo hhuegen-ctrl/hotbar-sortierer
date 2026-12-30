@@ -37,7 +37,6 @@ public final class Upgrade {
     public static final List<Req> REQS = List.of(
             new Req("netherite_block", "Netherit-Blöcke", 1, s -> s.is(Items.NETHERITE_BLOCK)),
             new Req("diamond_block", "Diamantblöcke", 30, s -> s.is(Items.DIAMOND_BLOCK)),
-            new Req("mace", "Streitkolben", 1, s -> s.is(Items.MACE)),
             new Req("n_helmet", "Netherit-Helme", 1, s -> s.is(Items.NETHERITE_HELMET)),
             new Req("n_chest", "Netherit-Brustpanzer", 1, s -> s.is(Items.NETHERITE_CHESTPLATE)),
             new Req("n_legs", "Netherit-Hosen", 1, s -> s.is(Items.NETHERITE_LEGGINGS)),
