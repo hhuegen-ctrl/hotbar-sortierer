@@ -70,6 +70,16 @@ public final class Commands2 {
                 p.sendSystemMessage(net.minecraft.network.chat.Component.literal("Du hast einen Käfig bekommen. Rechtsklick auf ein Tier oder einen Dorfbewohner fängt es ein, Rechtsklick auf einen Block lässt es wieder frei."));
                 return 1;
             }));
+            d.register(Commands.literal("tpa")
+                    .then(Commands.argument("name", net.minecraft.commands.arguments.EntityArgument.player())
+                            .executes(c -> Tpa.request(c.getSource().getPlayerOrException(),
+                                    net.minecraft.commands.arguments.EntityArgument.getPlayer(c, "name")) ? 1 : 0)));
+            d.register(Commands.literal("tpaccept").executes(c -> Tpa.accept(c.getSource().getPlayerOrException()) ? 1 : 0));
+            d.register(Commands.literal("tpdeny").executes(c -> Tpa.deny(c.getSource().getPlayerOrException()) ? 1 : 0));
+            d.register(Commands.literal("trash").executes(c -> {
+                Trash.open(c.getSource().getPlayerOrException());
+                return 1;
+            }));
             d.register(Commands.literal("magnet").executes(c -> {
                 Magnet.toggle(c.getSource().getPlayerOrException());
                 return 1;
