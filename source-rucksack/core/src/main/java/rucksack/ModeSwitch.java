@@ -24,8 +24,8 @@ import net.minecraft.world.item.enchantment.Enchantments;
  * gerade abgeschaltete Verzauberung und tauscht sie beim Umschalten gegen die aktive.
  */
 public final class ModeSwitch {
-    private static final String K_SILK = "rk_silk";
-    private static final String K_FORTUNE = "rk_fortune";
+    static final String K_SILK = "rk_silk";
+    static final String K_FORTUNE = "rk_fortune";
 
     private ModeSwitch() {
     }
@@ -98,7 +98,11 @@ public final class ModeSwitch {
         Component mode = nLiveS > 0 ? Component.literal("Behutsamkeit").withStyle(ChatFormatting.AQUA)
                 : nLiveF > 0 ? Component.literal("Glück " + roman(nLiveF)).withStyle(ChatFormatting.GREEN)
                 : Component.literal("keine (Behutsamkeit/Glück geparkt)").withStyle(ChatFormatting.GRAY);
-        stack.set(DataComponents.LORE, new ItemLore(List.of(Component.literal("Modus: ").withStyle(ChatFormatting.GRAY).append(mode))));
+        if (ToolRank.isRankTool(stack)) {
+            stack.set(DataComponents.LORE, ToolRank.fullLore(stack, p, Math.max(1, Rank.stage(Rank.kills(p)))));
+        } else {
+            stack.set(DataComponents.LORE, new ItemLore(List.of(Component.literal("Modus: ").withStyle(ChatFormatting.GRAY).append(mode))));
+        }
         p.sendOverlayMessage(Component.literal("Multitool-Modus: ").append(mode));
     }
 

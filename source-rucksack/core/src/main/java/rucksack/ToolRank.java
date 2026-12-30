@@ -79,7 +79,7 @@ public final class ToolRank {
         Rank.ensure(out, p, Enchantments.SHARPNESS, st.sharp());
         Rank.ensure(out, p, Enchantments.EFFICIENCY, st.eff());
         Rank.ensure(out, p, Enchantments.LOOTING, st.loot());
-        Rank.ensure(out, p, Enchantments.FORTUNE, st.fortune());
+        ensureFortune(out, p, st.fortune());
         Rank.ensure(out, p, Enchantments.UNBREAKING, st.unb());
         if (st.mending()) {
             Rank.ensure(out, p, Enchantments.MENDING, 1);
@@ -87,11 +87,137 @@ public final class ToolRank {
         Rank.ensure(out, p, Enchantments.SWEEPING_EDGE, st.sweep());
         Rank.ensure(out, p, Enchantments.FIRE_ASPECT, st.fire());
         Rank.ensure(out, p, Enchantments.KNOCKBACK, st.knock());
+        if (stage >= STAGES.length) {
+            ensureSilk(out, p);   // ganz oben hat das Multitool beides (eins ist aktiv, das andere geparkt, Umschalten mit V)
+        }
         if (st.unbreakable()) {
             out.set(DataComponents.UNBREAKABLE, net.minecraft.util.Unit.INSTANCE);
         }
-        out.set(DataComponents.LORE, lore(stage));
+        out.set(DataComponents.LORE, fullLore(out, p, stage));
         return out;
+    }
+
+    private static int dormant(ItemStack s, String key) {
+        CustomData d = s.get(DataComponents.CUSTOM_DATA);
+        return d == null ? 0 : d.copyTag().getIntOr(key, 0);
+    }
+
+    private static void setDormant(ItemStack s, String key, int v) {
+        CustomData.update(DataComponents.CUSTOM_DATA, s, tag -> tag.putInt(key, v));
+    }
+
+    /** Glueck und Behutsamkeit vertragen sich nicht (siehe ModeSwitch): ist Behutsamkeit aktiv, wird Glueck geparkt statt dazugelegt. */
+    static void ensureFortune(ItemStack s, ServerPlayer p, int target) {
+        if (target <= 0) {
+            return;
+        }
+        int liveF = Rank.levelOf(s, p, Enchantments.FORTUNE);
+        if (liveF >= target || dormant(s, ModeSwitch.K_FORTUNE) >= target) {
+            return;
+        }
+        if (Rank.levelOf(s, p, Enchantments.SILK_TOUCH) > 0) {
+            setDormant(s, ModeSwitch.K_FORTUNE, target);
+        } else {
+            Rank.ensure(s, p, Enchantments.FORTUNE, target);
+        }
+    }
+
+    /** Behutsamkeit sicherstellen: aktiv, wenn nichts anderes aktiv ist, sonst geparkt (Umschalten mit V). */
+    static void ensureSilk(ItemStack s, ServerPlayer p) {
+        if (Rank.levelOf(s, p, Enchantments.SILK_TOUCH) > 0 || dormant(s, ModeSwitch.K_SILK) > 0) {
+            return;
+        }
+        if (Rank.levelOf(s, p, Enchantments.FORTUNE) > 0) {
+            setDormant(s, ModeSwitch.K_SILK, 1);
+        } else {
+            Rank.ensure(s, p, Enchantments.SILK_TOUCH, 1);
+        }
+    }
+
+    /** Rang-Anzeige plus die Zeile mit dem aktiven Modus (Behutsamkeit / Glueck). */
+    static ItemLore fullLore(ItemStack s, ServerPlayer p, int stage) {
+        List<Component> l = new java.util.ArrayList<>(lore(stage).lines());
+        int silk = Rank.levelOf(s, p, Enchantments.SILK_TOUCH);
+        int fort = Rank.levelOf(s, p, Enchantments.FORTUNE);
+        if (silk > 0 || fort > 0 || dormant(s, ModeSwitch.K_SILK) > 0 || dormant(s, ModeSwitch.K_FORTUNE) > 0) {
+            Component mode = silk > 0 ? Component.literal("Behutsamkeit").withStyle(ChatFormatting.AQUA)
+                    : fort > 0 ? Component.literal("Glück " + fort).withStyle(ChatFormatting.GREEN)
+                    : Component.literal("keine (geparkt)").withStyle(ChatFormatting.GRAY);
+            l.add(Component.literal("Modus (Taste V): ").withStyle(ChatFormatting.GRAY).append(mode));
+        }
+        if (stage >= STAGES.length) {
+            l.add(Component.literal("Baut 3×3 ab (Shift: nur ein Block)").withStyle(ChatFormatting.LIGHT_PURPLE));
+        }
+        return new ItemLore(l);
+    }
+
+    // ---------------------------------------------------------------- 3x3 abbauen (nur auf der hoechsten Stufe)
+
+    private static final java.util.Map<java.util.UUID, Object[]> FACE = new java.util.HashMap<>();
+    private static boolean breaking;
+    private static boolean inited;
+
+    public static synchronized void init() {
+        if (inited) {
+            return;
+        }
+        inited = true;
+        net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents.BEFORE.register((world, player, pos, state, be) -> {
+            if (!breaking && world instanceof net.minecraft.server.level.ServerLevel && player instanceof ServerPlayer sp && canArea(sp)) {
+                net.minecraft.world.phys.HitResult h = sp.pick(sp.blockInteractionRange(), 1.0f, false);
+                if (h instanceof net.minecraft.world.phys.BlockHitResult b && b.getBlockPos().equals(pos)) {
+                    FACE.put(sp.getUUID(), new Object[] { pos.immutable(), b.getDirection() });
+                }
+            }
+            return true;
+        });
+        net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents.AFTER.register((world, player, pos, state, be) -> {
+            if (breaking || !(world instanceof net.minecraft.server.level.ServerLevel sl) || !(player instanceof ServerPlayer sp)) {
+                return;
+            }
+            Object[] f = FACE.remove(sp.getUUID());
+            if (f != null && f[0].equals(pos) && canArea(sp)) {
+                breakArea(sl, sp, pos, (net.minecraft.core.Direction) f[1]);
+            }
+        });
+    }
+
+    /** 3x3-Abbau gilt nur auf der hoechsten Stufe, mit dem Rang-Multitool in der Hand, nicht beim Schleichen und nicht im Kreativmodus. */
+    static boolean canArea(ServerPlayer p) {
+        return !p.isCreative() && !p.isSpectator() && !p.isShiftKeyDown() && isRankTool(p.getMainHandItem())
+                && Rank.stage(Rank.kills(p)) >= STAGES.length;
+    }
+
+    /** Bricht die 8 Bloecke rund um pos ab (3x3x1, quer zur getroffenen Seite). pos selbst ist schon weg. Gibt die Zahl der Bloecke zurueck. */
+    static int breakArea(net.minecraft.server.level.ServerLevel w, ServerPlayer p, net.minecraft.core.BlockPos pos, net.minecraft.core.Direction face) {
+        int n = 0;
+        breaking = true;
+        try {
+            for (int a = -1; a <= 1; a++) {
+                for (int b = -1; b <= 1; b++) {
+                    if (a == 0 && b == 0) {
+                        continue;
+                    }
+                    net.minecraft.core.BlockPos q = switch (face.getAxis()) {
+                        case X -> pos.offset(0, a, b);
+                        case Y -> pos.offset(a, 0, b);
+                        default -> pos.offset(a, b, 0);
+                    };
+                    net.minecraft.world.level.block.state.BlockState st = w.getBlockState(q);
+                    ItemStack tool = p.getMainHandItem();
+                    if (tool.isEmpty() || st.isAir() || !st.getFluidState().isEmpty() || st.getDestroySpeed(w, q) < 0.0f
+                            || w.getBlockEntity(q) != null || !tool.isCorrectToolForDrops(st)) {
+                        continue;
+                    }
+                    if (p.gameMode.destroyBlock(q)) {
+                        n++;
+                    }
+                }
+            }
+        } finally {
+            breaking = false;
+        }
+        return n;
     }
 
     /** Anzeige im Item: welcher Rang, und was als Naechstes kommt (aendert sich nur beim Aufstieg, nicht bei jedem Kill). */

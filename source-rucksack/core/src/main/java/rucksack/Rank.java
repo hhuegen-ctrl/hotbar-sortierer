@@ -74,6 +74,7 @@ public final class Rank {
                 b -> b.persistent(Codec.LONG).copyOnDeath());
         MARKED = AttachmentRegistry.create(Identifier.fromNamespaceAndPath("rucksackplus", "rank_marked"),
                 b -> b.persistent(Codec.BOOL).copyOnDeath());
+        ToolRank.init();
         TOOL_MARKED = AttachmentRegistry.create(Identifier.fromNamespaceAndPath("rucksackplus", "rank_tool_marked"),
                 b -> b.persistent(Codec.BOOL).copyOnDeath());
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
@@ -230,6 +231,10 @@ public final class Rank {
         if (i == Items.DIAMOND_LEGGINGS) return Items.NETHERITE_LEGGINGS;
         if (i == Items.DIAMOND_BOOTS) return Items.NETHERITE_BOOTS;
         return i;
+    }
+
+    static int levelOf(ItemStack s, ServerPlayer p, ResourceKey<Enchantment> key) {
+        return level(s, p, key);
     }
 
     private static int level(ItemStack s, ServerPlayer p, ResourceKey<Enchantment> key) {
