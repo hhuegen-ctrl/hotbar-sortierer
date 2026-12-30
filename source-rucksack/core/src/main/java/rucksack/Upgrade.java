@@ -27,12 +27,12 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.Fireworks;
 
-/** Charakter-Upgrade: Kosten, Fortschritt (wird "gefressen"), Freischalten fuer 1000 Level. */
+/** Charakter-Upgrade: Kosten, Fortschritt (wird "gefressen"), Freischalten fuer 100 Level. */
 public final class Upgrade {
     public record Req(String key, String label, int count, Predicate<ItemStack> match) {
     }
 
-    public static final int LEVELS = 1000;
+    public static final int LEVELS = 100;
 
     public static final List<Req> REQS = List.of(
             new Req("netherite_block", "Netherit-Blöcke", 1, s -> s.is(Items.NETHERITE_BLOCK)),
@@ -100,7 +100,7 @@ public final class Upgrade {
         }
         p.setAttached(PROGRESS, full);
         if (!unlocked(p)) {
-            p.sendOverlayMessage(Component.literal("Alles abgegeben! Jetzt im Menü „Freischalten“ drücken (1000 Level).").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD));
+            p.sendOverlayMessage(Component.literal("Alles abgegeben! Jetzt im Menü „Freischalten“ drücken (100 Level).").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD));
         }
     }
 
@@ -161,7 +161,7 @@ public final class Upgrade {
             boolean was = allItemsDone(p);
             p.setAttached(PROGRESS, m);
             if (!was && allItemsDone(p) && !unlocked(p)) {
-                p.sendOverlayMessage(Component.literal("Alles abgegeben! Jetzt im Menü „Freischalten“ drücken (1000 Level).").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD));
+                p.sendOverlayMessage(Component.literal("Alles abgegeben! Jetzt im Menü „Freischalten“ drücken (100 Level).").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD));
             } else {
                 p.sendOverlayMessage(Component.literal("Die Labor-Truhe hat " + eaten + " Gegenstände verschluckt.").withStyle(ChatFormatting.AQUA));
             }
@@ -218,7 +218,7 @@ public final class Upgrade {
                 Component.translatable("rucksackplus.upgrade.chest")));
     }
 
-    /** Schaltet das Upgrade frei: alle Gegenstaende abgegeben und mindestens 1000 Level auf einmal. */
+    /** Schaltet das Upgrade frei: alle Gegenstaende abgegeben und mindestens 100 Level auf einmal. */
     public static boolean tryUnlock(ServerPlayer p) {
         if (unlocked(p)) {
             p.sendOverlayMessage(Component.literal("Du hast das Upgrade schon.").withStyle(ChatFormatting.GREEN));

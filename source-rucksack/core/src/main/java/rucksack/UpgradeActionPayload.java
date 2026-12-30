@@ -6,7 +6,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 
-/** Client -> Server: 0 = Truhe zum Abgeben oeffnen, 1 = Upgrade freischalten (1000 Level). */
+/** Client -> Server: 0 = Truhe zum Abgeben oeffnen, 1 = Upgrade freischalten (100 Level). */
 public record UpgradeActionPayload(int action) implements CustomPacketPayload {
     public static final CustomPacketPayload.Type<UpgradeActionPayload> ID =
             new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath("rucksackplus", "upgrade_action"));

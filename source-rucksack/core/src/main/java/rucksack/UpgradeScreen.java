@@ -29,7 +29,7 @@ public class UpgradeScreen extends Screen {
         int by = y0 + h - 28 - extra() * 24;
         this.addRenderableWidget(Button.builder(Component.literal("Gegenstände abgeben"), b -> ClientPlayNetworking.send(new UpgradeActionPayload(0)))
                 .bounds(x0 + 8, by, 118, 20).build());
-        this.addRenderableWidget(Button.builder(Component.literal(unlocked ? "Freigeschaltet" : "Freischalten (1000 Level)"), b -> ClientPlayNetworking.send(new UpgradeActionPayload(1)))
+        this.addRenderableWidget(Button.builder(Component.literal(unlocked ? "Freigeschaltet" : "Freischalten (100 Level)"), b -> ClientPlayNetworking.send(new UpgradeActionPayload(1)))
                 .bounds(x0 + 134, by, 118, 20).build());
         int row = 1;
         if (unlocked) {
