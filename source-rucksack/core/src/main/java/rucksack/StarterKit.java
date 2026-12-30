@@ -13,7 +13,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
-/** In einer Hardcore-Welt gibt es beim ersten Betreten ein Startpaket: Full Iron. */
+/** In einer Hardcore-Welt gibt es beim ersten Betreten ein Startpaket: Full Diamond. */
 public final class StarterKit {
     public static AttachmentType<Boolean> GIVEN;
     public static AttachmentType<Boolean> ELYTRA_GIVEN;
@@ -41,32 +41,42 @@ public final class StarterKit {
         });
     }
 
-    /** Eisenruestung angezogen, dazu Schwert, Spitzhacke, Axt, Schaufel und Hacke (damit das Eisen-Multitool sofort craftbar ist). */
+    /** Diamantruestung angezogen, dazu Diamant-Multitool, Power-5-Bogen mit einem Stack Pfeile und die Elytra. */
     public static void give(ServerPlayer p) {
-        p.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
-        p.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
-        p.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS));
-        p.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
-        for (ItemStack s : new ItemStack[] { new ItemStack(Items.IRON_SWORD), new ItemStack(Items.IRON_PICKAXE),
-                new ItemStack(Items.IRON_AXE), new ItemStack(Items.IRON_SHOVEL), new ItemStack(Items.IRON_HOE) }) {
-            p.getInventory().add(s);
-        }
+        p.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET));
+        p.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE));
+        p.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS));
+        p.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS));
+        p.getInventory().add(new ItemStack(ModItems.MULTITOOL_DIAMOND));
+        p.getInventory().add(startBow(p));
+        p.getInventory().add(new ItemStack(Items.ARROW, Items.ARROW.getDefaultMaxStackSize()));
         giveElytra(p);
         p.getInventory().add(Spawners.spawnerItem("minecraft:creeper"));
         p.getInventory().add(new ItemStack(Items.EMERALD, 10));
         p.setAttached(Skills.BONUS, 10);
-        p.sendSystemMessage(Component.literal("Hardcore-Startpaket: Full Iron, eine Elytra (nur 50 Haltbarkeit), ein Creeper-Spawner, 10 Smaragde und 10 Skillpunkte (Taste K). Viel Erfolg!"));
+        p.sendSystemMessage(Component.literal("Hardcore-Startpaket: Full Diamond, Diamant-Multitool, Power-5-Bogen mit einem Stack Pfeilen, Elytra mit Mending und Unbreaking 3, ein Creeper-Spawner, 10 Smaragde und 10 Skillpunkte (Taste K). Viel Erfolg!"));
     }
 
-    /** Elytra mit nur 50 Haltbarkeit (liegt im Inventar, damit die Eisen-Brustplatte angezogen bleiben kann). */
-    public static ItemStack startElytra() {
+    private static ItemStack enchanted(ServerPlayer p, ItemStack s, net.minecraft.resources.ResourceKey<net.minecraft.world.item.enchantment.Enchantment> key, int level) {
+        var reg = p.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
+        s.enchant(reg.getOrThrow(key), level);
+        return s;
+    }
+
+    /** Bogen mit Power 5. */
+    public static ItemStack startBow(ServerPlayer p) {
+        return enchanted(p, new ItemStack(Items.BOW), net.minecraft.world.item.enchantment.Enchantments.POWER, 5);
+    }
+
+    /** Elytra mit normaler Haltbarkeit, Mending und Unbreaking 3 (liegt im Inventar, damit die Brustplatte angezogen bleibt). */
+    public static ItemStack startElytra(ServerPlayer p) {
         ItemStack e = new ItemStack(Items.ELYTRA);
-        e.set(DataComponents.MAX_DAMAGE, 50);
-        e.set(DataComponents.DAMAGE, 0);
+        enchanted(p, e, net.minecraft.world.item.enchantment.Enchantments.MENDING, 1);
+        enchanted(p, e, net.minecraft.world.item.enchantment.Enchantments.UNBREAKING, 3);
         return e;
     }
 
     public static void giveElytra(ServerPlayer p) {
-        p.getInventory().placeItemBackInInventory(startElytra(), net.minecraft.util.Prediction.SERVER_ONLY);
+        p.getInventory().placeItemBackInInventory(startElytra(p), net.minecraft.util.Prediction.SERVER_ONLY);
     }
 }
