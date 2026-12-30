@@ -53,6 +53,8 @@ public final class Skills {
 
     public static AttachmentType<List<Integer>> LEVELS;
     public static AttachmentType<Integer> BEST;
+    /** Geschenkte Skillpunkte (zum Beispiel vom Hardcore-Start). */
+    public static AttachmentType<Integer> BONUS;
     private static boolean inited;
 
     private Skills() {
@@ -66,6 +68,8 @@ public final class Skills {
         LEVELS = AttachmentRegistry.create(Identifier.fromNamespaceAndPath("rucksackplus", "skill_levels"),
                 b -> b.persistent(Codec.INT.listOf()).copyOnDeath().initializer(ArrayList::new));
         BEST = AttachmentRegistry.create(Identifier.fromNamespaceAndPath("rucksackplus", "skill_best_level"),
+                b -> b.persistent(Codec.INT).copyOnDeath().initializer(() -> 0));
+        BONUS = AttachmentRegistry.create(Identifier.fromNamespaceAndPath("rucksackplus", "skill_bonus"),
                 b -> b.persistent(Codec.INT).copyOnDeath().initializer(() -> 0));
         PayloadTypeRegistry.serverboundPlay().register(OpenSkillsPayload.ID, OpenSkillsPayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(OpenSkillsPayload.ID, (payload, ctx) -> open(ctx.player()));
@@ -117,7 +121,8 @@ public final class Skills {
     public static int earned(ServerPlayer p) {
         track(p);
         Integer b = p.getAttached(BEST);
-        return b == null ? 0 : b;
+        Integer bonus = p.getAttached(BONUS);
+        return (b == null ? 0 : b) + (bonus == null ? 0 : bonus);
     }
 
     public static int spent(ServerPlayer p) {
@@ -208,7 +213,7 @@ public final class Skills {
 
     static void fill(ServerPlayer p, net.minecraft.world.SimpleContainer box) {
         box.setItem(INFO, Gui.item(Items.EXPERIENCE_BOTTLE, Component.literal("Skillpunkte: " + free(p)).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
-                Gui.grey("Für jedes erreichte Level gibt es 1 Punkt."),
+                Gui.grey("Für jedes erreichte Level gibt es 1 Punkt (plus Startgeschenk)."),
                 Gui.grey("Erreicht: " + earned(p) + ", ausgegeben: " + spent(p))));
         for (int i = 0; i < ALL.size(); i++) {
             Skill s = ALL.get(i);

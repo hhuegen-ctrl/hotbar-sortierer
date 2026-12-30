@@ -104,6 +104,8 @@ public final class VillageStart {
         BlockPos shaft = findShaft(ow, cx, cz);
         lastShaft = shaft;
         buildStronghold(ow, new BlockPos(cx, shaft.getY(), cz), shaft);
+        HardcoreStart.protect(ow, cx, cz);
+        HardcoreStart.populate(ow, cx, cz, shaft);
         ow.setRespawnData(LevelData.RespawnData.of(Level.OVERWORLD, new BlockPos(cx, spawnY, cz), 0f, 0f));
         p.teleportTo(ow, cx + 0.5, spawnY, cz + 0.5, Set.of(), 0f, 0f, true);
         p.sendSystemMessage(Component.literal("Du startest in einem Dorf. Direkt darunter liegt ein Stronghold mit offenem End-Portal: Der Eingang ist eine Falltuer im Boden bei X " + shaft.getX() + " Y " + (shaft.getY() - 1) + " Z " + shaft.getZ() + " (Leiter nach unten)."));

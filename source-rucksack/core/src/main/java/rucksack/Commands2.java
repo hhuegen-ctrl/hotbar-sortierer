@@ -21,6 +21,7 @@ public final class Commands2 {
         }
         inited = true;
         Homes.init();
+        HardcoreStart.init();
         Skills.init();
         Magnet.init();
         XpBank.init();

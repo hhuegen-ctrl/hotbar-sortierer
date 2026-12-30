@@ -57,5 +57,6 @@ public final class PlayerStats {
         line(box, 21, Items.EXPERIENCE_BOTTLE, "Level / beste Level", p.experienceLevel + " / " + Skills.earned(p));
         line(box, 22, Items.ENCHANTED_BOOK, "Skillpunkte frei", Skills.free(p) + " von " + Skills.earned(p));
         line(box, 23, Items.EMERALD, "XP-Bank", XpBank.levelsText(XpBank.balance(p)));
+        line(box, 24, Items.SUNFLOWER, "Tag (alle 20 Minuten Spielzeit)", String.valueOf(HardcoreStart.day(p.level().getServer())));
     }
 }

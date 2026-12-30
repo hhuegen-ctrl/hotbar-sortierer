@@ -53,7 +53,9 @@ public final class StarterKit {
         }
         giveElytra(p);
         p.getInventory().add(Spawners.spawnerItem("minecraft:creeper"));
-        p.sendSystemMessage(Component.literal("Hardcore-Startpaket: Full Iron, eine Elytra (nur 50 Haltbarkeit) und ein Creeper-Spawner. Viel Erfolg!"));
+        p.getInventory().add(new ItemStack(Items.EMERALD, 10));
+        p.setAttached(Skills.BONUS, 10);
+        p.sendSystemMessage(Component.literal("Hardcore-Startpaket: Full Iron, eine Elytra (nur 50 Haltbarkeit), ein Creeper-Spawner, 10 Smaragde und 10 Skillpunkte (Taste K). Viel Erfolg!"));
     }
 
     /** Elytra mit nur 50 Haltbarkeit (liegt im Inventar, damit die Eisen-Brustplatte angezogen bleiben kann). */
