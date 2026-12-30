@@ -57,6 +57,7 @@ public final class Rank {
 
     public static AttachmentType<Long> KILLS;
     public static AttachmentType<Boolean> MARKED;
+    public static AttachmentType<Boolean> TOOL_MARKED;
     static final Identifier HEARTS = Identifier.fromNamespaceAndPath("rucksackplus", "rank_hearts");
     static final String MARK = "rucksack_rank_armor";
     private static boolean inited;
@@ -73,6 +74,8 @@ public final class Rank {
                 b -> b.persistent(Codec.LONG).copyOnDeath());
         MARKED = AttachmentRegistry.create(Identifier.fromNamespaceAndPath("rucksackplus", "rank_marked"),
                 b -> b.persistent(Codec.BOOL).copyOnDeath());
+        TOOL_MARKED = AttachmentRegistry.create(Identifier.fromNamespaceAndPath("rucksackplus", "rank_tool_marked"),
+                b -> b.persistent(Codec.BOOL).copyOnDeath());
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
             if (source.getEntity() instanceof ServerPlayer sp) {
                 int w = weight(entity.getType());
@@ -81,13 +84,7 @@ public final class Rank {
                 }
             }
         });
-        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
-            ServerPlayer p = handler.player;
-            if (!Boolean.TRUE.equals(p.getAttached(MARKED)) && Boolean.TRUE.equals(p.getAttached(StarterKit.GIVEN))) {
-                markWorn(p);   // wer das Startpaket schon hat, dessen getragene Rüstung gehört jetzt zum Rang
-            }
-            apply(p);
-        });
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> joinFix(handler.player));
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             if (server.getTickCount() % 100 == 7) {
                 for (ServerPlayer p : server.getPlayerList().getPlayers()) {
@@ -95,6 +92,18 @@ public final class Rank {
                 }
             }
         });
+    }
+
+    /** Beim Betreten: Rüstung und Multitool, die schon da sind, gehören jetzt zum Rang; dann alles auf den Stand der Kills bringen. */
+    static void joinFix(ServerPlayer p) {
+        if (!Boolean.TRUE.equals(p.getAttached(MARKED)) && Boolean.TRUE.equals(p.getAttached(StarterKit.GIVEN))) {
+            markWorn(p);
+        }
+        if (!Boolean.TRUE.equals(p.getAttached(TOOL_MARKED)) && Boolean.TRUE.equals(p.getAttached(StarterKit.GIVEN))) {
+            ToolRank.markInventory(p);
+            p.setAttached(TOOL_MARKED, true);
+        }
+        apply(p);
     }
 
     /** Was ein Kill zaehlt: normale Monster 1, Bosse viel mehr, alles andere 0. */
@@ -163,6 +172,7 @@ public final class Rank {
         }
         p.sendSystemMessage(Component.literal("Kampfrang " + (index + 1) + " von " + STAGES.length + " erreicht (" + fmtNum(st.kills()) + " Kills): " + st.reward()
                 + ". Du wurdest voll geheilt.").withStyle(ChatFormatting.GOLD));
+        p.sendSystemMessage(Component.literal("Dein Multitool wächst mit: " + ToolRank.STAGES[index].reward() + ".").withStyle(ChatFormatting.AQUA));
     }
 
     /** Die Chat-Uebersicht fuer /rang. */
@@ -173,7 +183,7 @@ public final class Rank {
         for (int i = 0; i < STAGES.length; i++) {
             Stage st = STAGES[i];
             boolean done = k >= st.kills();
-            p.sendSystemMessage(Component.literal((done ? "✔ " : "✘ ") + fmtNum(st.kills()) + " Kills: " + st.reward())
+            p.sendSystemMessage(Component.literal((done ? "✔ " : "✘ ") + fmtNum(st.kills()) + " Kills: " + st.reward() + " | Multitool: " + ToolRank.STAGES[i].reward())
                     .withStyle(done ? ChatFormatting.GREEN : ChatFormatting.GRAY));
         }
         if (s < STAGES.length) {
@@ -227,7 +237,7 @@ public final class Rank {
         return s.getEnchantments().getLevel(h);
     }
 
-    private static void ensure(ItemStack s, ServerPlayer p, ResourceKey<Enchantment> key, int lvl) {
+    static void ensure(ItemStack s, ServerPlayer p, ResourceKey<Enchantment> key, int lvl) {
         if (lvl > 0 && level(s, p, key) < lvl) {
             s.enchant(p.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(key), lvl);
         }
@@ -291,6 +301,7 @@ public final class Rank {
                 }
             }
         }
+        ToolRank.apply(p, stage);
         AttributeInstance hp = p.getAttribute(Attributes.MAX_HEALTH);
         if (hp != null) {
             double want = stage > 0 ? STAGES[stage - 1].hearts() : 0.0;

@@ -74,13 +74,15 @@ public final class StarterKit {
         ow.setAttached(KIT_PLAYERS, l);
     }
 
-    /** Diamantruestung angezogen, dazu Diamant-Multitool, Power-5-Bogen mit einem Stack Pfeile und die Elytra. */
+    /** Diamantruestung angezogen, dazu Diamant-Multitool (wächst auch mit), Power-5-Bogen mit einem Stack Pfeile und die Elytra. */
     public static void give(ServerPlayer p) {
         p.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET));
         p.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE));
         p.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS));
         p.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS));
-        p.getInventory().add(new ItemStack(ModItems.MULTITOOL_DIAMOND));
+        ItemStack tool = new ItemStack(ModItems.MULTITOOL_DIAMOND);
+        ToolRank.mark(tool);   // waechst mit den Kills
+        p.getInventory().add(tool);
         p.getInventory().add(startBow(p));
         p.getInventory().add(new ItemStack(Items.ARROW, Items.ARROW.getDefaultMaxStackSize()));
         p.getInventory().add(enchanted(p, new ItemStack(Items.MACE), net.minecraft.world.item.enchantment.Enchantments.WIND_BURST, 3));
@@ -94,6 +96,7 @@ public final class StarterKit {
         }
         p.setAttached(Skills.BONUS, 10);
         Rank.markWorn(p);   // die Diamantrüstung wächst mit den Kills
+        p.setAttached(Rank.TOOL_MARKED, true);
         // Käfer-Verwandlung ist von Anfang an frei: nichts abgeben, keine 100 Level
         p.setAttached(Upgrade.UNLOCKED, true);
         p.sendSystemMessage(Component.literal("Hardcore-Startpaket: Full Diamond (wächst mit deinen Kills, siehe /rang), Diamant-Multitool, Power-5-Bogen mit einem Stack Pfeilen, Mace mit Windstoß 3, ein Totem, Elytra mit Mending und Unbreaking 3, einen Enderman-Rucksack (Netherit, 10 Upgrades mit Wassertank, Taste B), ein Creeper-Spawner, 10 Smaragde und 10 Skillpunkte (Taste K) und die Käfer-Verwandlung ist schon freigeschaltet. Viel Erfolg!"));
