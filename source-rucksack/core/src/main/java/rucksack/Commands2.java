@@ -59,6 +59,15 @@ public final class Commands2 {
                 Skills.open(c.getSource().getPlayerOrException());
                 return 1;
             }));
+            d.register(Commands.literal("kaefig").executes(c -> {
+                var p = c.getSource().getPlayerOrException();
+                var cage = Cage.empty();
+                if (!p.getInventory().add(cage)) {
+                    net.minecraft.world.level.block.Block.popResource(p.level(), p.blockPosition(), cage);
+                }
+                p.sendSystemMessage(net.minecraft.network.chat.Component.literal("Du hast einen Käfig bekommen. Rechtsklick auf ein Tier oder einen Dorfbewohner fängt es ein, Rechtsklick auf einen Block lässt es wieder frei."));
+                return 1;
+            }));
             d.register(Commands.literal("magnet").executes(c -> {
                 Magnet.toggle(c.getSource().getPlayerOrException());
                 return 1;
