@@ -23,6 +23,8 @@ import net.minecraft.world.item.component.ItemContainerContents;
  */
 public final class SaveGuard {
     static final int LIMIT = 99;
+    /** Zielgroesse: Stapel werden auf 64 aufgeteilt (die Stapelgroesse ist wieder 64). */
+    static final int TARGET = 64;
     private static boolean inited;
 
     private SaveGuard() {
@@ -49,10 +51,55 @@ public final class SaveGuard {
         }
     }
 
+    /**
+     * Stapel im Inventar, die groesser sind als die Stapelgroesse des Gegenstands (zum Beispiel 128er aus der Zeit, als die Grenze noch bei 128 lag),
+     * werden aufgeteilt: die ersten 64 bleiben im Slot, der Rest kommt in leere Inventarslots. Ist kein Slot frei, bleibt der Rest, wo er ist
+     * (nichts geht verloren und nichts wird auf den Boden geworfen). Gibt die Zahl der aufgeteilten Stapel zurueck.
+     */
+    static int splitOversize(ServerPlayer p) {
+        int split = 0;
+        net.minecraft.world.entity.player.Inventory inv = p.getInventory();
+        int main = Math.min(36, inv.getContainerSize());
+        for (int i = 0; i < main; i++) {
+            ItemStack s = inv.getItem(i);
+            int max = Math.max(1, Math.min(TARGET, s.getMaxStackSize()));
+            if (s.isEmpty() || s.getCount() <= max) {
+                continue;
+            }
+            boolean did = false;
+            while (s.getCount() > max) {
+                int free = -1;
+                for (int j = 0; j < main; j++) {
+                    if (inv.getItem(j).isEmpty()) {
+                        free = j;
+                        break;
+                    }
+                }
+                if (free < 0) {
+                    break;
+                }
+                int move = Math.min(max, s.getCount() - max);
+                ItemStack extra = s.copy();
+                extra.setCount(move);
+                s.shrink(move);
+                inv.setItem(free, extra);
+                did = true;
+            }
+            if (did) {
+                split++;
+            }
+        }
+        return split;
+    }
+
     /** Kuerzt zu grosse Stapel in Behaeltern des Spielers. Gibt zurueck, wie viele Stapel gekuerzt wurden. */
     public static int sanitize(ServerPlayer p) {
         try {
             List<ItemStack> overflow = new ArrayList<>();
+            int split = splitOversize(p);
+            if (split > 0) {
+                p.sendSystemMessage(Component.literal("Die Stapelgröße ist wieder 64. " + split + " zu große Stapel habe ich auf leere Inventarslots aufgeteilt.").withStyle(ChatFormatting.YELLOW));
+            }
             int changed = 0;
             for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
                 changed += fix(p.getInventory().getItem(i), overflow);
@@ -69,8 +116,8 @@ public final class SaveGuard {
                         net.minecraft.world.level.block.Block.popResource(p.level(), p.blockPosition(), extra);
                     }
                 }
-                p.sendSystemMessage(Component.literal("Achtung: In deinem Rucksack lagen Stapel über 99 Stück. Minecraft kann das nicht speichern und der Rucksack wäre beim nächsten Betreten weg gewesen. Ich habe " + changed
-                        + " Stapel auf 99 gekürzt, der Rest liegt in deinem Inventar.").withStyle(ChatFormatting.YELLOW));
+                p.sendSystemMessage(Component.literal("Stapel über 64 in deinen Rucksäcken und Kisten wurden aufgeteilt (" + changed
+                        + " Stapel). Der Rest liegt in freien Slots oder in deinem Inventar.").withStyle(ChatFormatting.YELLOW));
             }
             return changed;
         } catch (RuntimeException e) {
@@ -96,11 +143,31 @@ public final class SaveGuard {
             }
             List<ItemStack> slots = icc.itemCopies().collect(java.util.stream.Collectors.toCollection(ArrayList::new));
             int before = n;
-            for (ItemStack it : slots) {
+            for (int si = 0; si < slots.size(); si++) {
+                ItemStack it = slots.get(si);
                 if (it.isEmpty()) {
                     continue;
                 }
                 n += fix(it, overflow);
+                int tmax = Math.max(1, Math.min(TARGET, it.getMaxStackSize()));
+                while (it.getCount() > tmax) {
+                    int free = -1;
+                    for (int j = 0; j < slots.size(); j++) {
+                        if (slots.get(j).isEmpty()) {
+                            free = j;
+                            break;
+                        }
+                    }
+                    if (free < 0) {
+                        break;
+                    }
+                    int move = Math.min(tmax, it.getCount() - tmax);
+                    ItemStack extra = it.copy();
+                    extra.setCount(move);
+                    it.shrink(move);
+                    slots.set(free, extra);
+                    n++;
+                }
                 while (it.getCount() > LIMIT) {
                     int over = Math.min(it.getCount() - LIMIT, LIMIT);
                     ItemStack extra = it.copy();
