@@ -88,6 +88,7 @@ public final class Spawners {
             }
         };
         boolean ready;
+        SpawnerStorage.View view;
         String mob = "";
         long checked = -1000;
 
@@ -141,6 +142,7 @@ public final class Spawners {
                 ENTRIES.remove(sb);
             }
         });
+        SpawnerStorage.init();
         ServerTickEvents.END_LEVEL_TICK.register(Spawners::tick);
 
         UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
