@@ -25,6 +25,7 @@ public final class Commands2 {
         Cage.init();
         BigEnderChest.init();
         TreeFeller.init();
+        FletcherTrade.init();
         Rank.init();
         Skills.init();
         Magnet.init();
