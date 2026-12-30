@@ -76,6 +76,8 @@ public final class SaveGuard {
                     }
                 }
                 if (free < 0) {
+                    s.setCount(max);   // kein Platz: der Rest wird geloescht
+                    did = true;
                     break;
                 }
                 int move = Math.min(max, s.getCount() - max);
@@ -98,7 +100,7 @@ public final class SaveGuard {
             List<ItemStack> overflow = new ArrayList<>();
             int split = splitOversize(p);
             if (split > 0) {
-                p.sendSystemMessage(Component.literal("Die Stapelgröße ist wieder 64. " + split + " zu große Stapel habe ich auf leere Inventarslots aufgeteilt.").withStyle(ChatFormatting.YELLOW));
+                p.sendSystemMessage(Component.literal("Die Stapelgröße ist wieder 64. " + split + " zu große Stapel habe ich auf leere Inventarslots aufgeteilt, was nicht mehr passte, ist gelöscht.").withStyle(ChatFormatting.YELLOW));
             }
             int changed = 0;
             for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
@@ -117,7 +119,7 @@ public final class SaveGuard {
                     }
                 }
                 p.sendSystemMessage(Component.literal("Stapel über 64 in deinen Rucksäcken und Kisten wurden aufgeteilt (" + changed
-                        + " Stapel). Der Rest liegt in freien Slots oder in deinem Inventar.").withStyle(ChatFormatting.YELLOW));
+                        + " Stapel). Was nicht mehr hineinpasste, ist gelöscht.").withStyle(ChatFormatting.YELLOW));
             }
             return changed;
         } catch (RuntimeException e) {
@@ -159,6 +161,8 @@ public final class SaveGuard {
                         }
                     }
                     if (free < 0) {
+                        it.setCount(tmax);   // kein Platz im Behaelter: der Rest wird geloescht
+                        n++;
                         break;
                     }
                     int move = Math.min(tmax, it.getCount() - tmax);
