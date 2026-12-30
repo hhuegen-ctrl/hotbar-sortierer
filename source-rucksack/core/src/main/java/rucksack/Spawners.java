@@ -435,6 +435,23 @@ public final class Spawners {
         } else {
             title = Component.empty().append(type.getDescription()).append(Component.literal("-Spawner (produziert nichts)"));
         }
+        Component hint = killHint(e, sb);
+        if (hint != null) {
+            sp.sendOverlayMessage(hint);
+        }
         sp.openMenu(new SimpleMenuProvider((id, inv, pl) -> ChestMenu.sixRows(id, inv, e.box), title));
+    }
+
+    /** Hinweis fuer die Anzeige ueber der Leiste: wie viele Kills bereitliegen und wie man sie abholt (nur bei Monster-Spawnern). */
+    static Component killHint(Entry e, SpawnerBlockEntity sb) {
+        EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.parse(e.mob.isEmpty() ? "minecraft:pig" : e.mob));
+        if (!Rank.isMonster(type)) {
+            return null;
+        }
+        accrueKills(e, sb.getLevel().getGameTime());
+        Long k = sb.getAttached(KILLS);
+        long n = k == null ? 0 : k;
+        return Component.literal(Rank.fmtNum(n) + " Kills zum Abholen: Shift + Rechtsklick mit leerer Hand auf den Spawner")
+                .withStyle(n > 0 ? net.minecraft.ChatFormatting.GREEN : net.minecraft.ChatFormatting.GRAY);
     }
 }
