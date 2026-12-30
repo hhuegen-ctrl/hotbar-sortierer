@@ -13,6 +13,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -36,9 +37,15 @@ public final class TreeFeller {
         });
     }
 
+    /** Boden, auf dem Baeume wachsen: Erde, Gras, Podzol (Riesen-Dschungel/Fichte), Myzel, Schlamm, Moos, Wurzelerde, Grobe Erde. */
+    static boolean isGround(BlockState s) {
+        return s.is(BlockTags.DIRT) || s.is(Blocks.PODZOL) || s.is(Blocks.GRASS_BLOCK) || s.is(Blocks.DIRT) || s.is(Blocks.COARSE_DIRT)
+                || s.is(Blocks.MYCELIUM) || s.is(Blocks.ROOTED_DIRT) || s.is(Blocks.MOSS_BLOCK) || s.is(Blocks.MUD) || s.is(Blocks.MUDDY_MANGROVE_ROOTS);
+    }
+
     /** Faellt den Baum, wenn pos der unterste Stamm-Block war. Gibt die Zahl der zusaetzlich gefaellten Stamm-Bloecke zurueck. */
     public static int fell(ServerLevel w, ServerPlayer p, BlockPos pos, BlockState broken) {
-        if (!broken.is(BlockTags.LOGS) || !w.getBlockState(pos.below()).is(BlockTags.DIRT)) {
+        if (!broken.is(BlockTags.LOGS) || !isGround(w.getBlockState(pos.below()))) {
             return 0;
         }
         List<BlockPos> logs = new ArrayList<>();
