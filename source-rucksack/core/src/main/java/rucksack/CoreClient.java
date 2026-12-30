@@ -14,6 +14,7 @@ public final class CoreClient {
     private static KeyMapping transformKey;
     private static KeyMapping wingsKey;
     private static KeyMapping baseKey;
+    private static KeyMapping skillsKey;
 
     private CoreClient() {
     }
@@ -32,6 +33,7 @@ public final class CoreClient {
         transformKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.rucksackplus.transform", InputConstants.KEY_R, category));
         wingsKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.rucksackplus.wings", InputConstants.KEY_G, category));
         baseKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.rucksackplus.base", InputConstants.KEY_B, category));
+        skillsKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.rucksackplus.skills", InputConstants.KEY_K, category));
         net.minecraft.client.renderer.entity.EntityRenderers.register(net.minecraft.client.core.registries.BuiltInClientRegistries.ENTITY_RENDERER, ModEntities.FLUGGERAET, FluggeraetRenderer::new);
         ClientPlayNetworking.registerGlobalReceiver(OpenUpgradePayload.ID,
                 (payload, context) -> context.client().gui.setScreen(new UpgradeScreen(payload.counts(), payload.unlocked())));
@@ -49,6 +51,11 @@ public final class CoreClient {
             while (baseKey.consumeClick()) {
                 if (mc.player != null && mc.gui.screen() == null) {
                     ClientPlayNetworking.send(new FormActionPayload(2));
+                }
+            }
+            while (skillsKey.consumeClick()) {
+                if (mc.player != null && mc.gui.screen() == null) {
+                    ClientPlayNetworking.send(new OpenSkillsPayload());
                 }
             }
             while (toggleKey.consumeClick()) {

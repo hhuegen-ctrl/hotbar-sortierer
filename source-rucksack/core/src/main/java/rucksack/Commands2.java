@@ -21,6 +21,9 @@ public final class Commands2 {
         }
         inited = true;
         Homes.init();
+        Skills.init();
+        Magnet.init();
+        XpBank.init();
         CommandRegistrationCallback.EVENT.register((d, access, env) -> {
             d.register(Commands.literal("home")
                     .executes(c -> {
@@ -50,6 +53,31 @@ public final class Commands2 {
                         Homes.delete(c.getSource().getPlayerOrException(), IntegerArgument.getInteger(c, "nr") - 1);
                         return 1;
                     })));
+            d.register(Commands.literal("skills").executes(c -> {
+                Skills.open(c.getSource().getPlayerOrException());
+                return 1;
+            }));
+            d.register(Commands.literal("magnet").executes(c -> {
+                Magnet.toggle(c.getSource().getPlayerOrException());
+                return 1;
+            }));
+            d.register(Commands.literal("stats").executes(c -> {
+                PlayerStats.open(c.getSource().getPlayerOrException());
+                return 1;
+            }));
+            d.register(Commands.literal("xpbank")
+                    .executes(c -> {
+                        XpBank.open(c.getSource().getPlayerOrException());
+                        return 1;
+                    })
+                    .then(Commands.literal("einzahlen")
+                            .then(Commands.literal("alle").executes(c -> XpBank.deposit(c.getSource().getPlayerOrException(), -1) > 0 ? 1 : 0))
+                            .then(Commands.argument("level", IntegerArgument.integer(1)).executes(c ->
+                                    XpBank.deposit(c.getSource().getPlayerOrException(), IntegerArgument.getInteger(c, "level")) > 0 ? 1 : 0)))
+                    .then(Commands.literal("abheben")
+                            .then(Commands.literal("alle").executes(c -> XpBank.withdraw(c.getSource().getPlayerOrException(), -1) > 0 ? 1 : 0))
+                            .then(Commands.argument("level", IntegerArgument.integer(1)).executes(c ->
+                                    XpBank.withdraw(c.getSource().getPlayerOrException(), IntegerArgument.getInteger(c, "level")) > 0 ? 1 : 0))));
             d.register(Commands.literal("rtp")
                     .executes(c -> rtp(c.getSource(), Level.OVERWORLD))
                     .then(Commands.literal("overworld").executes(c -> rtp(c.getSource(), Level.OVERWORLD)))
