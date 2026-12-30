@@ -60,6 +60,8 @@ public final class SpawnerMobs {
             String[] p = r.split(" ");
             TABLE.put("minecraft:" + p[0], new Prod(p[0], "minecraft:" + p[1], Double.parseDouble(p[2])));
         }
+        // Diamant-Spawner (Traeger-Mob Illusionist): 1 Diamantblock alle 10 Minuten
+        TABLE.put("minecraft:illusioner", new Prod("illusioner", "minecraft:diamond_block", 0.1));
     }
 
     private SpawnerMobs() {
@@ -79,3 +81,11 @@ for m,i,r in rows:
             "minecraft:item_name":{"translate":"entity.minecraft."+m,"extra":[{"text":"-Spawner"}]}}}}
     json.dump(rec,open(os.path.join(d,'spawner_%s.json'%m),'w'),indent=1)
 print(len(rows),'Rezepte')
+
+# Diamant-Spawner: 8 Diamantbloecke + Diamant, liefert Diamantbloecke
+rec={"type":"minecraft:crafting_shaped","category":"misc","pattern":["DDD","DXD","DDD"],
+     "key":{"D":"minecraft:diamond_block","X":"minecraft:diamond"},
+     "result":{"id":"minecraft:spawner","count":1,"components":{
+        "minecraft:block_entity_data":{"id":"minecraft:mob_spawner","SpawnData":{"entity":{"id":"minecraft:illusioner"}}},
+        "minecraft:item_name":{"text":"Diamant-Spawner"}}}}
+json.dump(rec,open(os.path.join(d,'spawner_illusioner.json'),'w'),indent=1)

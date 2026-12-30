@@ -107,6 +107,8 @@ public final class SpawnerMobs {
             String[] p = r.split(" ");
             TABLE.put("minecraft:" + p[0], new Prod(p[0], "minecraft:" + p[1], Double.parseDouble(p[2])));
         }
+        // Diamant-Spawner (Traeger-Mob Illusionist): 1 Diamantblock alle 10 Minuten
+        TABLE.put("minecraft:illusioner", new Prod("illusioner", "minecraft:diamond_block", 0.1));
     }
 
     private SpawnerMobs() {

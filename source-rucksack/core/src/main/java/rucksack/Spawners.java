@@ -54,6 +54,9 @@ public final class Spawners {
     static final double KILLS_PER_MINUTE = 12.0;
     static final long KILLS_MAX = 10_000_000L;
 
+    /** Der Diamant-Spawner (Traeger-Mob): liefert Diamantbloecke, zaehlt keine Kills. */
+    static final String DIAMOND_MOB = "minecraft:illusioner";
+
     /** Zeitpunkt (Spielzeit) je Erz-Block, bis zu dem dessen Ertrag schon gezaehlt ist. */
     public static AttachmentType<java.util.Map<String, Long>> MOD_LAST;
 
@@ -388,7 +391,7 @@ public final class Spawners {
             sp.sendSystemMessage(Component.literal("Hier sind noch keine Kills zum Abholen.").withStyle(net.minecraft.ChatFormatting.YELLOW));
             return 0;
         }
-        if (!Rank.isMonster(type)) {
+        if (!Rank.isMonster(type) || DIAMOND_MOB.equals(e.mob)) {
             sp.sendSystemMessage(Component.empty().append(name).append(Component.literal(" ist kein Monster, hier gibt es keine Kills für den Kampfrang."))
                     .withStyle(net.minecraft.ChatFormatting.YELLOW));
             return 0;
@@ -528,7 +531,7 @@ public final class Spawners {
         EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.parse(e.mob.isEmpty() ? "minecraft:pig" : e.mob));
         if (p != null) {
             Item item = BuiltInRegistries.ITEM.getValue(Identifier.parse(p.item()));
-            title = Component.empty().append(type.getDescription()).append(Component.literal("-Spawner: " + fmt(p.perMinute()) + " "))
+            title = Component.empty().append(DIAMOND_MOB.equals(e.mob) ? Component.literal("Diamant") : type.getDescription()).append(Component.literal("-Spawner: " + fmt(p.perMinute()) + " "))
                     .append(new ItemStack(item).getHoverName()).append(Component.literal(" pro Minute"));
         } else {
             title = Component.empty().append(type.getDescription()).append(Component.literal("-Spawner (produziert nichts)"));
@@ -549,7 +552,7 @@ public final class Spawners {
     /** Hinweis fuer die Anzeige ueber der Leiste: wie viele Kills bereitliegen und wie man sie abholt (nur bei Monster-Spawnern). */
     static Component killHint(Entry e, SpawnerBlockEntity sb) {
         EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.parse(e.mob.isEmpty() ? "minecraft:pig" : e.mob));
-        if (!Rank.isMonster(type)) {
+        if (!Rank.isMonster(type) || DIAMOND_MOB.equals(e.mob)) {
             return null;
         }
         accrueKills(e, sb.getLevel().getGameTime());
