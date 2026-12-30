@@ -81,6 +81,15 @@ public final class Commands2 {
                 Rank.show(c.getSource().getPlayerOrException());
                 return 1;
             }));
+            d.register(Commands.literal("totem").executes(c -> {
+                var p = c.getSource().getPlayerOrException();
+                var totem = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.TOTEM_OF_UNDYING);
+                if (!p.getInventory().add(totem)) {
+                    net.minecraft.world.level.block.Block.popResource(p.level(), p.blockPosition(), totem);
+                }
+                p.sendSystemMessage(net.minecraft.network.chat.Component.literal("Du hast einen Totem der Unsterblichkeit bekommen."));
+                return 1;
+            }));
             d.register(Commands.literal("raus").executes(c -> Aircraft.exitCommand(c.getSource().getPlayerOrException()) ? 1 : 0));
             d.register(Commands.literal("trash").executes(c -> {
                 Trash.open(c.getSource().getPlayerOrException());
