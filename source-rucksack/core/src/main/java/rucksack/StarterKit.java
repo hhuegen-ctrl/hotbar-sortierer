@@ -50,11 +50,13 @@ public final class StarterKit {
         p.getInventory().add(new ItemStack(ModItems.MULTITOOL_DIAMOND));
         p.getInventory().add(startBow(p));
         p.getInventory().add(new ItemStack(Items.ARROW, Items.ARROW.getDefaultMaxStackSize()));
+        p.getInventory().add(enchanted(p, new ItemStack(Items.MACE), net.minecraft.world.item.enchantment.Enchantments.WIND_BURST, 3));
+        p.getInventory().add(new ItemStack(Items.TOTEM_OF_UNDYING));
         giveElytra(p);
         p.getInventory().add(Spawners.spawnerItem("minecraft:creeper"));
         p.getInventory().add(new ItemStack(Items.EMERALD, 10));
         p.setAttached(Skills.BONUS, 10);
-        p.sendSystemMessage(Component.literal("Hardcore-Startpaket: Full Diamond, Diamant-Multitool, Power-5-Bogen mit einem Stack Pfeilen, Elytra mit Mending und Unbreaking 3, ein Creeper-Spawner, 10 Smaragde und 10 Skillpunkte (Taste K). Viel Erfolg!"));
+        p.sendSystemMessage(Component.literal("Hardcore-Startpaket: Full Diamond, Diamant-Multitool, Power-5-Bogen mit einem Stack Pfeilen, Mace mit Windstoß 3, ein Totem, Elytra mit Mending und Unbreaking 3, ein Creeper-Spawner, 10 Smaragde und 10 Skillpunkte (Taste K). Viel Erfolg!"));
     }
 
     private static ItemStack enchanted(ServerPlayer p, ItemStack s, net.minecraft.resources.ResourceKey<net.minecraft.world.item.enchantment.Enchantment> key, int level) {
