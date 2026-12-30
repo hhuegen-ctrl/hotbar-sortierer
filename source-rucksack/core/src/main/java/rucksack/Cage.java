@@ -20,8 +20,6 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Leashable;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
-import net.minecraft.world.entity.boss.wither.WitherBoss;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -31,7 +29,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 
-/** Kaefig: Rechtsklick auf ein Tier oder einen Dorfbewohner faengt es ein, Rechtsklick auf einen Block laesst es wieder frei. */
+/** Kaefig: Rechtsklick auf JEDES Tier/Mob (auch Enderdrache und Wither) oder einen Dorfbewohner faengt es ein, Rechtsklick auf einen Block laesst es wieder frei. */
 public final class Cage {
     static final String K_CAGE = "rucksack_cage";
     static final String K_ENTITY = "rucksack_cage_entity";
@@ -100,12 +98,19 @@ public final class Cage {
     }
 
     public static boolean canCatch(Entity e) {
-        return e instanceof Mob && !(e instanceof EnderDragon) && !(e instanceof WitherBoss) && !e.isVehicle() && !e.isPassenger();
+        return e instanceof Mob && !e.isRemoved();
     }
 
     public static void capture(ServerLevel level, ServerPlayer p, InteractionHand hand, Entity e) {
         if (e instanceof Leashable l && l.isLeashed()) {
             l.dropLeash();
+        }
+        // Tier sitzt in Boot/auf Pferd oder hat Reiter: vorher trennen, sonst gaeben es Reiter-Duplikate
+        if (e.isPassenger()) {
+            e.stopRiding();
+        }
+        if (e.isVehicle()) {
+            e.ejectPassengers();
         }
         TagValueOutput out = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
         if (!e.save(out)) {
