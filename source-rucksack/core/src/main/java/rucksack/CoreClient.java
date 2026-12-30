@@ -23,7 +23,6 @@ public final class CoreClient {
         if (CoreMain.oldLauncher()) {
             return;
         }
-        Hooks.client = new ClientUi();
         KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("rucksackplus", "main"));
         toggleKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.rucksackplus.toggle", InputConstants.KEY_V, category));
@@ -32,7 +31,7 @@ public final class CoreClient {
                 (payload, context) -> context.client().gui.setScreen(new LabScreen(payload.owner(), payload.name())));
         transformKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.rucksackplus.transform", InputConstants.KEY_R, category));
         wingsKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.rucksackplus.wings", InputConstants.KEY_G, category));
-        baseKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.rucksackplus.base", InputConstants.KEY_B, category));
+        baseKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.rucksackplus.base", InputConstants.KEY_N, category));
         skillsKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.rucksackplus.skills", InputConstants.KEY_K, category));
         net.minecraft.client.renderer.entity.EntityRenderers.register(net.minecraft.client.core.registries.BuiltInClientRegistries.ENTITY_RENDERER, ModEntities.FLUGGERAET, FluggeraetRenderer::new);
         ClientPlayNetworking.registerGlobalReceiver(OpenUpgradePayload.ID,

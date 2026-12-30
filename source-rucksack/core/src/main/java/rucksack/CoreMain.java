@@ -1,7 +1,5 @@
 package rucksack;
 
-import rucksack.launcher.api.Hooks;
-
 /** Austauschbarer Kern: der ganze Rucksack. Der feste Teil ruft nur ueber kleine Haken hierher. */
 public final class CoreMain {
     private CoreMain() {
@@ -36,7 +34,6 @@ public final class CoreMain {
         Upgrade.init();
         Aircraft.init();
         CreativeTab.init();
-        Hooks.api = Backpack::addSlots;
         System.out.println("[Rucksack Plus] Kern gestartet.");
     }
 }
