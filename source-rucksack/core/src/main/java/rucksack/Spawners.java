@@ -70,6 +70,12 @@ public final class Spawners {
     }
 
     static final Map<SpawnerBlockEntity, Entry> ENTRIES = new LinkedHashMap<>();
+
+    /** Frisch gesetzter Spawner, dem noch sein Mob aus dem Gegenstand eingetragen werden muss. */
+    record Pending(ServerLevel level, List<BlockPos> spots, String mob, long tick) {
+    }
+
+    static final List<Pending> PENDING = new ArrayList<>();
     private static Field rangeField;
     private static boolean inited;
 
@@ -105,6 +111,22 @@ public final class Spawners {
         ServerTickEvents.END_LEVEL_TICK.register(Spawners::tick);
 
         UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
+            // Spawner-Gegenstand wird gesetzt: Mob merken (Minecraft uebernimmt die Daten sonst nur bei Operatoren)
+            if (world instanceof ServerLevel sl && !player.isSpectator()) {
+                ItemStack held = player.getItemInHand(hand);
+                if (held.is(Items.SPAWNER)) {
+                    String mob = itemMob(held);
+                    if (!mob.isEmpty()) {
+                        List<BlockPos> spots = new ArrayList<>();
+                        for (BlockPos c : List.of(hit.getBlockPos(), hit.getBlockPos().relative(hit.getDirection()))) {
+                            if (!sl.getBlockState(c).is(Blocks.SPAWNER)) {
+                                spots.add(c);
+                            }
+                        }
+                        PENDING.add(new Pending(sl, spots, mob, sl.getGameTime()));
+                    }
+                }
+            }
             if (hand != InteractionHand.MAIN_HAND || player.isShiftKeyDown() || player.isSpectator()) {
                 return InteractionResult.PASS;
             }
@@ -128,10 +150,11 @@ public final class Spawners {
             if (player.isCreative()) {
                 return;
             }
-            String mob = e != null ? e.mob : mobId(sb);
-            if (mob != null && !mob.isEmpty()) {
-                Block.popResource(world, pos, spawnerItem(mob));
+            String mob = e != null && !e.mob.isEmpty() ? e.mob : mobId(sb);
+            if (mob == null || mob.isEmpty()) {
+                mob = "minecraft:pig";   // leerer Spawner (zum Beispiel von frueher): wenigstens ein Spawner kommt zurueck
             }
+            Block.popResource(world, pos, spawnerItem(mob));
             List<ItemStack> inv = sb.getAttached(STORE);
             if (inv != null) {
                 for (ItemStack s : inv) {
@@ -217,8 +240,49 @@ public final class Spawners {
         e.be.setChanged();
     }
 
+    /** Mob-Kennung eines Spawner-Gegenstands (aus seinen Daten). */
+    public static String itemMob(ItemStack s) {
+        TypedEntityData<?> d = s.get(DataComponents.BLOCK_ENTITY_DATA);
+        if (d == null) {
+            return "";
+        }
+        CompoundTag sd = d.copyTagWithoutId().getCompoundOrEmpty("SpawnData");
+        return sd.getCompoundOrEmpty("entity").getStringOr("id", "");
+    }
+
+    static void settle(ServerLevel world, long now) {
+        Iterator<Pending> pi = PENDING.iterator();
+        while (pi.hasNext()) {
+            Pending p = pi.next();
+            if (p.level() != world) {
+                continue;
+            }
+            boolean done = false;
+            for (BlockPos c : p.spots()) {
+                if (world.getBlockState(c).is(Blocks.SPAWNER) && world.getBlockEntity(c) instanceof SpawnerBlockEntity sb) {
+                    if (!p.mob().equals(mobId(sb))) {
+                        sb.setEntityId(BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.parse(p.mob())), world.getRandom());
+                        sb.setChanged();
+                        Entry e = ENTRIES.get(sb);
+                        if (e != null) {
+                            e.checked = -1000;
+                        }
+                    }
+                    done = true;
+                    break;
+                }
+            }
+            if (done || now - p.tick() > 5) {
+                pi.remove();
+            }
+        }
+    }
+
     static void tick(ServerLevel world) {
         long now = world.getGameTime();
+        if (!PENDING.isEmpty()) {
+            settle(world, now);
+        }
         if (now % 20 != 0) {
             return;
         }
