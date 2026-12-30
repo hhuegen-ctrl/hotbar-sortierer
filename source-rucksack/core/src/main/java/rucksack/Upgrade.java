@@ -35,25 +35,25 @@ public final class Upgrade {
     public static final int LEVELS = 1000;
 
     public static final List<Req> REQS = List.of(
-            new Req("netherite_block", "Netherit-Blöcke", 9, s -> s.is(Items.NETHERITE_BLOCK)),
-            new Req("diamond_block", "Diamantblöcke", 300, s -> s.is(Items.DIAMOND_BLOCK)),
-            new Req("mace", "Streitkolben", 4, s -> s.is(Items.MACE)),
-            new Req("n_helmet", "Netherit-Helme", 4, s -> s.is(Items.NETHERITE_HELMET)),
-            new Req("n_chest", "Netherit-Brustpanzer", 4, s -> s.is(Items.NETHERITE_CHESTPLATE)),
-            new Req("n_legs", "Netherit-Hosen", 4, s -> s.is(Items.NETHERITE_LEGGINGS)),
-            new Req("n_boots", "Netherit-Stiefel", 4, s -> s.is(Items.NETHERITE_BOOTS)),
-            new Req("d_helmet", "Diamant-Helme", 10, s -> s.is(Items.DIAMOND_HELMET)),
-            new Req("d_chest", "Diamant-Brustpanzer", 10, s -> s.is(Items.DIAMOND_CHESTPLATE)),
-            new Req("d_legs", "Diamant-Hosen", 10, s -> s.is(Items.DIAMOND_LEGGINGS)),
-            new Req("d_boots", "Diamant-Stiefel", 10, s -> s.is(Items.DIAMOND_BOOTS)),
-            new Req("multitool", "Netherit-Multitools", 4, s -> s.is(ModItems.MULTITOOL_NETHERITE)),
-            new Req("book", "Verzauberte Bücher", 100, s -> s.is(Items.ENCHANTED_BOOK)),
-            new Req("elytra", "Elytren", 10, s -> s.is(Items.ELYTRA)),
-            new Req("rocket", "Raketen (Flugdauer 3)", 500, s -> {
+            new Req("netherite_block", "Netherit-Blöcke", 1, s -> s.is(Items.NETHERITE_BLOCK)),
+            new Req("diamond_block", "Diamantblöcke", 30, s -> s.is(Items.DIAMOND_BLOCK)),
+            new Req("mace", "Streitkolben", 1, s -> s.is(Items.MACE)),
+            new Req("n_helmet", "Netherit-Helme", 1, s -> s.is(Items.NETHERITE_HELMET)),
+            new Req("n_chest", "Netherit-Brustpanzer", 1, s -> s.is(Items.NETHERITE_CHESTPLATE)),
+            new Req("n_legs", "Netherit-Hosen", 1, s -> s.is(Items.NETHERITE_LEGGINGS)),
+            new Req("n_boots", "Netherit-Stiefel", 1, s -> s.is(Items.NETHERITE_BOOTS)),
+            new Req("d_helmet", "Diamant-Helme", 1, s -> s.is(Items.DIAMOND_HELMET)),
+            new Req("d_chest", "Diamant-Brustpanzer", 1, s -> s.is(Items.DIAMOND_CHESTPLATE)),
+            new Req("d_legs", "Diamant-Hosen", 1, s -> s.is(Items.DIAMOND_LEGGINGS)),
+            new Req("d_boots", "Diamant-Stiefel", 1, s -> s.is(Items.DIAMOND_BOOTS)),
+            new Req("multitool", "Netherit-Multitools", 1, s -> s.is(ModItems.MULTITOOL_NETHERITE)),
+            new Req("book", "Verzauberte Bücher", 10, s -> s.is(Items.ENCHANTED_BOOK)),
+            new Req("elytra", "Elytren", 1, s -> s.is(Items.ELYTRA)),
+            new Req("rocket", "Raketen (Flugdauer 3)", 50, s -> {
                 Fireworks f = s.get(DataComponents.FIREWORKS);
                 return s.is(Items.FIREWORK_ROCKET) && f != null && f.flightDuration() == 3;
             }),
-            new Req("tnt", "TNT", 200, s -> s.is(Items.TNT)));
+            new Req("tnt", "TNT", 20, s -> s.is(Items.TNT)));
 
     public static AttachmentType<Map<String, Integer>> PROGRESS;
     public static AttachmentType<Boolean> UNLOCKED;

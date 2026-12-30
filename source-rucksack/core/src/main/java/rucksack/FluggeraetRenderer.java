@@ -3,6 +3,8 @@ package rucksack;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.EntityRenderer;
@@ -32,11 +34,28 @@ public class FluggeraetRenderer extends EntityRenderer<FluggeraetEntity, Flugger
         super.extractRenderState(e, s, tick);
         s.yaw = e.getViewYRot(tick);
         s.wings = e.hasWings();
+        // Der eigene Koerper wird genau dort gezeichnet, wo die Kamera des Spielers ist (nicht an der verzoegerten Server-Position),
+        // sonst ruckelt und hinkt er beim schnellen Fliegen hinterher.
+        LocalPlayer me = mine(e);
+        if (me != null) {
+            s.x = Mth.lerp((double) tick, me.xOld, me.getX());
+            s.y = Mth.lerp((double) tick, me.yOld, me.getY());
+            s.z = Mth.lerp((double) tick, me.zOld, me.getZ());
+            s.yaw = Mth.rotLerp(tick, me.yRotO, me.getYRot());
+        }
+    }
+
+    private static LocalPlayer mine(FluggeraetEntity e) {
+        LocalPlayer me = Minecraft.getInstance().player;
+        return me != null && !e.isInBase() && e.getOwnerId() == me.getId() ? me : null;
     }
 
     @Override
     public boolean shouldRender(FluggeraetEntity e, Frustum frustum, double x, double y, double z, float partialTick) {
         Minecraft mc = Minecraft.getInstance();
+        if (mine(e) != null) {
+            return !mc.options.getCameraType().isFirstPerson();
+        }
         Entity cam = mc.getCameraEntity();
         if (cam != null && mc.options.getCameraType().isFirstPerson() && !e.isInBase() && cam.distanceToSqr(e) < 9.0) {
             return false;

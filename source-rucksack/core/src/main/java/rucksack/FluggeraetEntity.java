@@ -24,6 +24,7 @@ import net.minecraft.world.level.storage.ValueOutput;
 public class FluggeraetEntity extends Entity {
     private static final EntityDataAccessor<Boolean> WINGS = SynchedEntityData.defineId(FluggeraetEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> IN_BASE = SynchedEntityData.defineId(FluggeraetEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Integer> OWNER_ID = SynchedEntityData.defineId(FluggeraetEntity.class, EntityDataSerializers.INT);
     private UUID owner;
 
     public FluggeraetEntity(EntityType<? extends FluggeraetEntity> type, Level world) {
@@ -55,8 +56,14 @@ public class FluggeraetEntity extends Entity {
         this.entityData.set(IN_BASE, v);
     }
 
+    /** Netzwerk-Kennung des Besitzers (damit der Client weiss, welcher Koerper zu ihm gehoert). */
+    public int getOwnerId() {
+        return this.entityData.get(OWNER_ID);
+    }
+
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(OWNER_ID, -1);
         builder.define(WINGS, false);
         builder.define(IN_BASE, false);
     }
@@ -64,10 +71,13 @@ public class FluggeraetEntity extends Entity {
     @Override
     public void tick() {
         super.tick();
-        if (!(this.level() instanceof ServerLevel sw) || this.tickCount % 20 != 0 || owner == null) {
+        if (!(this.level() instanceof ServerLevel sw) || (this.tickCount % 20 != 0 && this.tickCount > 2) || owner == null) {
             return;
         }
         ServerPlayer p = sw.getServer().getPlayerList().getPlayer(owner);
+        if (p != null && getOwnerId() != p.getId()) {
+            this.entityData.set(OWNER_ID, p.getId());
+        }
         // Gehoert der Koerper nicht mehr zum aktuellen Koerper des Spielers (z.B. nach dem Tod), verschwindet er
         if (p != null && !this.getUUID().equals(Aircraft.bodyUuid(p))) {
             this.discard();
