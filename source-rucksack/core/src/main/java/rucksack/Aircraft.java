@@ -127,6 +127,7 @@ public final class Aircraft {
     }
 
     public static void action(ServerPlayer p, int a) {
+        repairOutside(p);
         if (!Upgrade.unlocked(p)) {
             msg(p, "Dafür brauchst du erst das Labor-Upgrade.", ChatFormatting.RED);
             return;
@@ -156,6 +157,7 @@ public final class Aircraft {
 
     /** Knopf im Upgrade-Menue: wieder ganz normaler Spieler (aus jedem grossen Zustand ausser in der Basis). */
     public static void backToNormal(ServerPlayer p) {
+        repairOutside(p);
         if (inBase(p)) {
             msg(p, "Du bist in der Basis. Geh zum Führerhaus, um zurückzukehren.", ChatFormatting.YELLOW);
         } else if (form(p) == 0) {
@@ -313,6 +315,7 @@ public final class Aircraft {
     /** Jeden Tick: Koerper folgt dem Spieler, kein Fallschaden, Spieler in der Basis bleibt im Baubereich. */
     private static void tick(MinecraftServer server) {
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            repairOutside(p);
             int f = form(p);
             if (f <= 0) {
                 continue;
@@ -408,6 +411,39 @@ public final class Aircraft {
             ab.setFlyingSpeed(0.05f);
             p.onUpdateAbilities();
         }
+    }
+
+    /**
+     * Wer die Basis auf anderem Weg verlassen hat (/rtp, /home, /tpa, Befehle ...), steht draußen, gilt aber noch als "in der Basis".
+     * Dann wird der Zustand sofort richtig gesetzt: wieder groß (neuer Körper hier) oder ganz normal.
+     */
+    public static boolean repairOutside(ServerPlayer p) {
+        if (!Boolean.TRUE.equals(p.getAttached(IN_BASE)) || p.level().dimension().equals(POCKET)) {
+            return false;
+        }
+        MinecraftServer server = p.level().getServer();
+        p.setAttached(IN_BASE, false);
+        discardBody(server, bodyUuid(p));
+        p.setAttached(BODY, "");
+        p.setAttached(BODY_POS, "");
+        if (form(p) <= 0) {
+            setWingsInternal(p, false);
+            removeBodyFlag(p);
+            removeHealth(p);
+            msg(p, "Du hast die Basis verlassen.", ChatFormatting.GOLD);
+            return true;
+        }
+        addFlags(p);
+        FluggeraetEntity body = spawnBody(p);
+        if (body != null) {
+            p.setAttached(BODY, body.getUUID().toString());
+            body.setInBase(false);
+        }
+        if (form(p) == 2) {
+            setWingsInternal(p, true);
+        }
+        msg(p, "Du hast die Basis verlassen und bist wieder groß.", ChatFormatting.GOLD);
+        return true;
     }
 
     /** Notausgang: wieder ganz normaler Spieler am Welt-Spawn der Oberwelt. Funktioniert immer, auch wenn Merker fehlen. */
