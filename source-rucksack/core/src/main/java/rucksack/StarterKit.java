@@ -17,6 +17,8 @@ import net.minecraft.world.item.Items;
 public final class StarterKit {
     public static AttachmentType<Boolean> GIVEN;
     public static AttachmentType<Boolean> ELYTRA_GIVEN;
+    /** Zusaetzlich in der Welt gemerkt (Spieler-UUIDs), falls die Spieler-Anhaenge einmal nicht gespeichert werden. */
+    public static AttachmentType<java.util.List<String>> KIT_PLAYERS;
 
     private StarterKit() {
     }
@@ -24,21 +26,52 @@ public final class StarterKit {
     public static void init() {
         GIVEN = AttachmentRegistry.create(Identifier.fromNamespaceAndPath("rucksackplus", "kit_given"),
                 b -> b.persistent(Codec.BOOL).initializer(() -> false));
+        KIT_PLAYERS = AttachmentRegistry.create(Identifier.fromNamespaceAndPath("rucksackplus", "kit_players"),
+                b -> b.persistent(Codec.STRING.listOf()));
         ELYTRA_GIVEN = AttachmentRegistry.create(Identifier.fromNamespaceAndPath("rucksackplus", "kit_elytra_given"),
                 b -> b.persistent(Codec.BOOL).initializer(() -> false));
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             ServerPlayer p = handler.player;
-            if (server.isHardcore() && !Boolean.TRUE.equals(p.getAttached(GIVEN))) {
-                give(p);
-                VillageStart.onFirstJoin(server, p);
+            net.minecraft.server.level.ServerLevel ow = server.overworld();
+            boolean worldKnows = knows(ow, p);
+            if (worldKnows && !Boolean.TRUE.equals(p.getAttached(GIVEN))) {
+                // Die Spieler-Daten haben das Startpaket vergessen, die Welt aber nicht: nichts nochmal geben
                 p.setAttached(GIVEN, true);
                 p.setAttached(ELYTRA_GIVEN, true);
+            }
+            if (Boolean.TRUE.equals(p.getAttached(GIVEN)) && !worldKnows) {
+                remember(ow, p);
+            }
+            if (server.isHardcore() && !Boolean.TRUE.equals(p.getAttached(GIVEN))) {
+                // Zuerst merken, dann geben: auch wenn unterwegs etwas schiefgeht, gibt es das Paket nie zweimal
+                p.setAttached(GIVEN, true);
+                p.setAttached(ELYTRA_GIVEN, true);
+                remember(ow, p);
+                give(p);
+                VillageStart.onFirstJoin(server, p);
             } else if (server.isHardcore() && !Boolean.TRUE.equals(p.getAttached(ELYTRA_GIVEN))) {
                 // Wer das Startpaket schon hatte, bekommt die Elytra einmal nachtraeglich
                 giveElytra(p);
                 p.setAttached(ELYTRA_GIVEN, true);
             }
         });
+    }
+
+    static boolean knows(net.minecraft.server.level.ServerLevel ow, ServerPlayer p) {
+        java.util.List<String> l = ow.getAttached(KIT_PLAYERS);
+        return l != null && l.contains(p.getUUID().toString());
+    }
+
+    static void remember(net.minecraft.server.level.ServerLevel ow, ServerPlayer p) {
+        java.util.List<String> l = new java.util.ArrayList<>();
+        java.util.List<String> old = ow.getAttached(KIT_PLAYERS);
+        if (old != null) {
+            l.addAll(old);
+        }
+        if (!l.contains(p.getUUID().toString())) {
+            l.add(p.getUUID().toString());
+        }
+        ow.setAttached(KIT_PLAYERS, l);
     }
 
     /** Diamantruestung angezogen, dazu Diamant-Multitool, Power-5-Bogen mit einem Stack Pfeile und die Elytra. */

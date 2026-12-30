@@ -64,4 +64,38 @@ public final class TravelerPack {
             return ItemStack.EMPTY;
         }
     }
+
+    /** Der Rucksack, den der Spieler gerade traegt (der Stapel aus dem Anhang der Mod), oder EMPTY. */
+    public static ItemStack worn(net.minecraft.server.level.ServerPlayer p) {
+        try {
+            Object att = attachment(p);
+            if (att == null) {
+                return ItemStack.EMPTY;
+            }
+            ItemStack s = (ItemStack) att.getClass().getField("backpack").get(att);
+            return s == null ? ItemStack.EMPTY : s;
+        } catch (Throwable t) {
+            return ItemStack.EMPTY;
+        }
+    }
+
+    /** Laedt den getragenen Rucksack neu aus seinen Daten (nach einer Aenderung von aussen). */
+    public static void refresh(net.minecraft.server.level.ServerPlayer p) {
+        try {
+            Object att = attachment(p);
+            if (att != null) {
+                att.getClass().getMethod("removeWrapper").invoke(att);
+                att.getClass().getMethod("synchronise", net.minecraft.world.entity.player.Player.class).invoke(att, p);
+            }
+        } catch (Throwable t) {
+            System.out.println("[Rucksack Plus] Rucksack-Aktualisierung: " + t);
+        }
+    }
+
+    @SuppressWarnings({ "unchecked", "rawtypes" })
+    private static Object attachment(net.minecraft.server.level.ServerPlayer p) throws Exception {
+        Class<?> c = Class.forName(PKG + "init.ModAttachmentTypes");
+        net.fabricmc.fabric.api.attachment.v1.AttachmentType type = (net.fabricmc.fabric.api.attachment.v1.AttachmentType) c.getField("TRAVELERS_BACKPACK").get(null);
+        return p.getAttached(type);
+    }
 }

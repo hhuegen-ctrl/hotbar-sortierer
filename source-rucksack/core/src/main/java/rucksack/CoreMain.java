@@ -31,6 +31,7 @@ public final class CoreMain {
         Spawners.init();
         VillageStart.init();
         StarterKit.init();
+        SaveGuard.init();
         Upgrade.init();
         Aircraft.init();
         CreativeTab.init();
