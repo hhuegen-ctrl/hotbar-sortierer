@@ -25,6 +25,7 @@ public final class Commands2 {
         Cage.init();
         BigEnderChest.init();
         TreeFeller.init();
+        Rank.init();
         Skills.init();
         Magnet.init();
         XpBank.init();
@@ -76,6 +77,10 @@ public final class Commands2 {
                                     net.minecraft.commands.arguments.EntityArgument.getPlayer(c, "name")) ? 1 : 0)));
             d.register(Commands.literal("tpaccept").executes(c -> Tpa.accept(c.getSource().getPlayerOrException()) ? 1 : 0));
             d.register(Commands.literal("tpdeny").executes(c -> Tpa.deny(c.getSource().getPlayerOrException()) ? 1 : 0));
+            d.register(Commands.literal("rang").executes(c -> {
+                Rank.show(c.getSource().getPlayerOrException());
+                return 1;
+            }));
             d.register(Commands.literal("trash").executes(c -> {
                 Trash.open(c.getSource().getPlayerOrException());
                 return 1;

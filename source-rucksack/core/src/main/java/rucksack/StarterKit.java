@@ -93,9 +93,10 @@ public final class StarterKit {
             p.getInventory().placeItemBackInInventory(pack, net.minecraft.util.Prediction.SERVER_ONLY);
         }
         p.setAttached(Skills.BONUS, 10);
+        Rank.markWorn(p);   // die Diamantrüstung wächst mit den Kills
         // Käfer-Verwandlung ist von Anfang an frei: nichts abgeben, keine 100 Level
         p.setAttached(Upgrade.UNLOCKED, true);
-        p.sendSystemMessage(Component.literal("Hardcore-Startpaket: Full Diamond, Diamant-Multitool, Power-5-Bogen mit einem Stack Pfeilen, Mace mit Windstoß 3, ein Totem, Elytra mit Mending und Unbreaking 3, einen Enderman-Rucksack (Netherit, 10 Upgrades mit Wassertank, Taste B), ein Creeper-Spawner, 10 Smaragde und 10 Skillpunkte (Taste K) und die Käfer-Verwandlung ist schon freigeschaltet. Viel Erfolg!"));
+        p.sendSystemMessage(Component.literal("Hardcore-Startpaket: Full Diamond (wächst mit deinen Kills, siehe /rang), Diamant-Multitool, Power-5-Bogen mit einem Stack Pfeilen, Mace mit Windstoß 3, ein Totem, Elytra mit Mending und Unbreaking 3, einen Enderman-Rucksack (Netherit, 10 Upgrades mit Wassertank, Taste B), ein Creeper-Spawner, 10 Smaragde und 10 Skillpunkte (Taste K) und die Käfer-Verwandlung ist schon freigeschaltet. Viel Erfolg!"));
     }
 
     private static ItemStack enchanted(ServerPlayer p, ItemStack s, net.minecraft.resources.ResourceKey<net.minecraft.world.item.enchantment.Enchantment> key, int level) {

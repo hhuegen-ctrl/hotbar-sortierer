@@ -47,6 +47,12 @@ public final class Spawners {
     public static final int SLOTS = 54;
     public static AttachmentType<List<ItemStack>> STORE;
     public static AttachmentType<Long> LAST;
+    /** Abholbereite Kills im Spawner und der Zeitpunkt, bis zu dem sie gezaehlt sind. */
+    public static AttachmentType<Long> KILLS;
+    public static AttachmentType<Long> KILLS_LAST;
+    /** Kills pro Minute, die ein Spawner "schafft" (doppelt so viel wie die Rate der Gegenstaende voraussetzt). */
+    static final double KILLS_PER_MINUTE = 12.0;
+    static final long KILLS_MAX = 10_000_000L;
 
     /** Ein geladener Spawner mit seinem Lager. */
     static final class Entry {
@@ -91,6 +97,10 @@ public final class Spawners {
                 b -> b.persistent(ItemStack.OPTIONAL_CODEC.listOf()).initializer(ArrayList::new));
         LAST = AttachmentRegistry.create(Identifier.fromNamespaceAndPath("rucksackplus", "spawner_last"),
                 b -> b.persistent(Codec.LONG));
+        KILLS = AttachmentRegistry.create(Identifier.fromNamespaceAndPath("rucksackplus", "spawner_kills"),
+                b -> b.persistent(Codec.LONG));
+        KILLS_LAST = AttachmentRegistry.create(Identifier.fromNamespaceAndPath("rucksackplus", "spawner_kills_last"),
+                b -> b.persistent(Codec.LONG));
         try {
             rangeField = BaseSpawner.class.getDeclaredField("requiredPlayerRange");
             rangeField.setAccessible(true);
@@ -127,6 +137,14 @@ public final class Spawners {
                     }
                 }
             }
+            if (hand == InteractionHand.MAIN_HAND && player.isShiftKeyDown() && !player.isSpectator() && player.getMainHandItem().isEmpty()
+                    && world.getBlockState(hit.getBlockPos()).is(Blocks.SPAWNER)) {
+                // Shift + Rechtsklick mit leerer Hand: die angesammelten Kills abholen
+                if (!world.isClientSide() && player instanceof ServerPlayer sp && world.getBlockEntity(hit.getBlockPos()) instanceof SpawnerBlockEntity sb) {
+                    claimKills(sp, sb);
+                }
+                return InteractionResult.SUCCESS;
+            }
             if (hand != InteractionHand.MAIN_HAND || player.isShiftKeyDown() || player.isSpectator()) {
                 return InteractionResult.PASS;
             }
@@ -149,6 +167,12 @@ public final class Spawners {
             Entry e = ENTRIES.remove(sb);
             if (player.isCreative()) {
                 return;
+            }
+            if (player instanceof ServerPlayer breaker) {
+                if (e != null) {
+                    accrueKills(e, world.getGameTime());
+                }
+                claimKills(breaker, sb);   // ungeholte Kills gehen nicht verloren
             }
             String mob = e != null && !e.mob.isEmpty() ? e.mob : mobId(sb);
             if (mob == null || mob.isEmpty()) {
@@ -305,8 +329,57 @@ public final class Spawners {
         }
     }
 
+    /** Zaehlt die Kills fuer die vergangene Zeit dazu (unabhaengig davon, ob das Lager voll ist). */
+    static long accrueKills(Entry e, long now) {
+        if (e.mob == null || e.mob.isEmpty()) {
+            return 0;
+        }
+        Long last = e.be.getAttached(KILLS_LAST);
+        if (last == null || last > now) {
+            e.be.setAttached(KILLS_LAST, now);
+            return 0;
+        }
+        long k = (long) Math.floor((now - last) * KILLS_PER_MINUTE / 1200.0);
+        if (k <= 0) {
+            return 0;
+        }
+        Long old = e.be.getAttached(KILLS);
+        long total = Math.min(KILLS_MAX, (old == null ? 0 : old) + k);
+        e.be.setAttached(KILLS, total);
+        e.be.setAttached(KILLS_LAST, Math.min(now, last + (long) Math.ceil(k * 1200.0 / KILLS_PER_MINUTE)));
+        e.be.setChanged();
+        return k;
+    }
+
+    /** Holt die angesammelten Kills dieses Spawners ab. Nur Monster zaehlen fuer den Kampfrang. */
+    public static long claimKills(ServerPlayer sp, SpawnerBlockEntity sb) {
+        Entry e = register(sb);
+        e.mob = mobId(sb);
+        accrueKills(e, sb.getLevel().getGameTime());
+        Long stored = sb.getAttached(KILLS);
+        long n = stored == null ? 0 : stored;
+        EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.parse(e.mob.isEmpty() ? "minecraft:pig" : e.mob));
+        Component name = type.getDescription();
+        if (n <= 0) {
+            sp.sendSystemMessage(Component.literal("Hier sind noch keine Kills zum Abholen.").withStyle(net.minecraft.ChatFormatting.YELLOW));
+            return 0;
+        }
+        if (!Rank.isMonster(type)) {
+            sp.sendSystemMessage(Component.empty().append(name).append(Component.literal(" ist kein Monster, hier gibt es keine Kills für den Kampfrang."))
+                    .withStyle(net.minecraft.ChatFormatting.YELLOW));
+            return 0;
+        }
+        sb.setAttached(KILLS, 0L);
+        sb.setChanged();
+        Rank.addKills(sp, n);
+        sp.sendSystemMessage(Component.literal("Du hast " + Rank.fmtNum(n) + " ").append(name).append(Component.literal("-Kills abgeholt. Dein Rang: "
+                + Rank.fmtNum(Rank.kills(sp)) + " Kills (/rang).")).withStyle(net.minecraft.ChatFormatting.GREEN));
+        return n;
+    }
+
     /** Legt fuer die vergangene Zeit die faelligen Gegenstaende ins Lager. */
     static int produce(Entry e, long now) {
+        accrueKills(e, now);
         SpawnerMobs.Prod p = SpawnerMobs.TABLE.get(e.mob);
         if (p == null) {
             return 0;
