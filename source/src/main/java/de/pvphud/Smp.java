@@ -4,12 +4,14 @@ import net.minecraft.client.gui.screens.ChatScreen;
 import java.util.*;
 /** Befehle für DonutSMP und HugoSMP. Ein Klick schickt genau einen Befehl, nie mehrere und nie von selbst. */
 enum Smp {
-    DONUT("DonutSMP", "donutsmp.net"), HUGO("HugoSMP", "hugosmp.net");
-    final String title, host; static Smp test; static java.util.function.Consumer<String> sink; private static long last;
-    Smp(String title, String host) { this.title = title; this.host = host; }
+    DONUT("DonutSMP", "donutsmp.net"), HUGO("HugoSMP", "hugosmp.net"), MINEMEN("Minemen Club", "minemen.club"), MCPVP("MCPvP Club", "mcpvp.club", "mcpvp.com"), HUGOPVP("HugoPvP", "hugopvp.net");
+    final String title; final String[] hosts; static Set<String> testCmds; static Smp test; static java.util.function.Consumer<String> sink; private static long last;
+    Smp(String title, String... hosts) { this.title = title; this.hosts = hosts; }
+    /** Der Server schickt beim Betreten seine Befehlsliste, dieselbe wie bei Tab im Chat. */
+    static boolean has(String cmd) { if (testCmds != null) return testCmds.contains(cmd); var c = Minecraft.getInstance().getConnection(); return c != null && c.getCommands().getRoot().getChild(cmd) != null; }
     static class Knobs { List<String> homes = new ArrayList<>(), own = new ArrayList<>(); boolean direct; }
     boolean here() { if (test != null) return test == this; return match(Waypoints.serverIp()); }
-    boolean match(String ip) { if (ip == null) return false; int c = ip.lastIndexOf(':'); if (c >= 0) ip = ip.substring(0, c); if (ip.endsWith(".")) ip = ip.substring(0, ip.length() - 1); return ip.equals(host) || ip.endsWith("." + host); }
+    boolean match(String ip) { if (ip == null) return false; int c = ip.lastIndexOf(':'); if (c >= 0) ip = ip.substring(0, c); if (ip.endsWith(".")) ip = ip.substring(0, ip.length() - 1); for (String h : hosts) if (ip.equals(h) || ip.endsWith("." + h)) return true; return false; }
     Knobs knobs() { return Config.get().smp.computeIfAbsent(name(), k -> { Knobs n = new Knobs(); n.direct = this == DONUT; return n; }); }
     void run(String cmd) {
         Minecraft mc = Minecraft.getInstance(); if (!here() || mc.player == null) { PvpMod.msg("Du bist gerade nicht auf " + title); return; }

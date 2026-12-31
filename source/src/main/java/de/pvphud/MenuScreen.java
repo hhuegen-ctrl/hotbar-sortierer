@@ -15,7 +15,7 @@ public class MenuScreen extends Panel {
     enum Kind { TOGGLE, BUTTON, RANGE, KEY, COLOR, DESIGN }
     private record Entry(Kind kind, Item icon, String title, String desc, BooleanSupplier get, Consumer<Boolean> set, Supplier<String> button, Runnable run, int cat, KeyMapping key, boolean on) {}
     private record Sub(String name, List<Entry> list) {}
-    private record Group(String name, Item icon, String desc, List<Sub> subs) { Stream2 count() { int on = 0, all = 0; for (Sub s : subs) for (Entry e : s.list) if (e.kind == Kind.TOGGLE) { all++; if (e.get.getAsBoolean()) on++; } return new Stream2(on, all); } }
+    private record Group(String name, Item icon, String desc, List<Sub> subs) { Stream2 count() { int on = 0, all = 0; if (!name.equals("Server")) for (Sub s : subs) for (Entry e : s.list) if (e.kind == Kind.TOGGLE) { all++; if (e.get.getAsBoolean()) on++; } return new Stream2(on, all); } }
     private record Stream2(int on, int all) {}
     private record Row(int y, int h, String id, Sub sub, Entry e) {}
     static int open; private static String query = ""; private static final Map<Item, ItemStack> STACKS = new HashMap<>(); private final Map<String, Float> anim = new HashMap<>();
@@ -75,7 +75,7 @@ public class MenuScreen extends Panel {
                     toggle(Items.BELL, "Hilfe-Alarm", "Wenn ein Freund unter 4 Herzen hat", () -> c.helpAlarm, v -> c.helpAlarm = v, c.friends),
                     toggle(Items.GOLDEN_APPLE, "Goldene Äpfel", "Wie viele deine Freunde haben", () -> c.friendApples, v -> c.friendApples = v, c.friends),
                     toggle(Items.POTION, "Effekte", "Die 3 wichtigsten mit Restzeit", () -> c.friendFx, v -> c.friendFx = v, c.friends)))),
-            smp(Smp.DONUT, Items.COOKIE), smp(Smp.HUGO, Items.GRASS_BLOCK),
+            smp(Smp.DONUT, Items.COOKIE), smp(Smp.HUGO, Items.GRASS_BLOCK), servers(),
             new Group("Leistung", Items.REDSTONE, "Mehr FPS herausholen", List.of(
                 sub("Grafik", button(Items.FIREWORK_ROCKET, "FPS-Boost", new String[]{"Deine eigenen Einstellungen", "Ohne Wolken, Sichtweite bis 12", "Volles Tempo, Sichtweite bis 8"}[c.boost], () -> Boost.NAMES[c.boost], () -> { c.boost = (c.boost + 1) % 3; Boost.apply(c.boost); reload(); }, true)),
                 sub("Updates",
@@ -106,24 +106,59 @@ public class MenuScreen extends Panel {
     }
     private AskScreen own(Smp s) { return new AskScreen(this, "Eigener Knopf", "Welchen Befehl soll er schicken?", "z. B. /ah netherite sword", 100, List.of(), new AskScreen.Act("Speichern", t -> { String c = t.startsWith("/") ? t.substring(1).strip() : t, e = Smp.check(c); if (e != null) return e; var l = s.knobs().own; if (l.size() >= 20) return "Mehr als 20 Knöpfe gehen nicht."; if (!l.contains(c)) l.add(c); Config.save(); return null; })); }
     private AskScreen search(Smp s) { return new AskScreen(this, "Auktionshaus durchsuchen", "Was suchst du?", "z. B. netherite sword", 60, List.of(), new AskScreen.Act("Suchen", t -> { if (t.isEmpty() || Smp.check(t) != null) return "Schreib hinein, was du suchst."; s.run("ah " + t); return null; })); }
+    private AskScreen who(String title, String info, AskScreen.Act... a) { return new AskScreen(this, title, info, "Spielername", 17, people(), a); }
+    private static AskScreen.Act to(Smp s, String name, String cmd) { return new AskScreen.Act(name, n -> { if (!n.matches("[.A-Za-z0-9_]{1,17}")) return "Schreib einen Spielernamen hinein."; s.run(cmd + " " + n); return null; }); }
+    private void sellHand(Smp s) {
+        var i = minecraft.player.getMainHandItem(); if (i.isEmpty()) { PvpMod.msg("Nimm zuerst das Item in die Hand"); minecraft.setScreen(null); return; } String what = i.getCount() + "x " + i.getHoverName().getString();
+        minecraft.setScreen(new AskScreen(this, "Item verkaufen", "In deiner Hand: " + what, "Preis, z. B. 10k oder 1,5m", 16, List.of(), new AskScreen.Act("Weiter", t -> { long l = PayScreen.money(t); if (l < 0) return "Preis so schreiben: 5000, 10k oder 1,5m";
+            minecraft.setScreen(new SureScreen(this, "Ins Auktionshaus?", "Ja, verkaufen", () -> s.run("ah sell " + l), what, "für " + PayScreen.nice(l), s == Smp.HUGO ? "Hugo nimmt 1 % Gebühr, auch ohne Käufer." : "Stimmen Item und Preis?")); return null; })));
+    }
+    private record Pvp(Item icon, String title, String desc, String cmd, boolean name) {}
+    private static final List<Pvp> PVP = List.of(new Pvp(Items.DIAMOND_SWORD, "Duell", "Freund oder Spieler herausfordern", "duel", true), new Pvp(Items.CLOCK, "Warteschlange", "Gegner suchen", "queue", false), new Pvp(Items.OAK_DOOR, "Verlassen", "Zurück zur Lobby", "leave", false), new Pvp(Items.SPYGLASS, "Zuschauen", "Bei einem Kampf zusehen", "spectate", true), new Pvp(Items.GOLDEN_SWORD, "FFA", "Alle gegen alle", "ffa", false), new Pvp(Items.CAKE, "Party", "Mit Freunden zusammen", "party", false), new Pvp(Items.PAPER, "Statistik", "Deine Siege und Niederlagen", "stats", false), new Pvp(Items.GOLD_BLOCK, "Rangliste", "Die besten Spieler", "leaderboard", false), new Pvp(Items.GOLD_BLOCK, "Ranglisten", "Die besten Spieler", "leaderboards", false), new Pvp(Items.NAME_TAG, "Titel", "Deine Titel auswählen", "titles", false), new Pvp(Items.ANVIL, "Kit-Editor", "Deine Ausrüstung sortieren", "kiteditor", false), new Pvp(Items.COMPARATOR, "Einstellungen", "Vom Server", "settings", false));
+    /** Nur Befehle, die es dort wirklich gibt. Die vier von Minemen hat der Nutzer selbst schon benutzt. */
+    private Sub pvp(Smp s) {
+        boolean on = s.here(); List<Entry> l = new ArrayList<>(); var k = s.knobs();
+        for (Pvp p : PVP) { if (!(s == Smp.MINEMEN && List.of("duel", "leave", "leaderboard", "titles").contains(p.cmd)) && !(on && Smp.has(p.cmd))) continue; l.add(p.name ? ask(s, p.icon, p.title, p.desc, "/" + p.cmd, () -> who(p.title, p.desc, to(s, p.title, p.cmd)), on) : cmd(s, p.icon, p.title, p.desc, p.cmd)); }
+        if (l.isEmpty()) l.add(button(Items.BARRIER, on ? "Nichts gefunden" : "Noch nicht verbunden", on ? "Leg dir unten eigene Knöpfe an" : "Knöpfe kommen, wenn du dort bist", () -> "–", () -> {}, false));
+        for (String c : k.own) l.add(new Entry(Kind.BUTTON, Items.COMMAND_BLOCK, "/" + c, "Rechtsklick: Knopf löschen", null, v -> k.own.remove(c), () -> "Los", () -> s.run(c), -1, null, on)); l.add(ask(s, Items.LIME_DYE, "Neuer Knopf", "Für jeden Befehl, den du willst", "Neu", () -> own(s), true));
+        l.add(toggle(Items.LEVER, "Sofort ausführen", "Aus: erst im Chat, dann Enter", () -> k.direct, v -> k.direct = v, true)); return new Sub(s.title, l);
+    }
+    static java.util.function.Consumer<net.minecraft.client.multiplayer.ServerData> joiner; private List<net.minecraft.client.multiplayer.ServerData> list;
+    private Group servers() {
+        if (list == null) { list = new ArrayList<>(); try { var sl = new net.minecraft.client.multiplayer.ServerList(minecraft); sl.load(); for (int i = 0; i < sl.size() && list.size() < 30; i++) { var d = sl.get(i); if (!d.ip.contains("advert.")) list.add(d); } } catch (RuntimeException e) { PvpMod.LOG.warn("Serverliste nicht lesbar", e); } }
+        String now = Waypoints.serverIp(); List<Entry> sw = new ArrayList<>(); Set<String> names = new HashSet<>();
+        for (var d : list) { boolean here = now != null && d.ip.strip().equalsIgnoreCase(now); String n = net.minecraft.ChatFormatting.stripFormatting(d.name); if (n == null || n.isBlank()) n = d.ip; if (!names.add(n)) n += " (" + d.ip + ")"; String m = n; sw.add(button(here ? Items.LIME_WOOL : Items.ENDER_PEARL, n, here ? "Hier bist du gerade" : d.ip, () -> here ? "Hier" : "Los", () -> minecraft.setScreen(new SureScreen(this, "Server wechseln?", "Ja, wechseln", () -> join(d), "Du gehst jetzt zu " + m + ".", "Nicht mitten im Kampf wechseln:", "Dann kannst du alles verlieren.")), !here)); }
+        if (sw.isEmpty()) sw.add(button(Items.BARRIER, "Keine Server", "Deine Serverliste ist leer", () -> "–", () -> {}, false));
+        List<Sub> l = new ArrayList<>(); Smp[] p = {Smp.MINEMEN, Smp.MCPVP, Smp.HUGOPVP}; for (Smp s : p) if (s.here()) l.add(pvp(s)); l.add(new Sub("Server wechseln", sw)); for (Smp s : p) if (!s.here()) l.add(pvp(s));
+        return new Group("Server", Items.RECOVERY_COMPASS, "Schnell wechseln und PvP-Server", l);
+    }
+    static void join(net.minecraft.client.multiplayer.ServerData d) {
+        var minecraft = net.minecraft.client.Minecraft.getInstance();
+        if (joiner != null) { joiner.accept(d); return; } if (!net.minecraft.client.multiplayer.resolver.ServerAddress.isValidAddress(d.ip)) { PvpMod.msg("Diese Adresse ist ungültig"); return; }
+        net.minecraft.client.gui.screens.ConnectScreen.startConnecting(new net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen(new net.minecraft.client.gui.screens.TitleScreen()), minecraft, net.minecraft.client.multiplayer.resolver.ServerAddress.parseString(d.ip), d, false, null);
+    }
     private Group smp(Smp s, Item icon) {
         boolean donut = s == Smp.DONUT, on = s.here(); var k = s.knobs(); List<Entry> tp = new ArrayList<>(), ho = new ArrayList<>(), pl = new ArrayList<>(), mo = new ArrayList<>(), ow = new ArrayList<>();
         tp.add(cmd(s, Items.ENDER_PEARL, "RTP", "Zufälliger Ort, Welt auswählen", "rtp")); if (donut) tp.add(cmd(s, Items.NETHERRACK, "RTP Nether", "Zufälliger Ort im Nether", "rtp nether"));
         tp.add(cmd(s, Items.DIAMOND_SWORD, "RTPQ", donut ? "Mit einem Gegner in die Wildnis" : "Gegner suchen, nochmal: abbrechen", "rtpqueue")); tp.add(cmd(s, Items.BEACON, "Spawn", "Zurück zum Spawn", "spawn")); tp.add(cmd(s, Items.RED_BED, "AFK", "Zum AFK-Bereich", "afk"));
         ho.add(cmd(s, Items.OAK_DOOR, "Homes öffnen", "Alle deine Homes", donut ? "homes" : "home")); for (String h : k.homes) ho.add(new Entry(Kind.BUTTON, Items.RED_BED, "Home " + h, "Rechtsklick: Knopf löschen", null, v -> k.homes.remove(h), () -> "Los", () -> s.run("home " + h), -1, null, on));
-        if (!donut) ho.add(cmd(s, Items.WHITE_BANNER, "Clan-Home", "Zum Home deines Clans", "clan home")); ho.add(ask(s, Items.LIME_DYE, "Neuer Home-Knopf", "Namen eintragen oder hier setzen", "Neu", () -> home(s), true));
-        pl.add(ask(s, Items.PLAYER_HEAD, "Teleport-Anfrage", "Zu Freunden oder zu dir holen", "Wählen", () -> player(s), on)); pl.add(cmd(s, Items.LIME_CONCRETE, "Annehmen", "Vorsicht: nimmt die letzte Anfrage", "tpaccept")); pl.add(cmd(s, Items.RED_CONCRETE, "Ablehnen", "Letzte Anfrage ablehnen", "tpdeny"));
+        ho.add(ask(s, Items.LIME_DYE, "Neuer Home-Knopf", "Namen eintragen oder hier setzen", "Neu", () -> home(s), true));
+        pl.add(ask(s, Items.PLAYER_HEAD, "Teleport-Anfrage", "Zu Freunden oder zu dir holen", "Wählen", () -> player(s), on)); pl.add(cmd(s, Items.LIME_CONCRETE, "Annehmen", "Vorsicht: nimmt die letzte Anfrage", "tpaccept")); pl.add(cmd(s, Items.RED_CONCRETE, "Ablehnen", "Letzte Anfrage ablehnen", "tpdeny")); if (donut) pl.add(ask(s, Items.SPYGLASS, "Freund ansehen", "Sein Kontostand oder seine Statistik", "Wählen", () -> who("Freund ansehen", "Was willst du wissen?", to(s, "Kontostand", "bal"), to(s, "Statistik", "stats")), on));
         if (donut) mo.add(cmd(s, Items.GOLD_INGOT, "Kontostand", "Wie viel Geld du hast", "bal")); mo.add(cmd(s, Items.CHEST, "Auktionshaus", "Kaufen und verkaufen", "ah")); if (donut) mo.add(ask(s, Items.SPYGLASS, "Auktionshaus-Suche", "Direkt nach etwas suchen", "Suchen", () -> search(s), on));
+        mo.add(button(Items.GOLD_NUGGET, "Geld schicken", "Mit Sicherheitsfrage", () -> "Wählen", () -> minecraft.setScreen(new PayScreen(this, s, people())), on)); mo.add(button(Items.NAME_TAG, "Item verkaufen", "Das in deiner Hand, zu deinem Preis", () -> "Preis", () -> sellHand(s), on));
         mo.add(cmd(s, Items.WRITABLE_BOOK, "Aufträge", "Was andere Spieler suchen", donut ? "orders" : "order")); mo.add(cmd(s, Items.EMERALD, "Shop", "Den Shop öffnen", "shop")); mo.add(cmd(s, Items.HOPPER, "Verkaufen", "Sachen an den Server verkaufen", "sell"));
-        if (donut) mo.add(cmd(s, Items.GOLDEN_CARROT, "Nachtsicht", "Ein- und ausschalten", "nv")); else mo.add(cmd(s, Items.ENDER_CHEST, "Endertruhe", "Von überall öffnen", "ec")); mo.add(cmd(s, Items.COMPARATOR, "Einstellungen", "Vom Server", "settings"));
+        if (donut) mo.add(cmd(s, Items.GOLDEN_CARROT, "Nachtsicht", "Ein- und ausschalten", "nv")); else { mo.add(cmd(s, Items.ENDER_CHEST, "Endertruhe", "Von überall öffnen", "ec")); mo.add(cmd(s, Items.CAULDRON, "Mülleimer", "Was drin bleibt, ist für immer weg!", "trash")); } mo.add(cmd(s, Items.COMPARATOR, "Einstellungen", "Vom Server", "settings"));
         for (String c : k.own) ow.add(new Entry(Kind.BUTTON, Items.COMMAND_BLOCK, "/" + c, "Rechtsklick: Knopf löschen", null, v -> k.own.remove(c), () -> "Los", () -> s.run(c), -1, null, on)); ow.add(ask(s, Items.LIME_DYE, "Neuer Knopf", "Für jeden Befehl, den du willst", "Neu", () -> own(s), true));
         ow.add(toggle(Items.LEVER, "Sofort ausführen", donut ? "Aus: schreibt ihn nur in den Chat" : "Erst das Hugo-Team fragen!", () -> k.direct, v -> k.direct = v, true));
-        return new Group(s.title, icon, !on ? "Geht nur, wenn du auf " + s.title + " bist" : k.direct ? "Ein Klick schickt den Befehl" : "Klick schreibt in den Chat, dann Enter", List.of(new Sub("Teleport", tp), new Sub("Homes", ho), new Sub("Spieler", pl), new Sub("Geld und mehr", mo), new Sub("Eigene Knöpfe", ow)));
+        List<Sub> subs = new ArrayList<>(List.of(new Sub("Teleport", tp), new Sub("Homes", ho), new Sub("Spieler", pl), new Sub("Geld und mehr", mo)));
+        if (!donut) subs.add(sub("Clan", cmd(s, Items.WHITE_BANNER, "Clan-Home", "Zum Home deines Clans", "clan home"), button(Items.RED_BANNER, "Clan-Home setzen", "Genau hier, wo du stehst", () -> "Setzen", () -> minecraft.setScreen(new SureScreen(this, "Clan-Home setzen?", "Ja, hier", () -> s.run("clan sethome"), "Das Home deines Clans kommt hierher.", "Geht nur mit einem hohen Clan-Rang.")), on), ask(s, Items.PLAYER_HEAD, "In den Clan einladen", "Freund oder Spieler", "Wählen", () -> who("In den Clan einladen", "Wen willst du einladen?", to(s, "Einladen", "clan invite")), on), cmd(s, Items.BOOK, "Clan-Infos", "Alles über deinen Clan", "clan info")));
+        subs.add(new Sub("Eigene Knöpfe", ow));
+        return new Group(s.title, icon, !on ? "Geht nur, wenn du auf " + s.title + " bist" : k.direct ? "Ein Klick schickt den Befehl" : "Klick schreibt in den Chat, dann Enter", subs);
     }
     private static List<Entry> designs() { Item[] ic = {Items.LAPIS_LAZULI, Items.AMETHYST_SHARD, Items.BLAZE_POWDER, Items.ENDER_EYE, Items.SNOWBALL, Items.GOLD_INGOT, Items.EMERALD, Items.NETHER_STAR}; List<Entry> l = new ArrayList<>(); for (int i = 0; i < Look.ALL.length; i++) l.add(new Entry(Kind.DESIGN, ic[i], Look.ALL[i].name(), Look.ALL[i].desc(), null, null, null, null, i, null, true)); return l; }
     private void reload() { groups = build(); layout(); }
     @Override protected void init() {
-        pw = Math.min(420, width - 8); ph = Math.min(290, height - 6); place(); open = Mth.clamp(open, 0, 8);
+        pw = Math.min(420, width - 8); ph = Math.min(290, height - 6); place(); open = Mth.clamp(open, 0, 9);
         search = new EditBox(font, px + 24, py + 30, SIDE - 34, 10, Component.literal("Suchen")); search.setBordered(false); search.setMaxLength(24); search.setValue(query); search.setHint(Component.literal("Suchen …").withColor(0x6B7280));
         search.setResponder(s -> { if (!s.equals(query)) { query = s; target = scroll = 0; layout(); } }); addRenderableWidget(search); reload();
     }
@@ -167,7 +202,7 @@ public class MenuScreen extends Panel {
         g.disableScissor();
         if (total > listH()) { int h = listH(), b = Math.max(16, h * h / total), y = top() + Math.round((h - b) * scroll / (total - h)); g.fill(px + pw - 7, top(), px + pw - 5, top() + h, 0x18FFFFFF); g.fillGradient(px + pw - 7, y, px + pw - 5, y + b, Draw.ACCENT, Draw.ACCENT2); }
     }
-    private int tabY(int i) { return py + 47 + i * Math.min(26, (ph - 72) / 9); }
+    private int tabY(int i) { return py + 47 + i * Math.min(26, (ph - 72) / 10); }
     private int tabAt(double mx, double my) { if (mx < px + 6 || mx >= px + SIDE - 6) return -1; for (int i = 0; i < groups.size(); i++) if (my >= tabY(i) && my < tabY(i + 1) - 2) return i; return -1; }
     private static Config c() { return Config.get(); }
     private int footX(int i) { return i == 0 ? px + 6 : i == 1 ? px + 76 : px + 92; }
