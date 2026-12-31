@@ -88,9 +88,11 @@ public final class PvpHud {
     }
     static int hidden, shown;
     public static boolean hideParticle(Object e) { if (e != Minecraft.getInstance().player) return false; boolean h = Config.get().hideParticles; if (h) hidden++; else shown++; return h; }
+    /** Gehört zur PvP-Anzeige: ist die aus, ist auch das große Herz weg. */
+    static boolean showNumber() { Minecraft mc = Minecraft.getInstance(); LocalPlayer p = mc.player; Config c = Config.get(); return c.hud && c.hearts > 0 && p != null && !p.isSpectator() && !Marker.active && !mc.options.hideGui && mc.getCameraEntity() == p && mc.gameMode != null && mc.gameMode.canHurtPlayer(); }
     static void number(GuiGraphics g) {
         Minecraft mc = Minecraft.getInstance(); LocalPlayer p = mc.player; Config c = Config.get();
-        if (c.hearts == 0 || p == null || p.isSpectator() || Marker.active || mc.options.hideGui || mc.getCameraEntity() != p || mc.gameMode == null || !mc.gameMode.canHurtPlayer()) return;
+        if (!showNumber()) return;
         String a = heartText(p.getHealth()), b = p.getAbsorptionAmount() > 0 ? " +" + heartText(p.getAbsorptionAmount()) : ""; float s = c.hearts == 2 ? 1.7f : 1, r = p.getHealth() / p.getMaxHealth(); Font f = mc.font;
         int w = 11 + f.width(a) + f.width(b);
         g.pose().pushMatrix(); g.pose().translate(g.guiWidth() / 2f, g.guiHeight() - (active() ? 38 : 51)); g.pose().scale(s, s); g.pose().translate(-w / 2f, -8);

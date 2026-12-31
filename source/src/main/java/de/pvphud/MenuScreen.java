@@ -32,8 +32,8 @@ public class MenuScreen extends Panel {
         return List.of(
             new Group("PvP-Anzeige", Items.DIAMOND_SWORD, "Alles Wichtige im Kampf auf einen Blick", List.of(
                 sub("Leben",
-                    toggle(Items.DIAMOND_SWORD, "PvP-Anzeige", "Leben und Hunger oben links", () -> c.hud, v -> { c.hud = v; reload(); }, true),
-                    button(Items.GOLDEN_APPLE, "Herzen-Zahl", "Deine Herzen über der Hotbar", () -> new String[]{"AUS", "KLEIN", "GROSS"}[c.hearts], () -> c.hearts = (c.hearts + 1) % 3, true),
+                    toggle(Items.DIAMOND_SWORD, "PvP-Anzeige", "Oben links und das große Herz", () -> c.hud, v -> { c.hud = v; reload(); }, true),
+                    button(Items.GOLDEN_APPLE, "Herzen-Zahl", "Deine Herzen über der Hotbar", () -> new String[]{"AUS", "KLEIN", "GROSS"}[c.hearts], () -> c.hearts = (c.hearts + 1) % 3, c.hud),
                     button(Items.REDSTONE_BLOCK, "Roter Bildschirm", "Warnt dich bei wenig Leben", () -> c.redBelow == 0 ? "AUS" : "unter " + c.redBelow, () -> c.redBelow = c.redBelow >= 8 ? 0 : c.redBelow + 1, true),
                     toggle(Items.POTION, "Trank-Effekte", "Deine Effekte mit Restzeit", () -> c.effects, v -> c.effects = v, c.hud),
                     toggle(Items.GLASS_BOTTLE, "Partikel ausblenden", "Keine Trank-Partikel an dir selbst", () -> c.hideParticles, v -> c.hideParticles = v, true)),
@@ -84,8 +84,10 @@ public class MenuScreen extends Panel {
             new Group("Aussehen", Items.PAINTING, "Designs, Musik, Farbe und Platz", List.of(
                 new Sub("Designs", designs()),
                 sub("Musik",
-                    button(Items.MUSIC_DISC_CAT, "Musik", "Läuft nur im Menü, nie im Kampf", () -> Music.NAMES[c.music], () -> c.music = (c.music + 1) % Music.NAMES.length, true),
-                    button(Items.JUKEBOX, "Lautstärke", "Nur für diese Musik", () -> c.volume + " %", () -> c.volume = c.volume >= 100 ? 20 : c.volume / 20 * 20 + 20, true)),
+                    button(Items.MUSIC_DISC_CAT, "Musik", "Passend zum Design oder fest", () -> Music.NAMES[c.music], () -> c.music = (c.music + 1) % Music.NAMES.length, true),
+                    button(Items.JUKEBOX, "Lautstärke im Menü", "Nur für diese Musik", () -> c.volume + " %", () -> c.volume = c.volume >= 100 ? 20 : c.volume / 20 * 20 + 20, true),
+                    toggle(Items.NOTE_BLOCK, "Auch im Spiel", "Läuft weiter, wenn das Menü zu ist", () -> c.musicGame, v -> { c.musicGame = v; reload(); }, true),
+                    button(Items.JUKEBOX, "Lautstärke im Spiel", "Leise, damit du Schritte hörst", () -> c.gameVolume + " %", () -> c.gameVolume = c.gameVolume >= 100 ? 10 : c.gameVolume / 10 * 10 + 10, c.musicGame)),
                 sub("Farbe und Bewegung", new Entry(Kind.COLOR, Items.BRUSH, "Farbe", "Passend oder eigene", null, null, null, null, -1, null, true),
                     toggle(Items.FEATHER, "Animationen", "Bewegung im Menü", () -> c.anim, v -> c.anim = v, true)),
                 sub("Anzeigen",
