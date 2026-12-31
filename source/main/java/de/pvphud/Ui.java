@@ -1,0 +1,37 @@
+package de.pvphud;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.input.*;
+import net.minecraft.network.chat.Component;
+import java.util.function.*;
+final class Ui {
+    static class Button extends AbstractWidget {
+        final Runnable run; int base = 0xFF2A303A, hover = 0xFF39424F, text = Draw.TEXT;
+        Button(int x, int y, int w, int h, String t, Runnable r) { super(x, y, w, h, Component.literal(t)); run = r; }
+        Button accent() { base = Draw.dark(); hover = Draw.hover(); return this; }
+        Button danger() { base = 0xFF7A2E33; hover = 0xFF9B3A40; return this; }
+        @Override protected void renderWidget(GuiGraphics g, int mx, int my, float t) {
+            Draw.round(g, getX(), getY(), width, height, active ? (isHoveredOrFocused() ? hover : base) : 0xFF1C2027);
+            g.drawCenteredString(Minecraft.getInstance().font, getMessage(), getX() + width / 2, getY() + (height - 8) / 2, active ? text : 0xFF6B7280);
+        }
+        @Override public void onClick(MouseButtonEvent e, boolean d) { run.run(); }
+        @Override public boolean keyPressed(KeyEvent e) { if (active && visible && e.isSelection()) { playDownSound(Minecraft.getInstance().getSoundManager()); run.run(); return true; } return false; }
+        @Override protected void updateWidgetNarration(NarrationElementOutput o) { defaultButtonNarrationText(o); }
+    }
+    /** Zeile mit Schalter rechts. */
+    static class Toggle extends Button {
+        final BooleanSupplier get; final int indent;
+        Toggle(int x, int y, int w, String t, int indent, BooleanSupplier get, Consumer<Boolean> set) { super(x, y, w, 16, t, () -> { set.accept(!get.getAsBoolean()); Config.save(); }); this.get = get; this.indent = indent; }
+        @Override protected void renderWidget(GuiGraphics g, int mx, int my, float t) {
+            var f = Minecraft.getInstance().font; boolean on = get.getAsBoolean();
+            if (active && isHoveredOrFocused()) Draw.round(g, getX(), getY(), width, height, 0x20FFFFFF);
+            g.drawString(f, getMessage(), getX() + 6 + indent, getY() + 4, !active ? 0xFF6B7280 : indent == 0 ? Draw.TEXT : 0xFFC5CBD3, false);
+            int sx = getX() + width - 30, sy = getY() + 3;
+            Draw.round(g, sx, sy, 24, 10, !active ? 0xFF2A303A : on ? 0xFF2FA866 : 0xFF4B5563);
+            Draw.round(g, on ? sx + 15 : sx + 1, sy + 1, 8, 8, active ? 0xFFFFFFFF : 0xFF6B7280);
+            String s = on ? "AN" : "AUS"; g.drawString(f, s, sx - 5 - f.width(s), getY() + 4, on && active ? 0xFF7BE38B : 0xFF9AA3AF, false);
+        }
+    }
+}
