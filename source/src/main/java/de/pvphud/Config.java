@@ -1,0 +1,57 @@
+package de.pvphud;
+import com.google.gson.*;
+import net.fabricmc.loader.api.FabricLoader;
+import java.io.IOException;
+import java.nio.file.*;
+import java.util.*;
+public class Config {
+    static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    static final Path DIR = FabricLoader.getInstance().getConfigDir().resolve("pvp-mod");
+    public boolean hud = true, fps = true, coords = true, armor = true, hands = true, effects = true, friendApples = true, friendFx = true, friendMarks = true;
+    public boolean ping = false, facing = false, clock = false, warn = true, hideParticles = true;
+    public boolean totemWarn = true, cooldowns = true, effectSound = true, deathPoint = true, pings = true, helpAlarm = true, friendWaypoints = true, shareNew = true, autoUpdate = true;
+    /** Herzen als Zahl über der Hotbar: 0 aus, 1 klein, 2 groß */
+    public int hearts = 2;
+    /** Roter Bildschirm unter so vielen Herzen, 0 = aus. */
+    public int redBelow = 4;
+    /** Farbe der Mod und zugeklappte Untergruppen im Menü. */
+    public int theme = 0; public Set<String> closed = new TreeSet<>();
+    public Layout hudPos = new Layout(0, 0), fxPos = new Layout(1, 0), friendPos = friendDefault();
+    static Layout friendDefault() { Layout l = new Layout(0, .72f); l.scale = .7f; return l; }
+    public boolean friends = true, shareCoords = true;
+    /** Reichweite in Blöcken für Base, Struktur, Trap. 0 = immer sichtbar. */
+    public int[] ranges = {0, 0, 150};
+    public int lastCat = 0;
+    public boolean waypoints = true, throughWalls = true, labels = true;
+    /** 0 aus, 1 normal, 2 max */
+    public int boost = 1;
+    public Set<String> droneServers = new TreeSet<>();
+    private static Config inst;
+    public static Config get() {
+        if (inst == null) { inst = read(DIR.resolve("einstellungen.json"), Config.class); if (inst == null) inst = new Config(); if (inst.droneServers == null) inst.droneServers = new TreeSet<>(); }
+        if (inst.hudPos == null) inst.hudPos = new Layout(0, 0); if (inst.fxPos == null) inst.fxPos = new Layout(1, 0);
+        if (inst.friendPos == null) inst.friendPos = friendDefault(); if (inst.ranges == null || inst.ranges.length != 3) inst.ranges = new int[]{0, 0, 150}; inst.lastCat = Math.max(0, Math.min(2, inst.lastCat));
+        if (inst.closed == null) inst.closed = new TreeSet<>(); Draw.theme(inst.theme);
+        inst.redBelow = Math.max(0, Math.min(8, inst.redBelow));
+        inst.hearts = Math.max(0, Math.min(2, inst.hearts)); inst.boost = Math.max(0, Math.min(2, inst.boost));
+        return inst;
+    }
+    public static void save() { write(DIR.resolve("einstellungen.json"), get()); }
+    static <T> T read(Path p, Class<T> c) {
+        if (!Files.exists(p)) return null;
+        try { return GSON.fromJson(Files.readString(p), c); }
+        catch (IOException | JsonParseException e) {
+            PvpMod.LOG.warn("Datei unlesbar, wird beiseitegelegt: {}", p, e);
+            try { Files.move(p, p.resolveSibling(p.getFileName() + ".kaputt"), StandardCopyOption.REPLACE_EXISTING); } catch (IOException ignored) {}
+            return null;
+        }
+    }
+    static void write(Path p, Object o) {
+        try {
+            Files.createDirectories(p.getParent());
+            Path t = p.resolveSibling(p.getFileName() + ".tmp");
+            Files.writeString(t, GSON.toJson(o));
+            Files.move(t, p, StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException e) { PvpMod.LOG.error("Speichern fehlgeschlagen: {}", p, e); }
+    }
+}
