@@ -19,7 +19,7 @@ public class PvpMod implements ClientModInitializer {
     static void chat(String s) { Minecraft mc = Minecraft.getInstance(); if (mc.player != null) mc.player.displayClientMessage(Component.literal("[PvP-Mod] ").withColor(Draw.ACCENT & 0xFFFFFF).append(Component.literal(s).withColor(0xF2F4F7)), false); }
     static void msg(String s) { Minecraft mc = Minecraft.getInstance(); if (mc.player != null) mc.player.displayClientMessage(Component.literal(s), true); }
     @Override public void onInitializeClient() {
-        HudElementRegistry.addFirst(id("rot"), (g, t) -> PvpHud.red(g));
+        HudElementRegistry.addFirst(id("rot"), (g, t) -> { Draw.tick(); PvpHud.red(g); });
         HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, id("waypoints"), (g, t) -> WaypointView.hud(g));
         HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, id("pvp"), (g, t) -> { PvpHud.render(g); PvpHud.number(g); Combat.cooldowns(g); Alerts.render(g); });
         HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, id("freunde"), (g, t) -> FriendsHud.render(g));
@@ -27,7 +27,7 @@ public class PvpMod implements ClientModInitializer {
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> { Friends.bye(); Update.stopping(); });
         HudElementRegistry.replaceElement(VanillaHudElements.STATUS_EFFECTS, old -> (g, t) -> { if (Effects.active()) Effects.render(g); else old.render(g, t); });
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
-            Marker.tick(mc); Friends.tick(mc); Share.tick(mc); Combat.tick(mc);
+            Marker.tick(mc); Friends.tick(mc); Share.tick(mc); Combat.tick(mc); Music.tick(mc);
             if (mc.player == null) return;
             PvpHud.warn(mc.player); Update.tick();
             while (PING.consumeClick()) if (mc.screen == null) Share.ping(mc);

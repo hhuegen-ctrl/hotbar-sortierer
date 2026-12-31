@@ -18,8 +18,8 @@ class ListScreen extends Panel {
         addRenderableWidget(new Ui.Button(px + pw / 2 - 50, py + ph - 26, 100, 18, "Zurück", this::onClose));
     }
     @Override public boolean mouseScrolled(double x, double y, double h, double v) { off -= (int) Math.signum(v); rebuildWidgets(); return true; }
-    @Override public void renderBackground(GuiGraphics g, int mx, int my, float t) {
-        super.renderBackground(g, mx, my, t);
+    @Override void paint(GuiGraphics g, int mx, int my, float t) {
+        super.paint(g, mx, my, t);
         for (int i = 0; i < 3; i++) { int x = px + 12 + i * 94 + 44, r = Config.get().ranges[i]; g.drawCenteredString(font, Waypoint.CATS[i], x, py + 29, 0xFF000000 | Waypoint.CAT_COLORS[i]); g.drawCenteredString(font, r <= 0 ? "immer" : "bis " + r + " m", x, py + 44, Draw.TEXT); }
         List<Waypoint> l = Waypoints.all();
         if (l.isEmpty()) { g.drawCenteredString(font, "Noch keine Waypoints. Drücke im Spiel " + PvpMod.name(PvpMod.MARK) + ".", width / 2, py + 120, Draw.MUTED); return; }

@@ -1,0 +1,34 @@
+{
+ "musik.neon": {
+  "sounds": [
+   {
+    "name": "pvphud:neon",
+    "stream": true
+   }
+  ]
+ },
+ "musik.feuer": {
+  "sounds": [
+   {
+    "name": "pvphud:feuer",
+    "stream": true
+   }
+  ]
+ },
+ "musik.ruhig": {
+  "sounds": [
+   {
+    "name": "pvphud:ruhig",
+    "stream": true
+   }
+  ]
+ },
+ "musik.episch": {
+  "sounds": [
+   {
+    "name": "pvphud:episch",
+    "stream": true
+   }
+  ]
+ }
+}

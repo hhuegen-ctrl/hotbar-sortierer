@@ -25,7 +25,7 @@ class LayoutScreen extends Screen {
     @Override public boolean mouseScrolled(double x, double y, double h, double v) { Layout l = at(x, y); if (l != null) sel = l; sel.zoom((int) Math.signum(v)); return true; }
     @Override public void renderBackground(GuiGraphics g, int mx, int my, float t) {
         g.fill(0, 0, width, height, 0x30000000); Config c = Config.get(); frame(g, c.hudPos); if (fx()) frame(g, c.fxPos); if (c.friends) frame(g, c.friendPos);
-        int x = width / 2, y = height / 2 - 34; Draw.round(g, x - 120, y, 240, 74, 0xF0151920);
+        int x = width / 2, y = height / 2 - 34; Look.frame(g, x - 120, y, 240, 74, 0);
         g.drawCenteredString(font, title, x, y + 8, Draw.TEXT);
         g.drawCenteredString(font, "Ziehen: verschieben  •  Mausrad: Größe", x, y + 21, 0xFFC5CBD3);
         g.drawCenteredString(font, (sel == c.hudPos ? "PvP-Anzeige: " : sel == c.fxPos ? "Effekte: " : "Freunde: ") + Math.round(sel.scale * 100) + " %", x, y + 34, Draw.ACCENT);

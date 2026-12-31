@@ -12,14 +12,14 @@ import java.util.function.*;
 /** Hauptmenü: links Obergruppen und Suche, rechts aufklappbare Untergruppen mit ihren Fähigkeiten. */
 public class MenuScreen extends Panel {
     private static final int SIDE = 112, CARD = 28, HEAD = 18;
-    enum Kind { TOGGLE, BUTTON, RANGE, KEY, COLOR }
+    enum Kind { TOGGLE, BUTTON, RANGE, KEY, COLOR, DESIGN }
     private record Entry(Kind kind, Item icon, String title, String desc, BooleanSupplier get, Consumer<Boolean> set, Supplier<String> button, Runnable run, int cat, KeyMapping key, boolean on) {}
     private record Sub(String name, List<Entry> list) {}
     private record Group(String name, Item icon, String desc, List<Sub> subs) { Stream2 count() { int on = 0, all = 0; for (Sub s : subs) for (Entry e : s.list) if (e.kind == Kind.TOGGLE) { all++; if (e.get.getAsBoolean()) on++; } return new Stream2(on, all); } }
     private record Stream2(int on, int all) {}
     private record Row(int y, int h, String id, Sub sub, Entry e) {}
     static int open; private static String query = ""; private static final Map<Item, ItemStack> STACKS = new HashMap<>(); private final Map<String, Float> anim = new HashMap<>();
-    private List<Group> groups = List.of(); private List<Row> rows = new ArrayList<>(); private int total; private float scroll, target; private long last = Util.getMillis(); private float dt; private EditBox search; private KeyMapping waiting; private boolean bar;
+    private List<Group> groups = List.of(); private List<Row> rows = new ArrayList<>(); private int total; private float scroll, target; private long last = Util.getMillis(); private float dt; private EditBox search; private KeyMapping waiting; private long shown = Util.getMillis(); private float tab = open;
     MenuScreen() { super(null, "PvP-Mod", 420, 254); }
     private static Entry toggle(Item i, String t, String d, BooleanSupplier g, Consumer<Boolean> s, boolean on) { return new Entry(Kind.TOGGLE, i, t, d, g, s, null, null, -1, null, on); }
     private static Entry button(Item i, String t, String d, Supplier<String> b, Runnable r, boolean on) { return new Entry(Kind.BUTTON, i, t, d, null, null, b, r, -1, null, on); }
@@ -80,8 +80,13 @@ public class MenuScreen extends Panel {
                 sub("Updates",
                     toggle(Items.HOPPER, "Selbst-Update", "Holt neue Versionen von GitHub", () -> c.autoUpdate, v -> { c.autoUpdate = v; if (v) Update.check(true); }, true),
                     button(Items.PAPER, "Version " + Update.version(), Update.status, () -> "Prüfen", () -> { Update.check(true); reload(); }, true)))),
-            new Group("Aussehen", Items.PAINTING, "Farbe, Platz und Größe", List.of(
-                sub("Farbe", new Entry(Kind.COLOR, Items.BRUSH, "Farbe der Mod", "Für Menü und Anzeigen", null, null, null, null, -1, null, true)),
+            new Group("Aussehen", Items.PAINTING, "Designs, Musik, Farbe und Platz", List.of(
+                new Sub("Designs", designs()),
+                sub("Musik",
+                    button(Items.MUSIC_DISC_CAT, "Musik", "Läuft nur im Menü, nie im Kampf", () -> Music.NAMES[c.music], () -> c.music = (c.music + 1) % Music.NAMES.length, true),
+                    button(Items.JUKEBOX, "Lautstärke", "Nur für diese Musik", () -> c.volume + " %", () -> c.volume = c.volume >= 100 ? 20 : c.volume / 20 * 20 + 20, true)),
+                sub("Farbe und Bewegung", new Entry(Kind.COLOR, Items.BRUSH, "Farbe", "Passend oder eigene", null, null, null, null, -1, null, true),
+                    toggle(Items.FEATHER, "Animationen", "Bewegung im Menü", () -> c.anim, v -> c.anim = v, true)),
                 sub("Anzeigen",
                     button(Items.ITEM_FRAME, "Verschieben und Größe", "Mit Maus und Mausrad anpassen", () -> "Öffnen", () -> minecraft.setScreen(new LayoutScreen(this)), c.hud || c.friends),
                     button(Items.BARRIER, "Zurücksetzen", "Alle Anzeigen an den alten Platz", () -> "Reset", () -> { c.hudPos = new Layout(0, 0); c.fxPos = new Layout(1, 0); c.friendPos = Config.friendDefault(); }, true)))),
@@ -89,6 +94,7 @@ public class MenuScreen extends Panel {
                 sub("Tasten",
                     key(Items.BOOK, "Menü öffnen", "Dieses Menü", PvpMod.MENU), key(Items.ELYTRA, "Drohne / Markieren", "Starten und beenden", PvpMod.MARK), key(Items.COMPASS, "Waypoints ein/aus", "Schnell alle verstecken", PvpMod.WP), key(Items.GLOWSTONE_DUST, "Zeichen setzen", "Zeigt Freunden eine Stelle", PvpMod.PING)))));
     }
+    private static List<Entry> designs() { Item[] ic = {Items.LAPIS_LAZULI, Items.AMETHYST_SHARD, Items.BLAZE_POWDER, Items.ENDER_EYE, Items.SNOWBALL, Items.GOLD_INGOT, Items.EMERALD, Items.NETHER_STAR}; List<Entry> l = new ArrayList<>(); for (int i = 0; i < Look.ALL.length; i++) l.add(new Entry(Kind.DESIGN, ic[i], Look.ALL[i].name(), Look.ALL[i].desc(), null, null, null, null, i, null, true)); return l; }
     private void reload() { groups = build(); layout(); }
     @Override protected void init() {
         pw = Math.min(420, width - 8); ph = Math.min(254, height - 6); place(); open = Mth.clamp(open, 0, 6);
@@ -108,53 +114,76 @@ public class MenuScreen extends Panel {
         total = Math.max(0, y - 4); target = Mth.clamp(target, 0, Math.max(0, total - listH()));
     }
     private float ease(String id, float to) { float v = anim.getOrDefault(id, to); v += (to - v) * Math.min(1, dt * 14); if (Math.abs(v - to) < .01f) v = to; anim.put(id, v); return v; }
-    private static int mix(int a, int b, float t) { int r = 0; for (int s = 0; s < 32; s += 8) { int x = a >>> s & 255, y = b >>> s & 255; r |= Math.round(x + (y - x) * t) << s; } return r; }
-    @Override public void renderBackground(GuiGraphics g, int mx, int my, float t) {
+    @Override void paint(GuiGraphics g, int mx, int my, float t) {
         long now = Util.getMillis(); dt = Math.min(.1f, (now - last) / 1000f); last = now; scroll += (target - scroll) * Math.min(1, dt * 16); if (Math.abs(scroll - target) < .3f) scroll = target;
-        g.fill(0, 0, width, height, 0x70000000); Draw.round(g, px - 1, py - 1, pw + 2, ph + 2, Draw.alpha(Draw.ACCENT, .35f)); Draw.round(g, px, py, pw, ph, 0xFF12161C); Draw.round(g, px, py, SIDE, ph, 0xFF0B0E13);
-        g.renderItem(stack(Items.NETHERITE_SWORD), px + 7, py + 6); g.drawString(font, "PvP-Mod", px + 27, py + 10, Draw.TEXT, false);
-        Draw.round(g, px + 6, py + 26, SIDE - 12, 16, search.isFocused() ? 0xFF222A34 : 0xFF181D25); g.renderOutline(px + 11, py + 31, 5, 5, Draw.MUTED); g.fill(px + 16, py + 36, px + 18, py + 38, Draw.MUTED);
+        Look.frame(g, px, py, pw, ph, SIDE); boolean s = !query.isBlank();
+        icon(g, Items.NETHERITE_SWORD, px + 7, py + 6, 1 + .06f * (c().anim ? Mth.sin(now % 100000 / 500f) : 0)); g.pose().pushMatrix(); g.pose().translate(px + 27, py + 9); g.pose().scale(1.25f, 1.25f); Draw.text(g, font, "PvP-Mod", 0, 0); g.pose().popMatrix();
+        Draw.round(g, px + 6, py + 26, SIDE - 12, 16, search.isFocused() ? Draw.alpha(Draw.ACCENT, .8f) : 0x28FFFFFF); Draw.round(g, px + 7, py + 27, SIDE - 14, 14, 0xFF000000 | Look.now().side() & 0xFFFFFF); g.renderOutline(px + 11, py + 31, 5, 5, Draw.MUTED); g.fill(px + 16, py + 36, px + 18, py + 38, Draw.MUTED);
+        tab += (open - tab) * (c().anim ? Math.min(1, dt * 14) : 1); if (Math.abs(tab - open) < .01f) tab = open;
+        if (!s) { int step = tabY(1) - tabY(0), ty = tabY(0) + Math.round(tab * step), th = step - 2; Draw.grad(g, px + 6, ty, SIDE - 12, th, Draw.alpha(Draw.ACCENT, .5f), Draw.alpha(Draw.ACCENT2, .12f)); g.fillGradient(px + 6, ty + 4, px + 8, ty + th - 4, Draw.ACCENT, Draw.ACCENT2); }
         for (int i = 0; i < groups.size(); i++) {
             Group o = groups.get(i); int x = px + 6, y = tabY(i); boolean sel = i == open && query.isBlank(), hov = tabAt(mx, my) == i; float a = ease("tab" + i, sel ? 1 : hov ? .35f : 0);
-            if (a > 0) { Draw.round(g, x, y, SIDE - 12, 24, Draw.alpha(Draw.ACCENT, .24f * a)); int h = Math.round(16 * (sel ? a : 0)); if (h > 0) g.fill(x, y + 12 - h / 2, x + 2, y + 12 + h / 2, Draw.ACCENT); }
-            g.renderItem(stack(o.icon), x + 6, y + 4); g.drawString(font, o.name, x + 27, y + 8, sel ? Draw.TEXT : 0xFFC5CBD3, false);
+            if (hov && !sel) Draw.round(g, x, y, SIDE - 12, tabY(1) - tabY(0) - 2, 0x18FFFFFF); int ty = (tabY(1) - tabY(0) - 26) / 2;
+            icon(g, o.icon, x + 6 + Math.round(a * 2), y + 4 + ty, 1 + .18f * a); g.drawString(font, o.name, x + 27 + Math.round(a * 3), y + 8 + ty, sel ? 0xFFFFFFFF : hov ? Draw.TEXT : 0xFFB4BCC8, false);
         }
-        Group o = groups.get(open); boolean s = !query.isBlank(); String head = s ? "Suche" : o.name;
-        g.pose().pushMatrix(); g.pose().translate(left() + 2, py + 9); g.pose().scale(1.4f, 1.4f); g.drawString(font, head, 0, 0, Draw.TEXT, false); g.pose().popMatrix();
-        long found = rows.stream().filter(r -> r.e != null).count(); g.drawString(font, s ? found + (found == 1 ? " Treffer" : " Treffer") + " für „" + query.strip() + "“" : o.desc, left() + 2, py + 26, Draw.MUTED, false); g.fill(left() + 2, py + 39, px + pw - 10, py + 40, Draw.LINE);
-        Stream2 n = o.count(); if (!s && n.all > 1) { String c = n.on + " von " + n.all + " an"; int w = font.width(c) + 10; Draw.round(g, px + pw - 10 - w, py + 8, w, 14, Draw.alpha(Draw.ACCENT, .22f)); g.drawString(font, c, px + pw - 5 - w, py + 11, Draw.ACCENT, false); }
+        int fy = py + ph - 21; Draw.side(g, px + 8, fy - 3, SIDE - 16, 1, Draw.alpha(Draw.ACCENT, .5f), Draw.alpha(Draw.ACCENT2, .1f)); int over = footAt(mx, my);
+        for (int i = 0; i < 3; i++) { int bx = footX(i); boolean mute = i == 2 && (c().music == 0 || c().volume <= 0); Draw.round(g, bx, fy, 14, 15, i == over ? Draw.hover() : 0x22FFFFFF); g.drawCenteredString(font, i == 0 ? "<" : i == 1 ? ">" : "\u266A", bx + 7, fy + 4, mute ? 0xFF6B7280 : i == 2 ? Draw.ACCENT : Draw.TEXT); if (mute) for (int k = 0; k < 9; k++) g.fill(bx + 3 + k, fy + 3 + k, bx + 4 + k, fy + 4 + k, 0xFFFF6B6B); }
+        String ln = Look.now().name(); float ls = Math.min(1, 52f / font.width(ln)); g.pose().pushMatrix(); g.pose().translate((footX(0) + 14 + footX(1)) / 2f, fy + 8); g.pose().scale(ls, ls); g.drawCenteredString(font, ln, 0, -4, Draw.ACCENT); g.pose().popMatrix();
+        Group o = groups.get(open); String head = s ? "Suche" : o.name;
+        g.pose().pushMatrix(); g.pose().translate(left() + 2, py + 9); g.pose().scale(1.5f, 1.5f); Draw.text(g, font, head, 0, 0); g.pose().popMatrix();
+        long found = rows.stream().filter(r -> r.e != null).count(); g.drawString(font, s ? found + (found == 1 ? " Treffer" : " Treffer") + " für „" + query.strip() + "“" : o.desc, left() + 2, py + 26, Draw.MUTED, false); 
+        Stream2 n = o.count(); int lw = pw - SIDE - 18; float full = ease("line" + open, s || n.all < 2 ? 1 : n.on / (float) n.all); g.fill(left() + 2, py + 39, left() + 2 + lw, py + 41, 0x20FFFFFF); Draw.side(g, left() + 2, py + 39, Math.round(lw * full), 2, Draw.ACCENT, Draw.ACCENT2);
+        if (c().anim) { int gx = left() + 2 + (int) (now % 2600 / 2600f * (lw + 60)) - 30, e = left() + 2 + Math.round(lw * full); for (int k = 0; k < 2; k++) { int x0 = Math.max(left() + 2, gx + k * 15), x1 = Math.min(e, gx + k * 15 + 15); Draw.side(g, x0, py + 39, x1 - x0, 2, k == 0 ? 0x00FFFFFF : 0xC0FFFFFF, k == 0 ? 0xC0FFFFFF : 0x00FFFFFF); } }
+        if (!s && n.all > 1) { String c = n.on + " von " + n.all + " an"; int w = font.width(c) + 10; Draw.grad(g, px + pw - 10 - w, py + 8, w, 14, Draw.dark(), Draw.dark2()); g.drawString(font, c, px + pw - 5 - w, py + 11, 0xFFFFFFFF, false); }
         if (rows.isEmpty()) g.drawCenteredString(font, "Nichts gefunden", left() + listW() / 2, top() + 40, Draw.MUTED);
         g.enableScissor(left(), top(), left() + listW(), top() + listH());
-        Row hot = rowAt(mx, my); for (Row r : rows) { int y = top() + r.y - Math.round(scroll); if (y + r.h < top() || y > top() + listH()) continue; if (r.e == null) header(g, r, y, r == hot); else card(g, r, y, r == hot, mx); }
+        Row hot = rowAt(mx, my); int num = 0; for (Row r : rows) { int y = top() + r.y - Math.round(scroll); if (y + r.h < top() || y > top() + listH()) continue; float in = c().anim && !s ? 1 - Mth.clamp((now - shown - num * 28) / 200f, 0, 1) : 0; num++; if (in >= 1) continue; g.pose().pushMatrix(); g.pose().translate(in * in * in * 60, 0); if (r.e == null) header(g, r, y, r == hot); else card(g, r, y, r == hot, mx); g.pose().popMatrix(); }
         g.disableScissor();
-        if (total > listH()) { int h = listH(), b = Math.max(16, h * h / total), y = top() + Math.round((h - b) * scroll / (total - h)); g.fill(px + pw - 7, top(), px + pw - 5, top() + h, 0x18FFFFFF); g.fill(px + pw - 7, y, px + pw - 5, y + b, Draw.ACCENT); }
+        if (total > listH()) { int h = listH(), b = Math.max(16, h * h / total), y = top() + Math.round((h - b) * scroll / (total - h)); g.fill(px + pw - 7, top(), px + pw - 5, top() + h, 0x18FFFFFF); g.fillGradient(px + pw - 7, y, px + pw - 5, y + b, Draw.ACCENT, Draw.ACCENT2); }
     }
-    private int tabY(int i) { return py + 47 + i * Math.min(26, (ph - 54) / 7); }
-    private int tabAt(double mx, double my) { if (mx < px + 6 || mx >= px + SIDE - 6) return -1; for (int i = 0; i < groups.size(); i++) if (my >= tabY(i) && my < tabY(i) + 24) return i; return -1; }
+    private int tabY(int i) { return py + 47 + i * Math.min(26, (ph - 72) / 7); }
+    private int tabAt(double mx, double my) { if (mx < px + 6 || mx >= px + SIDE - 6) return -1; for (int i = 0; i < groups.size(); i++) if (my >= tabY(i) && my < tabY(i + 1) - 2) return i; return -1; }
+    private static Config c() { return Config.get(); }
+    private int footX(int i) { return i == 0 ? px + 6 : i == 1 ? px + 76 : px + 92; }
+    private int footAt(double mx, double my) { int fy = py + ph - 21; if (my < fy || my >= fy + 15) return -1; for (int i = 0; i < 3; i++) if (mx >= footX(i) && mx < footX(i) + 14) return i; return -1; }
+    private static void icon(GuiGraphics g, Item i, int x, int y, float s) { g.pose().pushMatrix(); g.pose().translate(x + 8, y + 8); g.pose().scale(s, s); g.renderItem(stack(i), -8, -8); g.pose().popMatrix(); }
     private Row rowAt(double mx, double my) { if (mx < left() || mx >= left() + listW() || my < top() || my >= top() + listH()) return null; double y = my - top() + Math.round(scroll); for (Row r : rows) if (y >= r.y && y < r.y + r.h) return r; return null; }
     private void header(GuiGraphics g, Row r, int y, boolean hot) {
         boolean isOpen = !query.isBlank() || !Config.get().closed.contains(r.id); int x = left() + 4, c = hot ? Draw.TEXT : Draw.ACCENT;
         if (isOpen) for (int i = 0; i < 3; i++) g.fill(x + i, y + 7 + i, x + 6 - i, y + 8 + i, c); else for (int i = 0; i < 3; i++) g.fill(x + 1 + i, y + 5 + i, x + 2 + i, y + 11 - i, c);
         g.drawString(font, r.sub.name, x + 11, y + 5, c, false); int n = r.sub.list.size(); String s = isOpen ? "" : n + (n == 1 ? " Fähigkeit" : " Fähigkeiten"); int w = font.width(s); g.drawString(font, s, left() + listW() - 4 - w, y + 5, Draw.MUTED, false);
-        int a = x + 17 + font.width(r.sub.name), b = left() + listW() - 4 - (w > 0 ? w + 6 : 0); if (b > a) g.fill(a, y + 9, b, y + 10, 0x18FFFFFF);
+        int a = x + 17 + font.width(r.sub.name), b = left() + listW() - 4 - (w > 0 ? w + 6 : 0); if (b > a) Draw.side(g, a, y + 9, b - a, 1, Draw.alpha(Draw.ACCENT, .45f), Draw.alpha(Draw.ACCENT2, .03f));
     }
     private void card(GuiGraphics g, Row r, int y, boolean hot, int mx) {
         Entry e = r.e; int x = left(), w = listW(), right = x + w; boolean act = e.on; float h = ease("h" + r.id, hot && act ? 1 : 0);
-        Draw.round(g, x, y, w, r.h, mix(0xFF1A2028, 0xFF28313D, h)); g.renderItem(stack(e.icon), x + 6, y + 4); if (!act) g.fill(x + 6, y + 4, x + 22, y + 20, 0xA01A2028);
-        int room = w - 28 - (e.kind == Kind.TOGGLE ? 58 : e.kind == Kind.COLOR ? 104 : e.kind == Kind.RANGE ? 92 : 72); String desc = e.title.startsWith("Version ") ? Update.status : e.desc;
+        boolean lit = e.kind == Kind.TOGGLE && act && e.get.getAsBoolean() || e.kind == Kind.DESIGN && e.cat == Look.index(); int base = Look.now().card();
+        if (e.kind == Kind.DESIGN) { design(g, e, x, y, w, r.h, h, lit); return; }
+        Draw.round(g, x, y, w, r.h, base); if (h > 0) Draw.grad(g, x, y, w, r.h, Draw.alpha(Draw.ACCENT, .3f * h), Draw.alpha(Draw.ACCENT2, .1f * h)); float li = ease("l" + r.id, lit ? 1 : 0); if (li > 0) { int bh = Math.round((r.h - 8) * li); g.fillGradient(x, y + r.h / 2 - bh / 2, x + 2, y + r.h / 2 + bh / 2, Draw.ACCENT, Draw.ACCENT2); }
+        icon(g, e.icon, x + 6, y + 4, 1 + .16f * h); if (!act) g.fill(x + 6, y + 4, x + 22, y + 20, base & 0xFFFFFF | 0xA0000000);
+        int room = w - 28 - (e.kind == Kind.TOGGLE ? 58 : e.kind == Kind.COLOR ? 116 : e.kind == Kind.RANGE ? 92 : 72); String desc = e.title.startsWith("Version ") ? Update.status : e.desc;
         if (e.kind == Kind.KEY) { String x2 = conflict(e.key); if (x2 != null) desc = "Doppelt belegt: " + x2; }
         g.drawString(font, font.plainSubstrByWidth(e.title, room), x + 28, y + 4, act ? Draw.TEXT : 0xFF6B7280, false); g.drawString(font, font.plainSubstrByWidth(desc, room), x + 28, y + 14, !act ? 0xFF4B5563 : e.kind == Kind.KEY && desc != e.desc ? 0xFFFFD54F : Draw.MUTED, false);
         switch (e.kind) {
-            case TOGGLE -> { float a = ease("t" + r.id, e.get.getAsBoolean() ? 1 : 0); int sx = right - 33; Draw.round(g, sx, y + 6, 26, 13, act ? mix(0xFF4B5563, 0xFF2FA866, a) : 0xFF2A303A); Draw.round(g, sx + 1 + Math.round(13 * a), y + 7, 11, 11, act ? 0xFFFFFFFF : 0xFF6B7280); boolean on = e.get.getAsBoolean(); String s = on ? "AN" : "AUS"; g.drawString(font, s, sx - 4 - font.width(s), y + 9, on && act ? 0xFF7BE38B : 0xFF9AA3AF, false); }
-            case BUTTON, KEY -> { boolean wait = e.key != null && e.key == waiting; String s = e.kind == Kind.KEY ? wait ? "Drücke …" : PvpMod.name(e.key) : e.button.get(); Draw.round(g, right - 66, y + 4, 60, 17, !act ? 0xFF2A303A : wait ? 0xFFB7791F : mix(Draw.dark(), Draw.hover(), h)); g.drawCenteredString(font, font.plainSubstrByWidth(s, 56), right - 36, y + 9, act ? Draw.TEXT : 0xFF6B7280); }
+            case TOGGLE -> { float a = ease("t" + r.id, e.get.getAsBoolean() ? 1 : 0); int sx = right - 33; if (act && a > 0) for (int i = 1; i < 3; i++) Draw.round(g, sx - i, y + 6 - i, 26 + 2 * i, 13 + 2 * i, Draw.alpha(Draw.ACCENT, .13f * a)); if (act) Draw.grad(g, sx, y + 6, 26, 13, Draw.mix(0xFF4B5563, Draw.hover2(), a), Draw.mix(0xFF4B5563, Draw.hover(), a)); else Draw.round(g, sx, y + 6, 26, 13, 0xFF2A303A); Draw.round(g, sx + 1 + Math.round(13 * a), y + 7, 11, 11, act ? 0xFFFFFFFF : 0xFF6B7280); boolean on = e.get.getAsBoolean(); String s = on ? "AN" : "AUS"; g.drawString(font, s, sx - 4 - font.width(s), y + 9, on && act ? Draw.ACCENT : 0xFF9AA3AF, false); }
+            case BUTTON, KEY -> { boolean wait = e.key != null && e.key == waiting; String s = e.kind == Kind.KEY ? wait ? "Drücke …" : PvpMod.name(e.key) : e.button.get(); if (!act || wait) Draw.round(g, right - 66, y + 4, 60, 17, act ? 0xFFB7791F : 0xFF2A303A); else Draw.grad(g, right - 66, y + 4, 60, 17, Draw.mix(Draw.dark(), Draw.hover(), h), Draw.mix(Draw.dark2(), Draw.hover2(), h)); g.drawCenteredString(font, font.plainSubstrByWidth(s, 56), right - 36, y + 9, act ? Draw.TEXT : 0xFF6B7280); }
             case RANGE -> { int v = Config.get().ranges[e.cat]; for (int i = 0; i < 2; i++) { int bx = i == 0 ? right - 86 : right - 23; Draw.round(g, bx, y + 4, 17, 17, hot && mx >= bx && mx < bx + 17 ? Draw.hover() : 0xFF2A303A); g.drawCenteredString(font, i == 0 ? "–" : "+", bx + 9, y + 9, Draw.TEXT); } g.drawCenteredString(font, v <= 0 ? "immer" : v + " m", right - 46, y + 9, 0xFF000000 | Waypoint.CAT_COLORS[e.cat]); }
-            case COLOR -> { for (int i = 0; i < Draw.THEMES.length; i++) { int bx = right - 100 + i * 16; if (Config.get().theme == i) Draw.round(g, bx - 2, y + 4, 16, 16, 0xFFFFFFFF); Draw.round(g, bx, y + 6, 12, 12, 0xFF000000 | Draw.THEMES[i]); } }
+            case COLOR -> { for (int i = -1; i < Draw.THEMES.length; i++) { int bx = right - 98 + i * 16; if (Config.get().color == i) Draw.round(g, bx - 2, y + 4, 16, 16, 0xFFFFFFFF); if (i < 0) Draw.grad(g, bx, y + 6, 12, 12, 0xFF000000 | Look.now().a(), 0xFF000000 | Look.now().b()); else Draw.round(g, bx, y + 6, 12, 12, 0xFF000000 | Draw.THEMES[i]); } }
+            case DESIGN -> { }
         }
+    }
+    /** Karte, die das Design schon zeigt: seine Farben und seine Bewegung. */
+    private void design(GuiGraphics g, Entry e, int x, int y, int w, int h, float hot, boolean lit) {
+        Look l = Look.ALL[e.cat]; int a = l.a(), b = l.b(); if (l.fx() == 7) { float t = c().anim ? Util.getMillis() % 6000 / 6000f : 0; a = Mth.hsvToRgb(t, .6f, 1); b = Mth.hsvToRgb((t + .5f) % 1, .6f, 1); }
+        if (lit || hot > 0) Draw.grad(g, x, y, w, h, Draw.alpha(a, lit ? 1 : hot * .7f), Draw.alpha(b, lit ? 1 : hot * .7f)); Draw.grad(g, x + 1, y + 1, w - 2, h - 2, 0xFF000000 | l.side(), 0xFF000000 | Draw.mix(l.top(), b, .3f));
+        int ka = Draw.ACCENT, kb = Draw.ACCENT2; Draw.ACCENT = 0xFF000000 | a; Draw.ACCENT2 = 0xFF000000 | b; int vx = x + 40 + Math.max(font.width(e.desc), font.width(e.title)); g.enableScissor(vx, Math.max(y + 1, top()), x + w - 2, Math.min(y + h - 1, top() + listH())); l.scene(g, vx, y + 1, x + w - 2 - vx, h - 2, .9f, 16); Draw.side(g, vx, y + 1, 24, h - 2, 0xFF000000 | Draw.mix(l.side(), Draw.mix(l.top(), b, .3f), (vx - x) / (float) w), 0xFFFFFF & Draw.mix(l.side(), Draw.mix(l.top(), b, .3f), (vx - x + 24) / (float) w)); g.disableScissor(); Draw.ACCENT = ka; Draw.ACCENT2 = kb;
+        icon(g, e.icon, x + 6, y + 4, 1 + .16f * hot); g.drawString(font, e.title, x + 28, y + 4, 0xFF000000 | Draw.mix(a, 0xFFFFFF, .3f), false); g.drawString(font, e.desc, x + 28, y + 14, 0xFFB4BCC8, false);
+        String s = lit ? "AKTIV" : hot > .3f ? "Wählen" : ""; if (!s.isEmpty()) { int n = font.width(s) + 10; Draw.grad(g, x + w - n - 6, y + 5, n, 15, 0xFF000000 | Draw.mix(0, a, .6f), 0xFF000000 | Draw.mix(0, b, .6f)); g.drawString(font, s, x + w - n - 1, y + 9, 0xFFFFFFFF, false); }
     }
     private String conflict(KeyMapping k) { if (k.isUnbound()) return null; for (KeyMapping o : minecraft.options.keyMappings) if (o != k && !o.getName().startsWith("key.debug") && k.same(o)) return Component.translatable(o.getName()).getString(); return null; }
     @Override public boolean mouseClicked(MouseButtonEvent e, boolean d) {
         waiting = null; if (super.mouseClicked(e, d)) return true; setFocused(null); search.setFocused(false); if (e.button() != 0) return false;
-        int t = tabAt(e.x(), e.y()); if (t >= 0) { open = t; query = ""; search.setValue(""); target = scroll = 0; click(); layout(); return true; }
+        int ft = footAt(e.x(), e.y()); if (ft >= 0) { if (ft < 2) Look.set(Look.index() + (ft == 0 ? -1 : 1)); else { if (c().music == 0 || c().volume <= 0) { c().music = 1; c().volume = Math.max(20, c().volume); } else c().music = 0; Config.save(); } click(); return true; }
+        int t = tabAt(e.x(), e.y()); if (t >= 0) { if (t != open || !query.isBlank()) shown = Util.getMillis(); open = t; query = ""; search.setValue(""); target = scroll = 0; click(); layout(); return true; }
         Row r = rowAt(e.x(), e.y()); if (r == null) return false; Config c = Config.get();
         if (r.e == null) { if (query.isBlank()) { if (!c.closed.remove(r.id)) c.closed.add(r.id); Config.save(); layout(); click(); } return true; }
         if (!r.e.on) return true; int right = left() + listW(); double x = e.x();
@@ -163,7 +192,8 @@ public class MenuScreen extends Panel {
             case BUTTON -> r.e.run.run();
             case KEY -> waiting = r.e.key;
             case RANGE -> { if (x >= right - 86 && x < right - 69) Waypoint.step(r.e.cat, -1); else if (x >= right - 23 && x < right - 6) Waypoint.step(r.e.cat, 1); else return true; }
-            case COLOR -> { int i = (int) Math.floor((x - (right - 102)) / 16); if (i < 0 || i >= Draw.THEMES.length) return true; c.theme = i; Draw.theme(i); }
+            case COLOR -> { int i = (int) Math.floor((x - (right - 100)) / 16); if (i < -1 || i >= Draw.THEMES.length) return true; c.color = i; }
+            case DESIGN -> Look.set(r.e.cat);
         }
         click(); Config.save(); return true;
     }

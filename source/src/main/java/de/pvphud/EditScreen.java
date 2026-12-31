@@ -26,8 +26,8 @@ class EditScreen extends Panel {
         if (neu) Waypoints.all().add(w);
         Waypoints.save(); onClose();
     }
-    @Override public void renderBackground(GuiGraphics g, int mx, int my, float t) {
-        super.renderBackground(g, mx, my, t); String s = w.size();
+    @Override void paint(GuiGraphics g, int mx, int my, float t) {
+        super.paint(g, mx, my, t); String s = w.size();
         g.drawString(font, s, px + pw - 12 - font.width(s), py + 10, Draw.MUTED, false);
         g.drawString(font, "Name", px + 12, py + 31, Draw.MUTED, false); g.drawString(font, "Notiz", px + 12, py + 63, Draw.MUTED, false);
         g.drawString(font, "Kategorie", px + 12, py + 118, Draw.MUTED, false);
