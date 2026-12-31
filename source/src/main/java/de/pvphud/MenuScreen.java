@@ -20,7 +20,7 @@ public class MenuScreen extends Panel {
     private record Row(int y, int h, String id, Sub sub, Entry e) {}
     static int open; private static String query = ""; private static final Map<Item, ItemStack> STACKS = new HashMap<>(); private final Map<String, Float> anim = new HashMap<>();
     private List<Group> groups = List.of(); private List<Row> rows = new ArrayList<>(); private int total; private float scroll, target; private long last = Util.getMillis(); private float dt; private EditBox search; private KeyMapping waiting; private long shown = Util.getMillis(); private float tab = open;
-    MenuScreen() { super(null, "PvP-Mod", 420, 254); }
+    MenuScreen() { super(null, "PvP-Mod", 420, 290); }
     private static Entry toggle(Item i, String t, String d, BooleanSupplier g, Consumer<Boolean> s, boolean on) { return new Entry(Kind.TOGGLE, i, t, d, g, s, null, null, -1, null, on); }
     private static Entry button(Item i, String t, String d, Supplier<String> b, Runnable r, boolean on) { return new Entry(Kind.BUTTON, i, t, d, null, null, b, r, -1, null, on); }
     private static Entry range(int cat, Item i) { return new Entry(Kind.RANGE, i, Waypoint.CATS[cat], "Sichtbar bis", null, null, null, null, cat, null, true); }
@@ -75,6 +75,7 @@ public class MenuScreen extends Panel {
                     toggle(Items.BELL, "Hilfe-Alarm", "Wenn ein Freund unter 4 Herzen hat", () -> c.helpAlarm, v -> c.helpAlarm = v, c.friends),
                     toggle(Items.GOLDEN_APPLE, "Goldene Äpfel", "Wie viele deine Freunde haben", () -> c.friendApples, v -> c.friendApples = v, c.friends),
                     toggle(Items.POTION, "Effekte", "Die 3 wichtigsten mit Restzeit", () -> c.friendFx, v -> c.friendFx = v, c.friends)))),
+            smp(Smp.DONUT, Items.COOKIE), smp(Smp.HUGO, Items.GRASS_BLOCK),
             new Group("Leistung", Items.REDSTONE, "Mehr FPS herausholen", List.of(
                 sub("Grafik", button(Items.FIREWORK_ROCKET, "FPS-Boost", new String[]{"Deine eigenen Einstellungen", "Ohne Wolken, Sichtweite bis 12", "Volles Tempo, Sichtweite bis 8"}[c.boost], () -> Boost.NAMES[c.boost], () -> { c.boost = (c.boost + 1) % 3; Boost.apply(c.boost); reload(); }, true)),
                 sub("Updates",
@@ -94,10 +95,35 @@ public class MenuScreen extends Panel {
                 sub("Tasten",
                     key(Items.BOOK, "Menü öffnen", "Dieses Menü", PvpMod.MENU), key(Items.ELYTRA, "Drohne / Markieren", "Starten und beenden", PvpMod.MARK), key(Items.COMPASS, "Waypoints ein/aus", "Schnell alle verstecken", PvpMod.WP), key(Items.GLOWSTONE_DUST, "Zeichen setzen", "Zeigt Freunden eine Stelle", PvpMod.PING)))));
     }
+    private Entry cmd(Smp s, Item i, String t, String d, String c) { return button(i, t, d, () -> "/" + c, () -> s.run(c), s.here()); }
+    private Entry ask(Smp s, Item i, String t, String d, String b, Supplier<AskScreen> a, boolean on) { return button(i, t, d, () -> b, () -> minecraft.setScreen(a.get()), on); }
+    /** Namen der Freunde als Vorschläge. */
+    private List<String> people() { Set<String> l = new LinkedHashSet<>(); for (var f : Friends.data().list) if (!f.name.isEmpty()) l.add(f.name); return l.stream().limit(6).toList(); }
+    private AskScreen player(Smp s) { Function<String, Function<String, String>> f = c -> n -> { if (!n.matches("[.A-Za-z0-9_]{1,17}")) return "Schreib einen Spielernamen hinein."; s.run(c + " " + n); return null; }; return new AskScreen(this, "Teleport-Anfrage", "Zu wem oder wen zu dir holen?", "Spielername", 17, people(), new AskScreen.Act("Zu ihm", f.apply("tpa")), new AskScreen.Act("Zu mir", f.apply("tpahere"))); }
+    private AskScreen home(Smp s) {
+        Function<String, String> add = n -> { if (!n.matches("[A-Za-z0-9_-]{1,20}")) return "Nur Buchstaben, Zahlen, _ und -"; var l = s.knobs().homes; if (!l.contains(n)) { if (l.size() >= 12) return "Mehr als 12 Knöpfe gehen nicht."; l.add(n); Config.save(); } return null; };
+        AskScreen.Act a = new AskScreen.Act("Nur Knopf", add), b = new AskScreen.Act("Hier setzen", n -> { if (!s.here()) return "Du bist gerade nicht auf " + s.title; String e = add.apply(n); if (e == null) s.run("sethome " + n); return e; }); return new AskScreen(this, "Neuer Home-Knopf", "So heißt dein Home auf " + s.title + ":", "z. B. base", 20, List.of(), a, b);
+    }
+    private AskScreen own(Smp s) { return new AskScreen(this, "Eigener Knopf", "Welchen Befehl soll er schicken?", "z. B. /ah netherite sword", 100, List.of(), new AskScreen.Act("Speichern", t -> { String c = t.startsWith("/") ? t.substring(1).strip() : t, e = Smp.check(c); if (e != null) return e; var l = s.knobs().own; if (l.size() >= 20) return "Mehr als 20 Knöpfe gehen nicht."; if (!l.contains(c)) l.add(c); Config.save(); return null; })); }
+    private AskScreen search(Smp s) { return new AskScreen(this, "Auktionshaus durchsuchen", "Was suchst du?", "z. B. netherite sword", 60, List.of(), new AskScreen.Act("Suchen", t -> { if (t.isEmpty() || Smp.check(t) != null) return "Schreib hinein, was du suchst."; s.run("ah " + t); return null; })); }
+    private Group smp(Smp s, Item icon) {
+        boolean donut = s == Smp.DONUT, on = s.here(); var k = s.knobs(); List<Entry> tp = new ArrayList<>(), ho = new ArrayList<>(), pl = new ArrayList<>(), mo = new ArrayList<>(), ow = new ArrayList<>();
+        tp.add(cmd(s, Items.ENDER_PEARL, "RTP", "Zufälliger Ort, Welt auswählen", "rtp")); if (donut) tp.add(cmd(s, Items.NETHERRACK, "RTP Nether", "Zufälliger Ort im Nether", "rtp nether"));
+        tp.add(cmd(s, Items.DIAMOND_SWORD, "RTPQ", donut ? "Mit einem Gegner in die Wildnis" : "Gegner suchen, nochmal: abbrechen", "rtpqueue")); tp.add(cmd(s, Items.BEACON, "Spawn", "Zurück zum Spawn", "spawn")); tp.add(cmd(s, Items.RED_BED, "AFK", "Zum AFK-Bereich", "afk"));
+        ho.add(cmd(s, Items.OAK_DOOR, "Homes öffnen", "Alle deine Homes", donut ? "homes" : "home")); for (String h : k.homes) ho.add(new Entry(Kind.BUTTON, Items.RED_BED, "Home " + h, "Rechtsklick: Knopf löschen", null, v -> k.homes.remove(h), () -> "Los", () -> s.run("home " + h), -1, null, on));
+        if (!donut) ho.add(cmd(s, Items.WHITE_BANNER, "Clan-Home", "Zum Home deines Clans", "clan home")); ho.add(ask(s, Items.LIME_DYE, "Neuer Home-Knopf", "Namen eintragen oder hier setzen", "Neu", () -> home(s), true));
+        pl.add(ask(s, Items.PLAYER_HEAD, "Teleport-Anfrage", "Zu Freunden oder zu dir holen", "Wählen", () -> player(s), on)); pl.add(cmd(s, Items.LIME_CONCRETE, "Annehmen", "Vorsicht: nimmt die letzte Anfrage", "tpaccept")); pl.add(cmd(s, Items.RED_CONCRETE, "Ablehnen", "Letzte Anfrage ablehnen", "tpdeny"));
+        if (donut) mo.add(cmd(s, Items.GOLD_INGOT, "Kontostand", "Wie viel Geld du hast", "bal")); mo.add(cmd(s, Items.CHEST, "Auktionshaus", "Kaufen und verkaufen", "ah")); if (donut) mo.add(ask(s, Items.SPYGLASS, "Auktionshaus-Suche", "Direkt nach etwas suchen", "Suchen", () -> search(s), on));
+        mo.add(cmd(s, Items.WRITABLE_BOOK, "Aufträge", "Was andere Spieler suchen", donut ? "orders" : "order")); mo.add(cmd(s, Items.EMERALD, "Shop", "Den Shop öffnen", "shop")); mo.add(cmd(s, Items.HOPPER, "Verkaufen", "Sachen an den Server verkaufen", "sell"));
+        if (donut) mo.add(cmd(s, Items.GOLDEN_CARROT, "Nachtsicht", "Ein- und ausschalten", "nv")); else mo.add(cmd(s, Items.ENDER_CHEST, "Endertruhe", "Von überall öffnen", "ec")); mo.add(cmd(s, Items.COMPARATOR, "Einstellungen", "Vom Server", "settings"));
+        for (String c : k.own) ow.add(new Entry(Kind.BUTTON, Items.COMMAND_BLOCK, "/" + c, "Rechtsklick: Knopf löschen", null, v -> k.own.remove(c), () -> "Los", () -> s.run(c), -1, null, on)); ow.add(ask(s, Items.LIME_DYE, "Neuer Knopf", "Für jeden Befehl, den du willst", "Neu", () -> own(s), true));
+        ow.add(toggle(Items.LEVER, "Sofort ausführen", donut ? "Aus: schreibt ihn nur in den Chat" : "Erst das Hugo-Team fragen!", () -> k.direct, v -> k.direct = v, true));
+        return new Group(s.title, icon, !on ? "Geht nur, wenn du auf " + s.title + " bist" : k.direct ? "Ein Klick schickt den Befehl" : "Klick schreibt in den Chat, dann Enter", List.of(new Sub("Teleport", tp), new Sub("Homes", ho), new Sub("Spieler", pl), new Sub("Geld und mehr", mo), new Sub("Eigene Knöpfe", ow)));
+    }
     private static List<Entry> designs() { Item[] ic = {Items.LAPIS_LAZULI, Items.AMETHYST_SHARD, Items.BLAZE_POWDER, Items.ENDER_EYE, Items.SNOWBALL, Items.GOLD_INGOT, Items.EMERALD, Items.NETHER_STAR}; List<Entry> l = new ArrayList<>(); for (int i = 0; i < Look.ALL.length; i++) l.add(new Entry(Kind.DESIGN, ic[i], Look.ALL[i].name(), Look.ALL[i].desc(), null, null, null, null, i, null, true)); return l; }
     private void reload() { groups = build(); layout(); }
     @Override protected void init() {
-        pw = Math.min(420, width - 8); ph = Math.min(254, height - 6); place(); open = Mth.clamp(open, 0, 6);
+        pw = Math.min(420, width - 8); ph = Math.min(290, height - 6); place(); open = Mth.clamp(open, 0, 8);
         search = new EditBox(font, px + 24, py + 30, SIDE - 34, 10, Component.literal("Suchen")); search.setBordered(false); search.setMaxLength(24); search.setValue(query); search.setHint(Component.literal("Suchen …").withColor(0x6B7280));
         search.setResponder(s -> { if (!s.equals(query)) { query = s; target = scroll = 0; layout(); } }); addRenderableWidget(search); reload();
     }
@@ -141,7 +167,7 @@ public class MenuScreen extends Panel {
         g.disableScissor();
         if (total > listH()) { int h = listH(), b = Math.max(16, h * h / total), y = top() + Math.round((h - b) * scroll / (total - h)); g.fill(px + pw - 7, top(), px + pw - 5, top() + h, 0x18FFFFFF); g.fillGradient(px + pw - 7, y, px + pw - 5, y + b, Draw.ACCENT, Draw.ACCENT2); }
     }
-    private int tabY(int i) { return py + 47 + i * Math.min(26, (ph - 72) / 7); }
+    private int tabY(int i) { return py + 47 + i * Math.min(26, (ph - 72) / 9); }
     private int tabAt(double mx, double my) { if (mx < px + 6 || mx >= px + SIDE - 6) return -1; for (int i = 0; i < groups.size(); i++) if (my >= tabY(i) && my < tabY(i + 1) - 2) return i; return -1; }
     private static Config c() { return Config.get(); }
     private int footX(int i) { return i == 0 ? px + 6 : i == 1 ? px + 76 : px + 92; }
@@ -165,7 +191,7 @@ public class MenuScreen extends Panel {
         g.drawString(font, font.plainSubstrByWidth(e.title, room), x + 28, y + 4, act ? Draw.TEXT : 0xFF6B7280, false); g.drawString(font, font.plainSubstrByWidth(desc, room), x + 28, y + 14, !act ? 0xFF4B5563 : e.kind == Kind.KEY && desc != e.desc ? 0xFFFFD54F : Draw.MUTED, false);
         switch (e.kind) {
             case TOGGLE -> { float a = ease("t" + r.id, e.get.getAsBoolean() ? 1 : 0); int sx = right - 33; if (act && a > 0) for (int i = 1; i < 3; i++) Draw.round(g, sx - i, y + 6 - i, 26 + 2 * i, 13 + 2 * i, Draw.alpha(Draw.ACCENT, .13f * a)); if (act) Draw.grad(g, sx, y + 6, 26, 13, Draw.mix(0xFF4B5563, Draw.hover2(), a), Draw.mix(0xFF4B5563, Draw.hover(), a)); else Draw.round(g, sx, y + 6, 26, 13, 0xFF2A303A); Draw.round(g, sx + 1 + Math.round(13 * a), y + 7, 11, 11, act ? 0xFFFFFFFF : 0xFF6B7280); boolean on = e.get.getAsBoolean(); String s = on ? "AN" : "AUS"; g.drawString(font, s, sx - 4 - font.width(s), y + 9, on && act ? Draw.ACCENT : 0xFF9AA3AF, false); }
-            case BUTTON, KEY -> { boolean wait = e.key != null && e.key == waiting; String s = e.kind == Kind.KEY ? wait ? "Drücke …" : PvpMod.name(e.key) : e.button.get(); if (!act || wait) Draw.round(g, right - 66, y + 4, 60, 17, act ? 0xFFB7791F : 0xFF2A303A); else Draw.grad(g, right - 66, y + 4, 60, 17, Draw.mix(Draw.dark(), Draw.hover(), h), Draw.mix(Draw.dark2(), Draw.hover2(), h)); g.drawCenteredString(font, font.plainSubstrByWidth(s, 56), right - 36, y + 9, act ? Draw.TEXT : 0xFF6B7280); }
+            case BUTTON, KEY -> { boolean wait = e.key != null && e.key == waiting; String s = e.kind == Kind.KEY ? wait ? "Drücke …" : PvpMod.name(e.key) : e.button.get(); if (!act || wait) Draw.round(g, right - 66, y + 4, 60, 17, act ? 0xFFB7791F : 0xFF2A303A); else Draw.grad(g, right - 66, y + 4, 60, 17, Draw.mix(Draw.dark(), Draw.hover(), h), Draw.mix(Draw.dark2(), Draw.hover2(), h)); float z = Math.min(1, Math.max(.75f, 55f / Math.max(1, font.width(s)))); g.pose().pushMatrix(); g.pose().translate(right - 36, y + 13); g.pose().scale(z, z); g.drawCenteredString(font, font.plainSubstrByWidth(s, (int) (56 / z)), 0, -4, act ? Draw.TEXT : 0xFF6B7280); g.pose().popMatrix(); }
             case RANGE -> { int v = Config.get().ranges[e.cat]; for (int i = 0; i < 2; i++) { int bx = i == 0 ? right - 86 : right - 23; Draw.round(g, bx, y + 4, 17, 17, hot && mx >= bx && mx < bx + 17 ? Draw.hover() : 0xFF2A303A); g.drawCenteredString(font, i == 0 ? "–" : "+", bx + 9, y + 9, Draw.TEXT); } g.drawCenteredString(font, v <= 0 ? "immer" : v + " m", right - 46, y + 9, 0xFF000000 | Waypoint.CAT_COLORS[e.cat]); }
             case COLOR -> { for (int i = -1; i < Draw.THEMES.length; i++) { int bx = right - 98 + i * 16; if (Config.get().color == i) Draw.round(g, bx - 2, y + 4, 16, 16, 0xFFFFFFFF); if (i < 0) Draw.grad(g, bx, y + 6, 12, 12, 0xFF000000 | Look.now().a(), 0xFF000000 | Look.now().b()); else Draw.round(g, bx, y + 6, 12, 12, 0xFF000000 | Draw.THEMES[i]); } }
             case DESIGN -> { }
@@ -181,14 +207,14 @@ public class MenuScreen extends Panel {
     }
     private String conflict(KeyMapping k) { if (k.isUnbound()) return null; for (KeyMapping o : minecraft.options.keyMappings) if (o != k && !o.getName().startsWith("key.debug") && k.same(o)) return Component.translatable(o.getName()).getString(); return null; }
     @Override public boolean mouseClicked(MouseButtonEvent e, boolean d) {
-        waiting = null; if (super.mouseClicked(e, d)) return true; setFocused(null); search.setFocused(false); if (e.button() != 0) return false;
+        waiting = null; if (super.mouseClicked(e, d)) return true; setFocused(null); search.setFocused(false); if (e.button() == 1) { Row q = rowAt(e.x(), e.y()); if (q != null && q.e != null && q.e.kind == Kind.BUTTON && q.e.set != null) { q.e.set.accept(false); Config.save(); click(); reload(); return true; } } if (e.button() != 0) return false;
         int ft = footAt(e.x(), e.y()); if (ft >= 0) { if (ft < 2) Look.set(Look.index() + (ft == 0 ? -1 : 1)); else { if (c().music == 0 || c().volume <= 0) { c().music = 1; c().volume = Math.max(20, c().volume); } else c().music = 0; Config.save(); } click(); return true; }
         int t = tabAt(e.x(), e.y()); if (t >= 0) { if (t != open || !query.isBlank()) shown = Util.getMillis(); open = t; query = ""; search.setValue(""); target = scroll = 0; click(); layout(); return true; }
         Row r = rowAt(e.x(), e.y()); if (r == null) return false; Config c = Config.get();
         if (r.e == null) { if (query.isBlank()) { if (!c.closed.remove(r.id)) c.closed.add(r.id); Config.save(); layout(); click(); } return true; }
         if (!r.e.on) return true; int right = left() + listW(); double x = e.x();
         switch (r.e.kind) {
-            case TOGGLE -> r.e.set.accept(!r.e.get.getAsBoolean());
+            case TOGGLE -> { r.e.set.accept(!r.e.get.getAsBoolean()); if (r.e.title.equals("Sofort ausführen")) reload(); }
             case BUTTON -> r.e.run.run();
             case KEY -> waiting = r.e.key;
             case RANGE -> { if (x >= right - 86 && x < right - 69) Waypoint.step(r.e.cat, -1); else if (x >= right - 23 && x < right - 6) Waypoint.step(r.e.cat, 1); else return true; }

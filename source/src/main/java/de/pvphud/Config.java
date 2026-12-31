@@ -25,12 +25,15 @@ public class Config {
     public boolean waypoints = true, throughWalls = true, labels = true;
     /** 0 aus, 1 normal, 2 max */
     public int boost = 1;
+    /** Eigene Knöpfe für DonutSMP und HugoSMP. */
+    public Map<String, Smp.Knobs> smp = new TreeMap<>();
     public Set<String> droneServers = new TreeSet<>();
     private static Config inst;
     public static Config get() {
         if (inst == null) { inst = read(DIR.resolve("einstellungen.json"), Config.class); if (inst == null) inst = new Config(); if (inst.droneServers == null) inst.droneServers = new TreeSet<>(); }
         if (inst.hudPos == null) inst.hudPos = new Layout(0, 0); if (inst.fxPos == null) inst.fxPos = new Layout(1, 0);
         if (inst.friendPos == null) inst.friendPos = friendDefault(); if (inst.ranges == null || inst.ranges.length != 3) inst.ranges = new int[]{0, 0, 150}; inst.lastCat = Math.max(0, Math.min(2, inst.lastCat));
+        if (inst.smp == null) inst.smp = new TreeMap<>(); inst.smp.values().removeIf(Objects::isNull); for (Smp.Knobs k : inst.smp.values()) { if (k.homes == null) k.homes = new ArrayList<>(); if (k.own == null) k.own = new ArrayList<>(); k.homes.removeIf(x -> x == null || !x.matches("[A-Za-z0-9_-]{1,20}")); k.own.removeIf(x -> x == null || Smp.check(x) != null); }
         if (inst.closed == null) inst.closed = new TreeSet<>(); if (inst.theme > 0 && inst.color < 0) inst.color = inst.theme; inst.theme = 0; inst.color = Math.max(-1, Math.min(Draw.THEMES.length - 1, inst.color)); inst.design = Math.max(0, Math.min(Look.ALL.length - 1, inst.design)); inst.music = Math.max(0, Math.min(Music.NAMES.length - 1, inst.music)); inst.volume = Math.max(0, Math.min(100, inst.volume));
         inst.redBelow = Math.max(0, Math.min(8, inst.redBelow));
         inst.hearts = Math.max(0, Math.min(2, inst.hearts)); inst.boost = Math.max(0, Math.min(2, inst.boost));
