@@ -19,7 +19,7 @@ public class MenuScreen extends Panel {
     private record Stream2(int on, int all) {}
     private record Row(int y, int h, String id, Sub sub, Entry e) {}
     static int open; private static String query = ""; private static final Map<Item, ItemStack> STACKS = new HashMap<>(); private final Map<String, Float> anim = new HashMap<>();
-    private List<Group> groups = List.of(); private List<Row> rows = new ArrayList<>(); private int total; private float scroll, target; private long last = Util.getMillis(); private float dt; private EditBox search; private KeyMapping waiting; private long shown = Util.getMillis(); private float tab = open;
+    private List<Group> groups = List.of(); private List<Row> rows = new ArrayList<>(); private int total; private float scroll, target; private long last = Util.getMillis(); private float dt; private EditBox search; private KeyMapping waiting; private long shown = Util.getMillis(); private float tab = open; private static float side; private float sideTarget = side; private int drag; private double grab;
     MenuScreen() { super(null, "PvP-Mod", 420, 290); }
     private static Entry toggle(Item i, String t, String d, BooleanSupplier g, Consumer<Boolean> s, boolean on) { return new Entry(Kind.TOGGLE, i, t, d, g, s, null, null, -1, null, on); }
     private static Entry button(Item i, String t, String d, Supplier<String> b, Runnable r, boolean on) { return new Entry(Kind.BUTTON, i, t, d, null, null, b, r, -1, null, on); }
@@ -54,7 +54,7 @@ public class MenuScreen extends Panel {
                 sub("Spielzeit",
                     toggle(Items.CLOCK, "Spielzeit anzeigen", "Heute schon " + Playtime.nice(), () -> c.playtime, v -> c.playtime = v, c.hud),
                     button(Items.CAKE, "Pausen-Erinnerung", "Nie mitten im Kampf", () -> c.breakMin == 0 ? "AUS" : "alle " + c.breakMin + " Min", () -> { int[] m = {0, 30, 45, 60, 90, 120}; int n = 0; while (n < m.length - 1 && m[n] < c.breakMin) n++; c.breakMin = m[(n + 1) % m.length]; Playtime.data().since = 0; }, true)))),
-            new Group("Waypoints", Items.COMPASS, "Markierte Orte und die Drohne", List.of(
+            new Group("Waypoints", Items.COMPASS, "Markierte Orte, Strukturen und Drohne", waySubs(
                 sub("Allgemein",
                     button(Items.WRITABLE_BOOK, "Alle Waypoints", Waypoints.all().size() + " gespeichert, bearbeiten", () -> "Öffnen", () -> minecraft.setScreen(new ListScreen(this)), true),
                     toggle(Items.COMPASS, "Waypoints", "Alle Markierungen ein oder aus", () -> c.waypoints, v -> { c.waypoints = v; reload(); }, true),
@@ -156,7 +156,14 @@ public class MenuScreen extends Panel {
     /** Wechselt sofort. Nur wer gerade noch gekämpft hat, wird vorher gefragt. */
     private void go(net.minecraft.client.multiplayer.ServerData d, String name) { if (Fight.recent(30)) minecraft.setScreen(new SureScreen(this, "Mitten im Kampf?", "Ja, wechseln", () -> join(d), "Du hast gerade noch gekämpft.", "Wechselst du jetzt zu " + name + ",", "kannst du alles verlieren.")); else join(d); }
     private Entry swap(Smp s) { load(); net.minecraft.client.multiplayer.ServerData d = null; for (var x : list) if (d == null && s.match(x.ip.strip().toLowerCase(Locale.ROOT))) d = x; var to = d == null ? new net.minecraft.client.multiplayer.ServerData(s.title, s.hosts[0], OTHER) : d; return button(Items.ENDER_PEARL, "Zu " + s.title + " wechseln", to.ip, () -> "Wechseln", () -> go(to, s.title), true); }
-    @SafeVarargs private List<Sub> friendSubs(Sub... l) {
+    /** „Strukturen suchen“ steht gleich hinter „Allgemein“. */
+    private List<Sub> waySubs(Sub... l) {
+        Config c = Config.get(); boolean own = Finder.own(); List<Entry> e = new ArrayList<>(); e.add(toggle(Items.FILLED_MAP, "Strukturen suchen", own ? "Zeigt dir die nächste jeder Art" : "Nur in deinen eigenen Welten", () -> c.structFind && own, v -> { c.structFind = v; reload(); }, own));
+        e.add(button(Items.WRITABLE_BOOK, "Welche Strukturen?", c.structs.size() + " von " + Finder.Kind.values().length + " eingeschaltet", () -> "Auswählen", () -> minecraft.setScreen(new FinderScreen(this)), true));
+        if (Finder.active()) { for (var k : Finder.Kind.values()) if (k.on()) e.add(button(k.icon, k.title, "Struktur:" + k.name(), () -> "Nächste", () -> Finder.skip(k), k.in(Waypoints.dim()))); if (Finder.count() > 0) e.add(button(Items.BARRIER, "Besuchte vergessen", Finder.count() + " schon besucht", () -> "Reset", () -> minecraft.setScreen(new SureScreen(this, "Besuchte vergessen?", "Ja, vergessen", Finder::forget, "Dann werden auch Orte wieder angezeigt,", "an denen du schon warst."))  , true)); }
+        List<Sub> out = new ArrayList<>(List.of(l)); out.add(1, new Sub("Strukturen suchen", e)); return out;
+    }
+    private List<Sub> friendSubs(Sub... l) {
         List<Sub> out = new ArrayList<>(List.of(l)); List<Entry> c = new ArrayList<>(); load();
         for (var x : Talk.open()) { boolean here = x.e().srv != null && x.e().srv.equals(Friends.serverId()); c.add(button(Items.GOAT_HORN, x.name() + " ruft dich", here ? "Auf deinem Server" : x.e().host, () -> here ? "Zeigen" : "Hin", () -> { Talk.calls.remove(x.code()); if (here) { Share.show(x.name(), x.e()); minecraft.setScreen(null); return; }
             net.minecraft.client.multiplayer.ServerData k = null; for (var y : list) if (y.ip.strip().equalsIgnoreCase(x.e().host)) k = y; var to = k == null ? new net.minecraft.client.multiplayer.ServerData(x.name(), x.e().host, OTHER) : k; minecraft.setScreen(new SureScreen(this, "Zu " + x.name() + " wechseln?", "Ja, hin", () -> join(to), "Server: " + x.e().host, k == null ? "Achtung: steht nicht in deiner Serverliste!" : "Steht in deiner Serverliste.", Fight.recent(30) ? "Du hast gerade noch gekämpft!" : "Du verlässt damit deinen Server.")); }, true)); }
@@ -194,7 +201,7 @@ public class MenuScreen extends Panel {
     @Override protected void init() {
         pw = Math.min(420, width - 8); ph = Math.min(290, height - 6); place(); open = Mth.clamp(open, 0, 9);
         search = new EditBox(font, px + 24, py + 30, SIDE - 34, 10, Component.literal("Suchen")); search.setBordered(false); search.setMaxLength(24); search.setValue(query); search.setHint(Component.literal("Suchen …").withColor(0x6B7280));
-        search.setResponder(s -> { if (!s.equals(query)) { query = s; target = scroll = 0; layout(); } }); addRenderableWidget(search); reload();
+        search.setResponder(s -> { if (!s.equals(query)) { query = s; target = scroll = 0; layout(); } }); addRenderableWidget(search); reload(); reveal(); side = Math.min(side, sideMax());
     }
     private int left() { return px + SIDE + 6; } private int listW() { return pw - SIDE - 16; } private int top() { return py + 46; } private int listH() { return ph - 54; }
     /** Zeilen berechnen: Kopf jeder Untergruppe, darunter die Karten, falls sie offen ist. */
@@ -215,12 +222,14 @@ public class MenuScreen extends Panel {
         icon(g, Items.NETHERITE_SWORD, px + 7, py + 6, 1 + .06f * (c().anim ? Mth.sin(now % 100000 / 500f) : 0)); g.pose().pushMatrix(); g.pose().translate(px + 27, py + 9); g.pose().scale(1.25f, 1.25f); Draw.text(g, font, "PvP-Mod", 0, 0); g.pose().popMatrix();
         Draw.round(g, px + 6, py + 26, SIDE - 12, 16, search.isFocused() ? Draw.alpha(Draw.ACCENT, .8f) : 0x28FFFFFF); Draw.round(g, px + 7, py + 27, SIDE - 14, 14, 0xFF000000 | Look.now().side() & 0xFFFFFF); g.renderOutline(px + 11, py + 31, 5, 5, Draw.MUTED); g.fill(px + 16, py + 36, px + 18, py + 38, Draw.MUTED);
         tab += (open - tab) * (c().anim ? Math.min(1, dt * 14) : 1); if (Math.abs(tab - open) < .01f) tab = open;
+        side += (sideTarget - side) * (c().anim ? Math.min(1, dt * 16) : 1); if (Math.abs(side - sideTarget) < .3f) side = sideTarget; g.enableScissor(px + 1, py + 46, px + SIDE, py + 47 + sideH());
         if (!s) { int step = tabY(1) - tabY(0), ty = tabY(0) + Math.round(tab * step), th = step - 2; Draw.grad(g, px + 6, ty, SIDE - 12, th, Draw.alpha(Draw.ACCENT, .5f), Draw.alpha(Draw.ACCENT2, .12f)); g.fillGradient(px + 6, ty + 4, px + 8, ty + th - 4, Draw.ACCENT, Draw.ACCENT2); }
         for (int i = 0; i < groups.size(); i++) {
             Group o = groups.get(i); int x = px + 6, y = tabY(i); boolean sel = i == open && query.isBlank(), hov = tabAt(mx, my) == i; float a = ease("tab" + i, sel ? 1 : hov ? .35f : 0);
             if (hov && !sel) Draw.round(g, x, y, SIDE - 12, tabY(1) - tabY(0) - 2, 0x18FFFFFF); int ty = (tabY(1) - tabY(0) - 26) / 2;
             icon(g, o.icon, x + 6 + Math.round(a * 2), y + 4 + ty, 1 + .18f * a); g.drawString(font, o.name, x + 27 + Math.round(a * 3), y + 8 + ty, sel ? 0xFFFFFFFF : hov ? Draw.TEXT : 0xFFB4BCC8, false);
         }
+        g.disableScissor(); if (sideMax() > 0) { int[] b = sideBar(); boolean h = drag == 1 || mx >= px + SIDE - 7 && mx < px + SIDE && my >= py + 47 && my < py + 47 + sideH(); int bx = px + SIDE - (h ? 5 : 4); g.fill(bx, py + 47, px + SIDE - 2, py + 47 + sideH(), 0x22FFFFFF); g.fillGradient(bx, b[0], px + SIDE - 2, b[0] + b[1], Draw.ACCENT, Draw.ACCENT2); }
         int fy = py + ph - 21; Draw.side(g, px + 8, fy - 3, SIDE - 16, 1, Draw.alpha(Draw.ACCENT, .5f), Draw.alpha(Draw.ACCENT2, .1f)); int over = footAt(mx, my);
         for (int i = 0; i < 3; i++) { int bx = footX(i); boolean mute = i == 2 && (c().music == 0 || c().volume <= 0); Draw.round(g, bx, fy, 14, 15, i == over ? Draw.hover() : 0x22FFFFFF); g.drawCenteredString(font, i == 0 ? "<" : i == 1 ? ">" : "\u266A", bx + 7, fy + 4, mute ? 0xFF6B7280 : i == 2 ? Draw.ACCENT : Draw.TEXT); if (mute) for (int k = 0; k < 9; k++) g.fill(bx + 3 + k, fy + 3 + k, bx + 4 + k, fy + 4 + k, 0xFFFF6B6B); }
         String ln = Look.now().name(); float ls = Math.min(1, 52f / font.width(ln)); g.pose().pushMatrix(); g.pose().translate((footX(0) + 14 + footX(1)) / 2f, fy + 8); g.pose().scale(ls, ls); g.drawCenteredString(font, ln, 0, -4, Draw.ACCENT); g.pose().popMatrix();
@@ -236,8 +245,13 @@ public class MenuScreen extends Panel {
         g.disableScissor();
         if (total > listH()) { int h = listH(), b = Math.max(16, h * h / total), y = top() + Math.round((h - b) * scroll / (total - h)); g.fill(px + pw - 7, top(), px + pw - 5, top() + h, 0x18FFFFFF); g.fillGradient(px + pw - 7, y, px + pw - 5, y + b, Draw.ACCENT, Draw.ACCENT2); }
     }
-    private int tabY(int i) { return py + 47 + i * Math.min(26, (ph - 72) / 10); }
-    private int tabAt(double mx, double my) { if (mx < px + 6 || mx >= px + SIDE - 6) return -1; for (int i = 0; i < groups.size(); i++) if (my >= tabY(i) && my < tabY(i + 1) - 2) return i; return -1; }
+    private int tabY(int i) { return py + 47 + i * STEP - Math.round(side); }
+    private static final int STEP = 26; private int sideH() { return ph - 47 - 27; } private int sideMax() { return Math.max(0, groups.size() * STEP - 2 - sideH()); }
+    private int[] sideBar() { int h = sideH(), b = Math.max(16, h * h / (h + sideMax())); return new int[]{py + 47 + Math.round((h - b) * side / Math.max(1, sideMax())), b}; }
+    private int[] listBar() { int h = listH(), b = Math.max(16, h * h / Math.max(h, total)); return new int[]{top() + Math.round((h - b) * scroll / Math.max(1, total - h)), b}; }
+    /** Gewählte Kategorie in den sichtbaren Bereich holen. */
+    private void reveal() { sideTarget = Mth.clamp(sideTarget, Math.max(0, open * STEP + STEP - 2 - sideH()), Math.max(0, open * STEP)); sideTarget = Mth.clamp(sideTarget, 0, sideMax()); }
+    private int tabAt(double mx, double my) { if (mx < px + 6 || mx >= px + SIDE - 6 || my < py + 47 || my >= py + 47 + sideH()) return -1; for (int i = 0; i < groups.size(); i++) if (my >= tabY(i) && my < tabY(i + 1) - 2) return i; return -1; }
     private static Config c() { return Config.get(); }
     private int footX(int i) { return i == 0 ? px + 6 : i == 1 ? px + 76 : px + 92; }
     private int footAt(double mx, double my) { int fy = py + ph - 21; if (my < fy || my >= fy + 15) return -1; for (int i = 0; i < 3; i++) if (mx >= footX(i) && mx < footX(i) + 14) return i; return -1; }
@@ -255,7 +269,7 @@ public class MenuScreen extends Panel {
         if (e.kind == Kind.DESIGN) { design(g, e, x, y, w, r.h, h, lit); return; }
         Draw.round(g, x, y, w, r.h, base); if (h > 0) Draw.grad(g, x, y, w, r.h, Draw.alpha(Draw.ACCENT, .3f * h), Draw.alpha(Draw.ACCENT2, .1f * h)); float li = ease("l" + r.id, lit ? 1 : 0); if (li > 0) { int bh = Math.round((r.h - 8) * li); g.fillGradient(x, y + r.h / 2 - bh / 2, x + 2, y + r.h / 2 + bh / 2, Draw.ACCENT, Draw.ACCENT2); }
         icon(g, e.icon, x + 6, y + 4, 1 + .16f * h); if (!act) g.fill(x + 6, y + 4, x + 22, y + 20, base & 0xFFFFFF | 0xA0000000);
-        int room = w - 28 - (e.kind == Kind.TOGGLE ? 58 : e.kind == Kind.COLOR ? 116 : e.kind == Kind.RANGE ? 92 : 72); String desc = e.title.startsWith("Version ") ? Update.status : e.desc.equals("Media") ? Media.info() : e.desc;
+        int room = w - 28 - (e.kind == Kind.TOGGLE ? 58 : e.kind == Kind.COLOR ? 116 : e.kind == Kind.RANGE ? 92 : 72); String desc = e.title.startsWith("Version ") ? Update.status : e.desc.equals("Media") ? Media.info() : e.desc.startsWith("Struktur:") ? Finder.info(Finder.Kind.valueOf(e.desc.substring(9))) : e.desc;
         if (e.kind == Kind.KEY) { String x2 = conflict(e.key); if (x2 != null) desc = "Doppelt belegt: " + x2; }
         g.drawString(font, font.plainSubstrByWidth(e.title, room), x + 28, y + 4, act ? Draw.TEXT : 0xFF6B7280, false); g.drawString(font, font.plainSubstrByWidth(desc, room), x + 28, y + 14, !act ? 0xFF4B5563 : e.kind == Kind.KEY && desc != e.desc ? 0xFFFFD54F : Draw.MUTED, false);
         switch (e.kind) {
@@ -278,7 +292,9 @@ public class MenuScreen extends Panel {
     @Override public boolean mouseClicked(MouseButtonEvent e, boolean d) {
         waiting = null; if (super.mouseClicked(e, d)) return true; setFocused(null); search.setFocused(false); if (e.button() == 1) { Row q = rowAt(e.x(), e.y()); if (q != null && q.e != null && q.e.kind == Kind.BUTTON && q.e.set != null) { q.e.set.accept(false); Config.save(); click(); if (minecraft.screen == this) reload(); return true; } } if (e.button() != 0) return false;
         int ft = footAt(e.x(), e.y()); if (ft >= 0) { if (ft < 2) Look.set(Look.index() + (ft == 0 ? -1 : 1)); else { if (c().music == 0 || c().volume <= 0) { c().music = 1; c().volume = Math.max(20, c().volume); } else c().music = 0; Config.save(); } click(); return true; }
-        int t = tabAt(e.x(), e.y()); if (t >= 0) { if (t != open || !query.isBlank()) shown = Util.getMillis(); open = t; query = ""; search.setValue(""); target = scroll = 0; click(); layout(); return true; }
+        if (sideMax() > 0 && e.x() >= px + SIDE - 7 && e.x() < px + SIDE && e.y() >= py + 47 && e.y() < py + 47 + sideH()) { int[] b = sideBar(); drag = 1; grab = e.y() >= b[0] && e.y() < b[0] + b[1] ? e.y() - b[0] : b[1] / 2.0; mouseDragged(e, 0, 0); return true; }
+        if (total > listH() && e.x() >= px + pw - 9 && e.x() < px + pw - 2 && e.y() >= top() && e.y() < top() + listH()) { int[] b = listBar(); drag = 2; grab = e.y() >= b[0] && e.y() < b[0] + b[1] ? e.y() - b[0] : b[1] / 2.0; mouseDragged(e, 0, 0); return true; }
+        int t = tabAt(e.x(), e.y()); if (t >= 0) { if (t != open || !query.isBlank()) shown = Util.getMillis(); open = t; reveal(); query = ""; search.setValue(""); target = scroll = 0; click(); layout(); return true; }
         Row r = rowAt(e.x(), e.y()); if (r == null) return false; Config c = Config.get();
         if (r.e == null) { if (query.isBlank()) { if (!c.closed.remove(r.id)) c.closed.add(r.id); Config.save(); layout(); click(); } return true; }
         if (!r.e.on) return true; int right = left() + listW(); double x = e.x();
@@ -293,7 +309,12 @@ public class MenuScreen extends Panel {
         click(); Config.save(); return true;
     }
     private void click() { minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1)); }
-    @Override public boolean mouseScrolled(double mx, double my, double h, double v) { target = Mth.clamp(target - (float) v * CARD, 0, Math.max(0, total - listH())); return true; }
+    @Override public boolean mouseDragged(MouseButtonEvent e, double a, double b) {
+        if (drag == 1) { int h = sideH(); side = sideTarget = (float) Mth.clamp((e.y() - grab - py - 47) / Math.max(1, h - sideBar()[1]) * sideMax(), 0, sideMax()); return true; }
+        if (drag == 2) { int h = listH(); scroll = target = (float) Mth.clamp((e.y() - grab - top()) / Math.max(1, h - listBar()[1]) * (total - h), 0, Math.max(0, total - h)); return true; } return super.mouseDragged(e, a, b);
+    }
+    @Override public boolean mouseReleased(MouseButtonEvent e) { drag = 0; return super.mouseReleased(e); }
+    @Override public boolean mouseScrolled(double mx, double my, double h, double v) { if (mx >= px && mx < px + SIDE) { sideTarget = Mth.clamp(sideTarget - (float) v * STEP, 0, sideMax()); return true; } target = Mth.clamp(target - (float) v * CARD, 0, Math.max(0, total - listH())); return true; }
     @Override public boolean keyPressed(KeyEvent e) {
         if (waiting != null) { if (e.key() != InputConstants.KEY_ESCAPE) { waiting.setKey(InputConstants.getKey(e)); KeyMapping.resetMapping(); minecraft.options.save(); } waiting = null; return true; }
         if (search.isFocused()) { if (e.key() == InputConstants.KEY_ESCAPE) { search.setValue(""); search.setFocused(false); setFocused(null); return true; } return super.keyPressed(e); }

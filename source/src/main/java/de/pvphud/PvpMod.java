@@ -27,8 +27,9 @@ public class PvpMod implements ClientModInitializer {
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> { Friends.bye(); Media.stop(); Playtime.save(); Update.stopping(); });
         HudElementRegistry.replaceElement(VanillaHudElements.STATUS_EFFECTS, old -> (g, t) -> { if (Effects.active()) Effects.render(g); else old.render(g, t); });
         net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((p, w, h, e, r) -> { if (w.isClientSide() && e instanceof net.minecraft.world.entity.player.Player) Fight.hitOther(); return net.minecraft.world.InteractionResult.PASS; });
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(Finder::serverTick);
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
-            Marker.tick(mc); Fight.tick(mc); Media.tick(); Playtime.tick(mc); Friends.tick(mc); Share.tick(mc); Combat.tick(mc); Music.tick(mc);
+            Marker.tick(mc); Fight.tick(mc); Media.tick(); Playtime.tick(mc); Finder.tick(mc); Friends.tick(mc); Share.tick(mc); Combat.tick(mc); Music.tick(mc);
             if (mc.player == null) return;
             PvpHud.warn(mc.player); Update.tick();
             while (PING.consumeClick()) if (mc.screen == null) Share.ping(mc);
