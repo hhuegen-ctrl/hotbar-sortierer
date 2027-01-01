@@ -6,7 +6,7 @@ public class Waypoint {
     public static final String[] CATS = {"Base", "Struktur", "Trap"};
     public static final int[] CAT_COLORS = {0x4FC3F7, 0x66BB6A, 0xEF5350}, STEPS = {25, 50, 75, 100, 150, 200, 250, 300, 400, 500, 750, 1000, 0};
     /** Mit Freunden teilen; Zeitpunkt des Todes (nur beim Todespunkt, sonst 0). */
-    public boolean share; public long death;
+    public boolean share, fav; public String folder = ""; public long death;
     /** Nur für mitlaufende Freunde: Leben hinter der Entfernung. */
     transient String extra = ""; transient boolean friend;
     /** 0 Base, 1 Struktur, 2 Trap */

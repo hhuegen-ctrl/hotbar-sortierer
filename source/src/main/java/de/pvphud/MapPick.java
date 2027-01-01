@@ -1,0 +1,18 @@
+package de.pvphud;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+/** Karte, Größe und Wetter für die Arena; eigene Arenen bauen. */
+class MapPick extends Panel {
+    MapPick(Screen p) { super(p, "Arena aussuchen", 400, 270); }
+    static String name() { Config c = Config.get(); return c.arenaMap < 0 ? "Jede Runde eine andere" : Maps.M.values()[c.arenaMap].title; }
+    @Override protected void init() {
+        pw = Math.min(400, width - 6); ph = Math.min(270, height - 4); place(); Config c = Config.get(); var all = Maps.M.values(); int w = (pw - 24 - 12) / 4, h = Math.min(22, (ph - 118) / 5); for (int i = 0; i < all.length + 1; i++) { int k = i == all.length ? -1 : i; var b = new Ui.Button(px + 12 + i % 4 * (w + 4), py + 29 + i / 4 * h, w, h - 3, font.plainSubstrByWidth(k < 0 ? "Zufall" : all[i].title, w - 2), () -> { c.arenaMap = k; Config.save(); rebuildWidgets(); }); addRenderableWidget(c.arenaMap == k ? b.accent() : b); }
+        int y = py + 34 + 5 * h; row(y, Maps.SIZE, c.arenaSize, v -> c.arenaSize = v, 4); row(y + 21, Maps.SKY, c.arenaSky, v -> c.arenaSky = v, 4); addRenderableWidget(new Ui.Toggle(px + 8, y + 41, 210, "Zuschauer auf den Rängen", 0, () -> c.arenaFans, v -> c.arenaFans = v));
+        int e = Math.max(0, c.arenaMap - 16); boolean own = c.arenaMap >= 16; addRenderableWidget(new Ui.Button(px + 12, py + ph - 24, 180, 18, own ? "Eigene Arena " + (e + 1) + (Maps.exists(e) ? " weiterbauen" : " bauen") : "Als eigene Arena umbauen", () -> { if (own) build(e, c.arenaMap); else minecraft.setScreen(new Slot(this, c.arenaMap)); })); addRenderableWidget(new Ui.Button(px + 198, py + ph - 24, 100, 18, "Lobby umbauen", () -> ArenaScreen.start(this, null, () -> Arena.edit(99, 0)))); addRenderableWidget(new Ui.Button(px + pw - 88, py + ph - 24, 76, 18, "Fertig", this::onClose).accent());
+    }
+    private void build(int slot, int from) { ArenaScreen.start(this, null, () -> Arena.edit(slot, from)); }
+    private void row(int y, String[] t, int cur, java.util.function.IntConsumer set, int n) { for (int i = 0; i < n; i++) { int k = i; var b = new Ui.Button(px + 92 + i * 74, y, 71, 18, t[i], () -> { set.accept(k); Config.save(); rebuildWidgets(); }); addRenderableWidget(i == cur ? b.accent() : b); } }
+    @Override void paint(GuiGraphics g, int mx, int my, float t) { super.paint(g, mx, my, t); int w = (pw - 36) / 4, h = Math.min(22, (ph - 118) / 5), y = py + 34 + 5 * h; g.drawString(font, "Größe", px + 14, y + 5, Draw.TEXT, false); g.drawString(font, "Himmel", px + 14, y + 26, Draw.TEXT, false); g.drawString(font, "Übungen laufen immer auf der Wiese.", px + 14, y + 60, Draw.MUTED, false); }
+    /** Auf welchen Platz soll die Kopie? */
+    private static class Slot extends Panel { private final int from; Slot(Screen p, int from) { super(p, "Auf welchen Platz?", 260, 128); this.from = from; } @Override protected void init() { place(); for (int i = 0; i < 3; i++) { int k = i; addRenderableWidget(new Ui.Button(px + 12 + i * 80, py + 48, 76, 20, "Arena " + (i + 1), () -> { Runnable r = () -> { Config.get().arenaMap = 16 + k; Config.save(); ((MapPick) parent).build(k, from); }; if (Maps.exists(k)) minecraft.setScreen(new SureScreen(this, "Überschreiben?", "Ja", r, "Eigene Arena " + (k + 1) + " gibt es schon.")); else r.run(); }).accent()); } addRenderableWidget(new Ui.Button(px + pw - 92, py + ph - 26, 80, 18, "Zurück", this::onClose)); } @Override void paint(GuiGraphics g, int mx, int my, float t) { super.paint(g, mx, my, t); g.drawString(font, "Du baust dort weiter, das Original bleibt.", px + 12, py + 31, Draw.MUTED, false); } }
+}

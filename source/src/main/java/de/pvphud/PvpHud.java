@@ -27,20 +27,20 @@ public final class PvpHud {
     static void render(GuiGraphics g) {
         Minecraft mc = Minecraft.getInstance();
         if (!active() || mc.options.hideGui) return;
-        LocalPlayer p = mc.player; Config c = Config.get(); Font f = mc.font;
+        LocalPlayer p = mc.player; Config c = Config.get(); Font f = mc.font; boolean fo = Focus.on(), co = c.coords && !fo;
         boolean bars = mc.gameMode != null && mc.gameMode.canHurtPlayer();
         BlockCoords bc = new BlockCoords(p.getBlockX(), p.getBlockY(), p.getBlockZ());
-        int inner = Math.max(108, c.coords ? bc.width(f) : 0);
+        int inner = Math.max(108, co ? bc.width(f) : 0);
         float max = Math.max((float) p.getAttributeValue(Attributes.MAX_HEALTH), Math.max(shownHealth, Mth.ceil(p.getHealth())));
         int abs = Mth.ceil(p.getAbsorptionAmount());
         int rows = Math.max(1, Mth.ceil((max + abs) / 20f)), rowH = Math.max(10 - (rows - 2), 3);
         int heartsH = (rows - 1) * rowH + 9;
-        String info = info(mc, p, c); inner = Math.max(inner, mc.font.width(info));
+        String info = fo ? "" : info(mc, p, c); inner = Math.max(inner, mc.font.width(info));
         int h = 0;
-        if (!info.isEmpty()) h += 9 + 4; String mct = c.mcClock ? McTime.line(mc.level) : ""; inner = Math.max(inner, mct.isEmpty() ? 0 : f.width(mct) + 13); if (!mct.isEmpty()) h += 9 + 4;
+        if (!info.isEmpty()) h += 9 + 4; String mct = c.mcClock && !fo ? McTime.line(mc.level) : ""; inner = Math.max(inner, mct.isEmpty() ? 0 : f.width(mct) + 13); if (!mct.isEmpty()) h += 9 + 4;
         if (c.fps) h += 9 + 4;
         if (bars) h += heartsH + 3 + 9 + 5;
-        if (c.coords) h += 9 + 4;
+        if (co) h += 9 + 4;
         if (c.armor) h += 16 + 2 + 8 + 5;
         if (c.hands) h += 20;
         if (h == 0) return;
@@ -56,7 +56,7 @@ public final class PvpHud {
             hearts(g, mc, p, x, y + (rows - 1) * rowH, rowH, max, abs); y += heartsH + 3;
             mc.gui.renderFood(g, p, y, x + 81); y += 9 + 5;
         }
-        if (c.coords) { bc.draw(g, f, x, y); y += 9 + 4; }
+        if (co) { bc.draw(g, f, x, y); y += 9 + 4; }
         if (!info.isEmpty()) { g.drawString(f, info, x, y, Draw.TEXT, true); y += 9 + 4; }
         if (!mct.isEmpty()) { boolean ni = McTime.night(mc.level.getDayTime()); Draw.round(g, x, y, 8, 8, ni ? 0xFFC9D4FF : 0xFFFFD54F); if (ni) Draw.round(g, x + 3, y - 1, 6, 6, 0xFF1A1E26); g.drawString(f, mct, x + 13, y, Draw.TEXT, true); y += 9 + 4; }
         if (c.armor) {

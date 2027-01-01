@@ -28,7 +28,7 @@ final class SoftView {
     /** Startet ein neues Bild, wenn gerade keins in Arbeit ist. */
     static boolean start(Cams.Cam c, float aspect) {
         Minecraft mc = Minecraft.getInstance(); var sv = mc.getSingleplayerServer(); if (sv == null) return false; if (busy && Util.getMillis() - since < 15_000) return false; busy = true; since = Util.getMillis();
-        float yaw = c.yaw + c.dy, pitch = Mth.clamp(c.pitch + c.dp, -90, 90), fov = mc.options.fov().get(); Vec3 p = c.pos(); String dim = c.dim;
+        float yaw = c.yaw + c.dy, pitch = Mth.clamp(c.pitch + c.dp, -90, 90), fov = Cams.zoomed(mc.options.fov().get(), Math.max(1, c.zoom)); Vec3 p = c.pos(); String dim = c.dim;
         sv.execute(() -> { try { ServerLevel lv = null; for (ServerLevel l : sv.getAllLevels()) if (l.dimension().identifier().toString().equals(dim)) lv = l; if (lv == null) { busy = false; return; } Scene s = new Scene(lv, p, mc); if (!s.ready) { busy = false; return; }
             Util.backgroundExecutor().execute(() -> { NativeImage im = null; boolean covered = false; try { long t = Util.getNanos(); covered = s.covered(); if (!covered) im = s.render(yaw, pitch, fov, aspect); ms = (Util.getNanos() - t) / 1_000_000; } catch (RuntimeException e) { mats.clear(); PvpMod.LOG.warn("Kamera-Bild nicht berechnet", e); } NativeImage o = im; boolean cv = covered; mc.execute(() -> { busy = false; c.covered = cv; if (o == null) return; if (!Cams.list().contains(c)) { o.close(); return; } made++; Cams.flat(c, o, true); }); });
         } catch (RuntimeException e) { busy = false; PvpMod.LOG.warn("Kamera-Bild nicht berechnet", e); } }); return true;

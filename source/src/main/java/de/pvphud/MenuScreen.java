@@ -15,7 +15,7 @@ public class MenuScreen extends Panel {
     enum Kind { TOGGLE, BUTTON, RANGE, KEY, COLOR, DESIGN }
     private record Entry(Kind kind, Item icon, String title, String desc, BooleanSupplier get, Consumer<Boolean> set, Supplier<String> button, Runnable run, int cat, KeyMapping key, boolean on) {}
     private record Sub(String name, List<Entry> list) {}
-    private record Group(String name, Item icon, String desc, List<Sub> subs) { Stream2 count() { int on = 0, all = 0; if (!name.equals("Server") && !name.equals("Musik")) for (Sub s : subs) for (Entry e : s.list) if (e.kind == Kind.TOGGLE) { all++; if (e.get.getAsBoolean()) on++; } return new Stream2(on, all); } }
+    private record Group(String name, Item icon, String desc, List<Sub> subs) { Stream2 count() { int on = 0, all = 0; if (!name.equals("Server") && icon != Items.CAMPFIRE && !name.equals("Musik")) for (Sub s : subs) for (Entry e : s.list) if (e.kind == Kind.TOGGLE) { all++; if (e.get.getAsBoolean()) on++; } return new Stream2(on, all); } }
     private record Stream2(int on, int all) {}
     private record Row(int y, int h, String id, Sub sub, Entry e) {}
     static int open; private static String query = ""; private static final Map<Item, ItemStack> STACKS = new HashMap<>(); private final Map<String, Float> anim = new HashMap<>();
@@ -37,9 +37,11 @@ public class MenuScreen extends Panel {
                     button(Items.REDSTONE_BLOCK, "Roter Bildschirm", "Warnt dich bei wenig Leben", () -> c.redBelow == 0 ? "AUS" : "unter " + c.redBelow, () -> c.redBelow = c.redBelow >= 8 ? 0 : c.redBelow + 1, true),
                     toggle(Items.POTION, "Trank-Effekte", "Deine Effekte mit Restzeit", () -> c.effects, v -> c.effects = v, c.hud),
                     toggle(Items.GLASS_BOTTLE, "Partikel ausblenden", "Keine Trank-Partikel an dir selbst", () -> c.hideParticles, v -> c.hideParticles = v, true)),
+                sub("Kampf-Modus", button(Items.ENDER_EYE, "Kampf-Modus", "Blendet alles Unwichtige aus", () -> Focus.NAMES[c.focus], () -> c.focus = (c.focus + 1) % 3, true)),
                 sub("Minimap",
                     toggle(Items.FILLED_MAP, "Minimap", "Oben links, Taste " + PvpMod.name(PvpMod.MAP), () -> c.map, v -> c.map = v, true),
                     button(Items.SPYGLASS, "Ausschnitt", "Wie viel du siehst", () -> MiniMap.ZOOM[c.mapZoom] * 2 + " Blöcke", () -> c.mapZoom = (c.mapZoom + 1) % MiniMap.ZOOM.length, c.map),
+                    toggle(Items.CLOCK, "Runde Minimap", "Aus: wieder eckig", () -> c.mapRound, v -> c.mapRound = v, c.map),
                     toggle(Items.COMPASS, "Dreht sich mit", "Aus: Norden ist immer oben", () -> c.mapTurn, v -> c.mapTurn = v, c.map),
                     button(Items.ITEM_FRAME, "Verschieben und Größe", "Mit Maus und Mausrad", () -> "Öffnen", () -> minecraft.setScreen(new LayoutScreen(this)), c.map)),
                 sub("Ausrüstung",
@@ -56,6 +58,7 @@ public class MenuScreen extends Panel {
                     button(Items.CHEST, "Eigene Töne", "treffer, kill oder totem als MP3", () -> "Ordner", Tones::folder, true)),
                 sub("Größe in der Hand", size(Items.NETHERITE_SWORD, 0), size(Items.SHIELD, 1), size(Items.TOTEM_OF_UNDYING, 2), size(Items.ENDER_PEARL, 3)),
                 sub("Warnungen",
+                    button(Items.BELL, "Alle Warnungen", "20 Stück, mit Ton und Verlauf", () -> "Öffnen", () -> minecraft.setScreen(new Warn(this)), true),
                     toggle(Items.TOTEM_OF_UNDYING, "Totem-Warnung", "Wenn Totems fehlen oder ausgehen", () -> c.totemWarn, v -> c.totemWarn = v, true),
                     toggle(Items.NETHERITE_CHESTPLATE, "Bessere Rüstung dabei", "Wenn sie nur im Inventar liegt", () -> c.armorHint, v -> c.armorHint = v, true),
                     toggle(Items.ANVIL, "Haltbarkeits-Warnung", "Meldet, wenn etwas unter 10 % fällt", () -> c.warn, v -> c.warn = v, true),
@@ -74,11 +77,13 @@ public class MenuScreen extends Panel {
                 sub("Trainingswelt",
                     button(Items.GRASS_BLOCK, "In die Trainingswelt", Arena.here() ? "Zurück in die Lobby" : "Dort wählst du Kit und Kampf", () -> "Teleport", () -> ArenaScreen.start(this, null), true),
                     button(Items.NETHERITE_CHESTPLATE, "Dein Kit", Loadout.name(Loadout.pick()), () -> "Wählen", () -> minecraft.setScreen(new KitPick(this)), minecraft.level != null),
+                    button(Items.FILLED_MAP, "Arena", "16 Karten, Größe, Wetter, selbst bauen", () -> font.plainSubstrByWidth(MapPick.name(), 64), () -> minecraft.setScreen(new MapPick(this)), true),
                     button(Items.NETHERITE_SWORD, "Kampf aussuchen", "Bots, Armeen oder Wellen", () -> "Öffnen", () -> minecraft.setScreen(new ArenaScreen(this)), true),
                     play(Items.IRON_SWORD, "Gegen 10 Bots", "Du allein, sie in Diamant", new Arena.Setup(Arena.Mode.BOTS, 10, 0, 1, 2)), play(Items.DIAMOND_SWORD, "Gegen 100 Bots", "Schaffst du alle?", new Arena.Setup(Arena.Mode.BOTS, 100, 0, 0, 2)),
+                    play(Items.NETHERITE_SWORD, "Gegen 1000 Bots", "Braucht einen starken PC", new Arena.Setup(Arena.Mode.BOTS, 1000, 0, 0, 1)),
                     play(Items.SHIELD, "Armee 50 gegen 50", "Blau ist dein Team", new Arena.Setup(Arena.Mode.ARMEE, 50, 50, 1, 2)), play(Items.GOAT_HORN, "Wellen", "Rekord: " + Training.best(Arena.Mode.WELLEN), new Arena.Setup(Arena.Mode.WELLEN, 0, 0, 1, 0)),
                     button(Items.OAK_DOOR, "Trainingswelt verlassen", "Zurück zum Startbildschirm", () -> "Verlassen", Arena::leave, Arena.here())),
-                sub("Übungen", ex(Items.ARMOR_STAND, Arena.Mode.ZIEL), ex(Items.ENDER_PEARL, Arena.Mode.PERLEN), ex(Items.BOW, Arena.Mode.BOGEN), ex(Items.SHIELD, Arena.Mode.SCHILD), ex(Items.END_CRYSTAL, Arena.Mode.CRYSTAL), play(Items.BLAZE_POWDER, "Aufwärmen", "Bogen, Schild und Nahkampf am Stück", new Arena.Setup(Arena.Mode.WARM))),
+                sub("Übungen", ex(Items.ARMOR_STAND, Arena.Mode.ZIEL), ex(Items.ENDER_PEARL, Arena.Mode.PERLEN), ex(Items.BOW, Arena.Mode.BOGEN), ex(Items.SHIELD, Arena.Mode.SCHILD), ex(Items.END_CRYSTAL, Arena.Mode.CRYSTAL), ex(Items.LIGHT_BLUE_CONCRETE, Arena.Mode.PARKOUR), ex(Items.WIND_CHARGE, Arena.Mode.WIND), ex(Items.SNOWBALL, Arena.Mode.GOLF), play(Items.BLAZE_POWDER, "Aufwärmen", "Bogen, Schild und Nahkampf am Stück", new Arena.Setup(Arena.Mode.WARM))),
                 sub("Vor dem Duell",
                     button(Items.LIME_DYE, "Checkliste", "Hast du alles dabei?", () -> "Prüfen", () -> minecraft.setScreen(new Ready(this)), true),
                     button(Items.CHEST, "Kit-Bild", "So soll dein Inventar aussehen", () -> "Öffnen", () -> minecraft.setScreen(new Kits(this)), minecraft.player != null),
@@ -97,10 +102,11 @@ public class MenuScreen extends Panel {
                     button(Items.STONE_BUTTON, "Klick-Test", c.cpsBest > 0 ? "Rekord: " + ClickTest.nice(c.cpsBest) + " pro Sekunde" : "Wie schnell klickst du?", () -> "Start", () -> minecraft.setScreen(new ClickTest(this)), true)))),
             new Group("Waypoints", Items.COMPASS, "Markierte Orte, Strukturen und Drohne", waySubs(
                 sub("Allgemein",
-                    button(Items.WRITABLE_BOOK, "Alle Waypoints", Waypoints.all().size() + " gespeichert, bearbeiten", () -> "Öffnen", () -> minecraft.setScreen(new ListScreen(this)), true),
+                    button(Items.WRITABLE_BOOK, "Alle Waypoints", Waypoints.all().size() + " gespeichert, mit Ordnern", () -> "Öffnen", () -> minecraft.setScreen(new ListScreen(this)), true),
                     toggle(Items.COMPASS, "Waypoints", "Alle Markierungen ein oder aus", () -> c.waypoints, v -> { c.waypoints = v; reload(); }, true),
                     toggle(Items.NAME_TAG, "Namen anzeigen", "Name und Entfernung über dem Ort", () -> c.labels, v -> c.labels = v, c.waypoints),
-                    toggle(Items.GLASS, "Durch Wände sichtbar", "Auch wenn Blöcke davor sind", () -> c.throughWalls, v -> c.throughWalls = v, c.waypoints)),
+                    toggle(Items.GLASS, "Durch Wände sichtbar", "Auch wenn Blöcke davor sind", () -> c.throughWalls, v -> c.throughWalls = v, c.waypoints),
+                    button(Items.NETHER_STAR, "Favoriten", Waypoints.all().stream().filter(w -> w.fav).count() + " mit Stern", () -> "Öffnen", () -> { ListScreen.favorites(); minecraft.setScreen(new ListScreen(this)); }, true)),
                 sub("Mit Freunden teilen",
                     button(Items.LEAD, "Alle Waypoints teilen", shared() + " von " + Waypoints.all().size() + " geteilt", () -> shared() > 0 && shared() == shareable() ? "Keinen" : "Alle", () -> { boolean on = shared() < shareable(); for (var w : Waypoints.all()) w.share = on && w.death == 0; Waypoints.save(); reload(); }, c.friends && shareable() > 0),
                     toggle(Items.LIME_DYE, "Neue gleich teilen", "Einzeln geht es beim Bearbeiten", () -> c.shareNew, v -> c.shareNew = v, c.friends),
@@ -142,7 +148,7 @@ public class MenuScreen extends Panel {
                     toggle(Items.BELL, "Hilfe-Alarm", "Wenn ein Freund unter 4 Herzen hat", () -> c.helpAlarm, v -> c.helpAlarm = v, c.friends),
                     toggle(Items.GOLDEN_APPLE, "Goldene Äpfel", "Wie viele deine Freunde haben", () -> c.friendApples, v -> c.friendApples = v, c.friends),
                     toggle(Items.POTION, "Effekte", "Die 3 wichtigsten mit Restzeit", () -> c.friendFx, v -> c.friendFx = v, c.friends)))),
-            smp(Smp.DONUT, Items.COOKIE), smp(Smp.HUGO, Items.GRASS_BLOCK), servers(),
+            smp(Smp.DONUT, Items.COOKIE), smp(Smp.HUGO, Items.GRASS_BLOCK), mine(), servers(),
             new Group("Musik", Items.MUSIC_DISC_CAT, "Von der Mod, eigene Lieder und Spotify", List.of(
                 sub("Musik der Mod",
                     button(Items.MUSIC_DISC_CAT, "Stück", "Passend zum Design oder fest", () -> Music.NAMES[c.music], () -> { c.music = (c.music + 1) % Music.NAMES.length; reload(); }, true),
@@ -282,7 +288,7 @@ public class MenuScreen extends Panel {
         List<Sub> out = new ArrayList<>(List.of(l)); List<Entry> c = new ArrayList<>(); load();
         for (var x : Talk.open()) { boolean here = x.e().srv != null && x.e().srv.equals(Friends.serverId()); c.add(button(Items.GOAT_HORN, x.name() + " ruft dich", here ? "Auf deinem Server" : x.e().host, () -> here ? "Zeigen" : "Hin", () -> { Talk.calls.remove(x.code()); if (here) { Share.show(x.name(), x.e()); minecraft.setScreen(null); return; }
             net.minecraft.client.multiplayer.ServerData k = null; for (var y : list) if (y.ip.strip().equalsIgnoreCase(x.e().host)) k = y; var to = k == null ? new net.minecraft.client.multiplayer.ServerData(x.name(), x.e().host, OTHER) : k; minecraft.setScreen(new SureScreen(this, "Zu " + x.name() + " wechseln?", "Ja, hin", () -> join(to), "Server: " + x.e().host, k == null ? "Achtung: steht nicht in deiner Serverliste!" : "Steht in deiner Serverliste.", Fight.recent(30) ? "Du hast gerade noch gekämpft!" : "Du verlässt damit deinen Server.")); }, true)); }
-        if (!c.isEmpty()) out.add(0, new Sub("Ein Freund ruft dich", c)); List<Entry> k = new ArrayList<>(); for (var x : Extras.open()) k.add(button(Items.LEATHER_CHESTPLATE, "Skin von " + x.name(), "Ansehen, ändern oder speichern", () -> "Ansehen", () -> { Extras.gifts.remove(x.code()); minecraft.setScreen(new SkinScreen(this, x)); }, true)); if (!k.isEmpty()) out.add(0, new Sub("Geschenk", k)); return out;
+        if (!c.isEmpty()) out.add(0, new Sub("Ein Freund ruft dich", c)); List<Entry> k = new ArrayList<>(); for (var x : Extras.open()) k.add(button(Items.LEATHER_CHESTPLATE, "Skin von " + x.name(), "Ansehen, ändern oder speichern", () -> "Ansehen", () -> { Extras.gifts.remove(x.code()); minecraft.setScreen(new SkinScreen(this, x)); }, true)); for (var x : List.copyOf(Extras.kits.values())) k.add(button(Items.CHEST, "Kit von " + x.name(), x.kit() + ", auf welchen Platz?", () -> "Nehmen", () -> minecraft.setScreen(new AskScreen(this, "Kit speichern", "Auf Kit 1, 2, 3, 4 oder 5? Der Platz wird überschrieben.", "Nummer 1 bis 5", 1, List.of(), new AskScreen.Act("Speichern", t -> { if (!t.matches("[1-5]")) return "Nur 1 bis 5."; var q = Loadout.own().get(Integer.parseInt(t) - 1); q.slots = new TreeMap<>(x.slots()); if (!x.kit().isBlank()) q.name = x.kit(); Loadout.save(); Extras.kits.remove(x.code()); return null; }))), true)); if (!k.isEmpty()) out.add(0, new Sub("Geschenk", k)); return out;
     }
     private AskScreen callScreen() {
         Function<Boolean, Function<String, String>> f = all -> n -> { Friends.Friend t = null; if (!all) { for (var x : Friends.data().list) if (x.name.equalsIgnoreCase(n)) t = x; if (t == null) return "Wähl einen Freund aus."; } String e = Talk.call(t); if (e == null) minecraft.setScreen(null); return e; };
@@ -312,10 +318,19 @@ public class MenuScreen extends Panel {
         subs.add(new Sub("Eigene Knöpfe", ow)); if (!on) subs.add(0, new Sub("Server wechseln", List.of(swap(s))));
         return new Group(s.title, icon, !on ? "Geht nur, wenn du auf " + s.title + " bist" : k.direct ? "Ein Klick schickt den Befehl" : "Klick schreibt in den Chat, dann Enter", subs);
     }
+    /** Kategorie für das eigene SMP: Name, Adresse, Beitreten und alle Befehle, die es dort wirklich gibt. */
+    private Group mine() {
+        Smp s = Smp.mine(); Config c = Config.get(); boolean on = s.here(), set = !c.myIp.isBlank(); var k = s.knobs(); List<Sub> l = new ArrayList<>(); List<Entry> a = new ArrayList<>(); if (set && !on) a.add(button(Items.ENDER_PEARL, "Beitreten", c.myIp, () -> "Los", () -> go(new net.minecraft.client.multiplayer.ServerData(c.mySmp, c.myIp, OTHER), c.mySmp), true));
+        String ip = Waypoints.serverIp(); if (!on && ip != null && !minecraft.hasSingleplayerServer()) a.add(button(Items.LIME_DYE, "Dieser Server ist mein SMP", ip, () -> "Merken", () -> { c.myIp = ip; reload(); }, true)); a.add(ask(s, Items.NAME_TAG, "Name", c.mySmp, "Ändern", () -> new AskScreen(this, "Dein SMP", "Wie heißt dein SMP?", "z. B. Hannes SMP", 14, List.of(), new AskScreen.Act("Speichern", t -> { String n = FriendEvent.text(t, 14); if (n.isBlank()) return "Gib ihm einen Namen."; c.mySmp = n; Config.save(); return null; })), true));
+        a.add(ask(s, Items.COMPASS, "Adresse", set ? c.myIp : "Noch keine eingetragen", set ? "Ändern" : "Eintragen", () -> new AskScreen(this, "Adresse", "Die Adresse, mit der du beitrittst:", "z. B. play.meinsmp.de", 64, List.of(), new AskScreen.Act("Speichern", t -> { if (!t.matches("[A-Za-z0-9.-]+(:\\d{1,5})?")) return "So geht die Adresse nicht."; c.myIp = t; Config.save(); return null; })), true)); l.add(new Sub("Dein Server", a));
+        List<Entry> b = new ArrayList<>(); Object[][] q = {{"rtp", Items.ENDER_PEARL, "RTP", "Zufälliger Ort"}, {"spawn", Items.BEACON, "Spawn", "Zurück zum Spawn"}, {"home", Items.OAK_DOOR, "Home", "Nach Hause"}, {"homes", Items.OAK_DOOR, "Homes", "Alle deine Homes"}, {"warp", Items.COMPASS, "Warps", "Besondere Orte"}, {"tpaccept", Items.LIME_CONCRETE, "Annehmen", "Teleport-Anfrage"}, {"tpdeny", Items.RED_CONCRETE, "Ablehnen", "Teleport-Anfrage"}, {"back", Items.RECOVERY_COMPASS, "Zurück", "Zum letzten Ort"}, {"ah", Items.CHEST, "Auktionshaus", "Kaufen und verkaufen"}, {"shop", Items.EMERALD, "Shop", "Den Shop öffnen"}, {"sell", Items.HOPPER, "Verkaufen", "Sachen verkaufen"}, {"bal", Items.GOLD_INGOT, "Kontostand", "Wie viel Geld du hast"}, {"ec", Items.ENDER_CHEST, "Endertruhe", "Von überall öffnen"}, {"kit", Items.DIAMOND_CHESTPLATE, "Kits", "Vom Server"}, {"vote", Items.PAPER, "Vote", "Für den Server abstimmen"}, {"afk", Items.RED_BED, "AFK", "Kurz weg"}};
+        if (on) for (Object[] x : q) if (Smp.has((String) x[0])) b.add(cmd(s, (Item) x[1], (String) x[2], (String) x[3], (String) x[0])); if (on && Smp.has("tpa")) b.add(0, ask(s, Items.PLAYER_HEAD, "Teleport-Anfrage", "Zu Freunden oder zu dir holen", "Wählen", () -> player(s), true)); if (on && Smp.has("pay")) b.add(button(Items.GOLD_NUGGET, "Geld schicken", "Mit Sicherheitsfrage", () -> "Wählen", () -> minecraft.setScreen(new PayScreen(this, s, people())), true)); if (b.isEmpty()) b.add(button(Items.BARRIER, on ? "Keine bekannten Befehle" : "Erst beitreten", on ? "Leg dir unten eigene Knöpfe an" : "Dann stehen hier deine Befehle", () -> "–", () -> {}, false)); l.add(new Sub("Befehle", b));
+        List<Entry> ow = new ArrayList<>(); for (String x : k.own) ow.add(new Entry(Kind.BUTTON, Items.COMMAND_BLOCK, "/" + x, "Rechtsklick: Knopf löschen", null, v -> k.own.remove(x), () -> "Los", () -> s.run(x), -1, null, on)); ow.add(ask(s, Items.LIME_DYE, "Neuer Knopf", "Für jeden Befehl, den du willst", "Neu", () -> own(s), true)); ow.add(toggle(Items.LEVER, "Sofort ausführen", "Aus: erst im Chat, dann Enter", () -> k.direct, v -> k.direct = v, true)); l.add(new Sub("Eigene Knöpfe", ow)); return new Group(c.mySmp, Items.CAMPFIRE, set ? on ? "Ein Klick schickt den Befehl" : c.myIp : "Trag unten deinen Server ein", l);
+    }
     private static List<Entry> designs() { Item[] ic = {Items.LAPIS_LAZULI, Items.AMETHYST_SHARD, Items.BLAZE_POWDER, Items.ENDER_EYE, Items.SNOWBALL, Items.GOLD_INGOT, Items.EMERALD, Items.NETHER_STAR, Items.BRUSH}; List<Entry> l = new ArrayList<>(); for (int i = 0; i < Look.ALL.length; i++) l.add(new Entry(Kind.DESIGN, ic[i], Look.ALL[i].name(), Look.ALL[i].desc(), null, null, null, null, i, null, true)); l.add(button(Items.BRUSH, "Eigenes Design mischen", "Farben, Bewegung und Musik", () -> "Mischen", () -> { var mc = net.minecraft.client.Minecraft.getInstance(); mc.setScreen(new OwnScreen(mc.screen)); }, true)); return l; }
     private void reload() { groups = build(); layout(); }
     @Override protected void init() {
-        pw = Math.min(420, width - 8); ph = Math.min(290, height - 6); place(); open = Mth.clamp(open, 0, 14);
+        pw = Math.min(420, width - 8); ph = Math.min(290, height - 6); place(); open = Mth.clamp(open, 0, 15);
         search = new EditBox(font, px + 24, py + 30, SIDE - 34, 10, Component.literal("Suchen")); search.setBordered(false); search.setMaxLength(24); search.setValue(query); search.setHint(Component.literal("Suchen …").withColor(0x6B7280));
         search.setResponder(s -> { if (!s.equals(query)) { query = s; target = scroll = 0; layout(); } }); addRenderableWidget(search); var nw = new Ui.Button(px + SIDE - 27, py + 7, 23, 13, "Neu", () -> minecraft.setScreen(new News(this))); addRenderableWidget(News.fresh() ? nw.accent() : nw); reload(); reveal(); side = Math.min(side, sideMax());
     }

@@ -4,16 +4,18 @@ import net.minecraft.client.gui.screens.ChatScreen;
 import java.util.*;
 /** Befehle für DonutSMP und HugoSMP. Ein Klick schickt genau einen Befehl, nie mehrere und nie von selbst. */
 enum Smp {
-    DONUT("DonutSMP", "donutsmp.net"), HUGO("HugoSMP", "hugosmp.net"), MINEMEN("Minemen Club", "minemen.club"), MCPVP("MCPvP Club", "mcpvp.club", "mcpvp.com"), HUGOPVP("HugoPvP", "hugopvp.net");
-    final String title; final String[] hosts; static Set<String> testCmds; static Smp test; static java.util.function.Consumer<String> sink; private static long last;
+    DONUT("DonutSMP", "donutsmp.net"), HUGO("HugoSMP", "hugosmp.net"), MINEMEN("Minemen Club", "minemen.club"), MCPVP("MCPvP Club", "mcpvp.club", "mcpvp.com"), HUGOPVP("HugoPvP", "hugopvp.net"), MEIN("Mein SMP");
+    String title; String[] hosts; static Set<String> testCmds; static Smp test; static java.util.function.Consumer<String> sink; private static long last;
     Smp(String title, String... hosts) { this.title = title; this.hosts = hosts; }
     /** Der Server schickt beim Betreten seine Befehlsliste, dieselbe wie bei Tab im Chat. */
     static boolean has(String cmd) { if (testCmds != null) return testCmds.contains(cmd); var c = Minecraft.getInstance().getConnection(); return c != null && c.getCommands().getRoot().getChild(cmd) != null; }
     static class Knobs { List<String> homes = new ArrayList<>(), own = new ArrayList<>(); Map<String, Note> notes = new TreeMap<>(); boolean direct; }
     static class Note { String icon, text = ""; }
-    boolean here() { if (test != null) return test == this; return match(Waypoints.serverIp()); }
+    /** Name und Adresse vom eigenen SMP aus den Einstellungen. */
+    static Smp mine() { Config c = Config.get(); MEIN.title = c.mySmp; String h = c.myIp.strip().toLowerCase(Locale.ROOT); int i = h.lastIndexOf(':'); if (i >= 0) h = h.substring(0, i); MEIN.hosts = h.isEmpty() ? new String[0] : new String[]{h}; return MEIN; }
+    boolean here() { if (this == MEIN) mine(); if (test != null) return test == this; return match(Waypoints.serverIp()); }
     boolean match(String ip) { if (ip == null) return false; int c = ip.lastIndexOf(':'); if (c >= 0) ip = ip.substring(0, c); if (ip.endsWith(".")) ip = ip.substring(0, ip.length() - 1); for (String h : hosts) if (ip.equals(h) || ip.endsWith("." + h)) return true; return false; }
-    Knobs knobs() { return Config.get().smp.computeIfAbsent(name(), k -> { Knobs n = new Knobs(); n.direct = this == DONUT; return n; }); }
+    Knobs knobs() { return Config.get().smp.computeIfAbsent(name(), k -> { Knobs n = new Knobs(); n.direct = this == DONUT || this == MEIN; return n; }); }
     void run(String cmd) {
         Minecraft mc = Minecraft.getInstance(); if (!here() || mc.player == null) { PvpMod.msg("Du bist gerade nicht auf " + title); return; }
         if (!knobs().direct) { mc.setScreen(new ChatScreen("/" + cmd, false)); return; }

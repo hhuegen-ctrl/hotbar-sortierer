@@ -8,6 +8,8 @@ import java.util.*;
 class News extends Panel {
     record Ver(String v, String... text) {}
     static final List<Ver> ALL = List.of(
+        new Ver("1.35.0", "Orbital-Kanone mit Nuke Shot und Stab Shot", "Kämpfe gegen bis zu 1000 Gegner", "Karten bis zu dreimal so groß", "Shulker auch in der Ender-Truhe füllen, Crystal-Shulker mit allem drin", "20 neue Warnungen, jede mit eigenem Ton, dazu stumm schalten und Verlauf", "Kampf-Modus: blendet alles Unwichtige aus", "Eigene Kategorie für dein SMP", "Waypoints mit Ordnern und Favoriten", "Runde Minimap", "Kameras: Zoom, Gruppen, Zeitraffer, Besucher-Bilder und grüne Nachtsicht"),
+        new Ver("1.34.0", "16 Karten für die Arena, dazu Größe, Nacht, Regen und Gewitter", "Eigene Arenen und die Lobby selbst bauen", "Ab 15 Gegnern werden die Wellen stärker: Netherite, Totems, Crystals und Bosse", "Kampf-Wiederholung, auch in Zeitlupe", "Parkour, Wind-Charge-Parkour und Minigolf", "Kits an Freunde schicken", "Zuschauer, Leinwand, Feuerwerk und Ehrenhalle"),
         new Ver("1.33.0", "Vor jeder neuen Welle wird die ganze Arena repariert", "Du kannst jetzt bis zum Bedrock runter und dort bleiben"),
         new Ver("1.32.0", "Shulker im Kit-Bau füllen: anklicken, dann „Shulker füllen“", "Jedes Kit hat seine eigene Ender-Truhe", "Fertig gefüllt: Totem-, Crystal- und Wind-Shulker"),
         new Ver("1.31.0", "Trainingswelt mit Lobby: dort wählst du Kit, Kampf und Übungen", "8 fertige Kits, zum Beispiel Mace mit vielen Wind-Charges", "Kit 1 bis Kit 5 selbst bauen, wie im Kreativmenü mit allen Items", "Verzauberungen dafür schaltest du einfach an und aus", "Totems retten dich in der Arena jetzt richtig", "Nach jedem Kampf geht es zurück in die Lobby", "Das Stadion hat jetzt Gras, darunter Erde und Stein"),
