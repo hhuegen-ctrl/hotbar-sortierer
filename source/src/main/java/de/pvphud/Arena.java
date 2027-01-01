@@ -175,7 +175,7 @@ final class Arena {
     private static void place(Entity e, double x, double z, float yaw) { if (e instanceof ServerPlayer p) { p.teleportTo(p.level(), x + .5, Y, z + .5, Set.of(), yaw, 0, true); p.setDeltaMovement(Vec3.ZERO); return; } e.snapTo(x + .5, Y, z + .5, yaw, 0); e.setYHeadRot(yaw); e.setYBodyRot(yaw); }
     private static void give(ServerPlayer p, ItemStack s) { p.getInventory().add(s); }
     private static void ench(ServerLevel lv, ItemStack s, ResourceKey<Enchantment> k, int l) { s.enchant(lv.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(k), l); }
-    private static void kit(ServerPlayer p) { Loadout.wear(p, Loadout.get(Loadout.pick(), p.registryAccess())); p.getInventory().setSelectedSlot(0); }
+    private static void kit(ServerPlayer p) { Loadout.wear(p, Loadout.get(Loadout.pick(), p.registryAccess())); p.getInventory().setSelectedSlot(0); ItemStack[] e = Loadout.ender(Loadout.pick(), p.registryAccess()); for (int i = 0; i < 27; i++) p.getEnderChestInventory().setItem(i, e[i + 9].copy()); }
 
     // ---- Bauen ----
     private static void wipe(ServerLevel lv) { if (target == null) return; for (BlockPos q : BlockPos.betweenClosed(target.offset(-2, 0, -2), target.offset(2, 0, 2))) { var s = lv.getBlockState(q); if (s.is(Blocks.GOLD_BLOCK) || s.is(Blocks.EMERALD_BLOCK) || s.is(Blocks.TARGET)) lv.setBlock(q, Blocks.AIR.defaultBlockState(), 2); } target = null; }
