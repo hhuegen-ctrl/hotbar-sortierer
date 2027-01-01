@@ -49,6 +49,8 @@ final class Chests {
         if (!own()) { done.accept(l); return; } var sv = mc.getSingleplayerServer(); var key = mc.level.dimension();
         sv.execute(() -> { var lv = sv.getLevel(key); Map<BlockPos, Store> m = new LinkedHashMap<>(); if (lv != null) for (BlockEntity b : near(lv, at)) if (box(b.getBlockState()) && b instanceof Container c && !(b instanceof RandomizableContainer r && r.getLootTable() != null)) { BlockPos p = first(lv, b.getBlockPos()); Store s = m.computeIfAbsent(p, q -> { Store n = new Store(); n.x = q.getX(); n.y = q.getY(); n.z = q.getZ(); n.dim = dim; return n; }); for (int i = 0; i < c.getContainerSize(); i++) count(c.getItem(i), s.items); } mc.execute(() -> { l.addAll(m.values()); done.accept(l); }); });
     }
+    /** Alles Bekannte: auf Servern der ganze Server, in der eigenen Welt die Umgebung. */
+    static void all(Consumer<List<Store>> done) { load(); if (own()) scan(done); else done.accept(List.copyOf(data.list)); }
     private static List<BlockEntity> near(Level l, BlockPos p) { List<BlockEntity> o = new ArrayList<>(); for (int x = p.getX() - RANGE >> 4; x <= p.getX() + RANGE >> 4; x++) for (int z = p.getZ() - RANGE >> 4; z <= p.getZ() + RANGE >> 4; z++) if (l.hasChunk(x, z)) for (BlockEntity b : l.getChunk(x, z).getBlockEntities().values()) if (b.getBlockPos().distSqr(p) <= RANGE * RANGE) o.add(b); return o; }
     /** Taste gedrückt: Item in der Hand suchen; nochmal drücken zeigt die nächste Kiste. */
     static void key(Minecraft mc) { ItemStack s = mc.player.getMainHandItem(); if (item != null && (s.isEmpty() || s.is(item))) { next(); return; } if (s.isEmpty()) mc.setScreen(new ChestScreen(null)); else find(s.getItem()); }
@@ -63,8 +65,9 @@ final class Chests {
     /** Kiste leuchtet durch Wände, dazu die Linie am Boden. */
     static void world(Minecraft mc) {
         if (item == null || spots.isEmpty()) return; BlockPos p = spots.get(index).pos; AABB b = new AABB(p); BlockState s = mc.level.getBlockState(p); if (s.getBlock() instanceof ChestBlock && s.getValue(ChestBlock.TYPE) != ChestType.SINGLE) b = b.minmax(new AABB(p.relative(ChestBlock.getConnectedDirection(s)))); float a = .55f + .35f * (float) Math.sin(net.minecraft.util.Util.getMillis() % 100000 / 250.0);
-        Gizmos.cuboid(b.inflate(.03), GizmoStyle.strokeAndFill(Draw.alpha(Draw.ACCENT, 1), 3, Draw.alpha(Draw.ACCENT, .25f * a))).setAlwaysOnTop(); if (path != null) path.draw(mc);
+        boolean glow = Config.get().chestGlow; top(Gizmos.cuboid(b.inflate(.03), GizmoStyle.strokeAndFill(Draw.alpha(Draw.ACCENT, 1), 3, Draw.alpha(Draw.ACCENT, .25f * a))), glow); if (path != null) path.draw(mc);
     }
+    private static void top(GizmoProperties p, boolean on) { if (on) p.setAlwaysOnTop(); }
     static Waypoint label() { Waypoint w = new Waypoint(); w.name = new ItemStack(item).getHoverName().getString() + " x" + spots.get(index).count; w.color = Draw.ACCENT & 0xFFFFFF; w.friend = true; return w; }
 
     /** Sucht einen begehbaren Weg (A*), jeden Tick ein Stück, damit nichts ruckelt. */
@@ -89,7 +92,7 @@ final class Chests {
         private void add(BlockPos a, BlockPos b, double k) { if (k < cost.getOrDefault(b, Double.MAX_VALUE)) { cost.put(b, k); from.put(b, a); heap.add(new Node(b, k + h(b))); } }
         void draw(Minecraft mc) {
             List<Vec3> v = new ArrayList<>(); if (direct || way.isEmpty()) { if (!done) return; v.add(mc.player.position().add(0, .2, 0)); v.add(Vec3.atCenterOf(goal)); } else { BlockPos p = mc.player.blockPosition(); int s = 0; double best = Double.MAX_VALUE; for (int i = 0; i < way.size(); i++) { double d = way.get(i).distSqr(p); if (d <= best) { best = d; s = i; } } for (int i = s; i < way.size(); i++) v.add(Vec3.atBottomCenterOf(way.get(i)).add(0, .12, 0)); v.add(Vec3.atCenterOf(goal)); }
-            float t = net.minecraft.util.Util.getMillis() % 1200 / 1200f; for (int i = 0; i + 1 < v.size(); i++) { float w = (i / 8f - t + 1) % 1; int c = Draw.mix(Draw.ACCENT, Draw.ACCENT2, .5f + .5f * (float) Math.sin(i * .4)); Gizmos.line(v.get(i), v.get(i + 1), Draw.alpha(c, .35f), 3).setAlwaysOnTop(); Gizmos.line(v.get(i), v.get(i + 1), Draw.alpha(w < .2f ? 0xFFFFFF : c, 1), 5); }
+            float t = net.minecraft.util.Util.getMillis() % 1200 / 1200f; for (int i = 0; i + 1 < v.size(); i++) { float w = (i / 8f - t + 1) % 1; int c = Draw.mix(Draw.ACCENT, Draw.ACCENT2, .5f + .5f * (float) Math.sin(i * .4)); if (Config.get().chestGlow) Gizmos.line(v.get(i), v.get(i + 1), Draw.alpha(c, .35f), 3).setAlwaysOnTop(); Gizmos.line(v.get(i), v.get(i + 1), Draw.alpha(w < .2f ? 0xFFFFFF : c, 1), 5); }
         }
     }
     static Item item(String id) { Identifier i = Identifier.tryParse(id); return i == null ? Items.AIR : BuiltInRegistries.ITEM.getValue(i); }

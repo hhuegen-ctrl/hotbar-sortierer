@@ -19,7 +19,10 @@ final class Songs {
     static String nice(String f) { return f == null ? "" : f.replaceFirst("\\.[^.]+$", ""); }
     /** Öffnet ein Lied. Läuft im Ton-Thread. */
     static AudioStream open(String file) throws IOException {
-        Path p = DIR.resolve(file); String e = file.toLowerCase(Locale.ROOT); if (e.endsWith(".ogg")) return new JOrbisAudioStream(new BufferedInputStream(Files.newInputStream(p)));
+        return open(DIR.resolve(file));
+    }
+    static AudioStream open(Path p) throws IOException {
+        String e = p.getFileName().toString().toLowerCase(Locale.ROOT); if (e.endsWith(".ogg")) return new JOrbisAudioStream(new BufferedInputStream(Files.newInputStream(p)));
         if (e.endsWith(".mp3")) return new Mp3(new BufferedInputStream(Files.newInputStream(p), 65536)); return new Wav(p);
     }
     private static ByteBuffer direct(byte[] b, int n) { return ByteBuffer.allocateDirect(n).order(ByteOrder.nativeOrder()).put(b, 0, n).flip(); }

@@ -25,7 +25,7 @@ final class Fight {
     static boolean attacked() { return any > 0 && System.currentTimeMillis() - any < 8000; }
     static boolean recent(int sec) { return any > 0 && System.currentTimeMillis() - any < sec * 1000L; }
     private static void finish(String who, boolean win) { foes.clear(); note(who, win); }
-    private static void note(String who, boolean win) { result = System.currentTimeMillis(); if (!Config.get().duelAuto || Duels.add(who, win) != null) return; PvpMod.msg(win ? "Sieg gegen " + who + " eingetragen" : "Niederlage gegen " + who + " eingetragen"); }
+    private static void note(String who, boolean win) { result = System.currentTimeMillis(); if (win) KillFx.go(who); if (!Config.get().duelAuto || Duels.add(who, win) != null) return; PvpMod.msg(win ? "Sieg gegen " + who + " eingetragen" : "Niederlage gegen " + who + " eingetragen"); }
 
     // ---- Duell-Server, auf denen man nicht wirklich stirbt: Meldung des Servers lesen ----
     private static final String SMALL = "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ", ABC = "abcdefghijklmnopqrstuvwxyz";

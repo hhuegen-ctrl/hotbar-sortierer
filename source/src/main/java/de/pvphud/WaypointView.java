@@ -39,7 +39,7 @@ public final class WaypointView {
                 add(mc, ls, w, w.top(), dist(w.box(), cam), cam, fwd, W, H);
             }
             for (var p : ping) { Waypoint w = new Waypoint(); w.name = p.who() + (p.foe() ? ": Gegner!" : ": Hier"); w.color = p.foe() ? 0xFF5C5C : 0xFFD54F; w.friend = true; add(mc, ls, w, p.pos().add(0, .5, 0), p.pos().distanceTo(mc.player.position()), cam, fwd, W, H); }
-            if (Chests.item != null && !Chests.spots.isEmpty()) { Vec3 at = Vec3.atCenterOf(Chests.spots.get(Chests.index).pos()).add(0, .9, 0); add(mc, ls, Chests.label(), at, at.distanceTo(mc.player.position()), cam, fwd, W, H); }
+            if (Chests.item != null && !Chests.spots.isEmpty() && Config.get().chestGlow) { Vec3 at = Vec3.atCenterOf(Chests.spots.get(Chests.index).pos()).add(0, .9, 0); add(mc, ls, Chests.label(), at, at.distanceTo(mc.player.position()), cam, fwd, W, H); }
             for (var f : st) { Waypoint w = new Waypoint(); w.name = f.kind().title; w.color = f.kind().color; w.friend = true; Vec3 at = Finder.spot(mc, f, cam); add(mc, ls, w, at, f.kind().deep ? at.distanceTo(mc.player.position()) : f.dist(mc.player.getX(), mc.player.getZ()), cam, fwd, W, H); }
             for (var m : fr) add(mc, ls, m.w(), m.pos().add(0, 2.35, 0), m.pos().distanceTo(mc.player.position()), cam, fwd, W, H);
             ls.sort(Comparator.comparing(Label::focus).thenComparing(Comparator.comparingDouble(Label::d).reversed()));

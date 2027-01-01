@@ -15,9 +15,11 @@ import java.util.*;
 /** Skin in 3D: links auf der Figur malen, rechts ziehen dreht, Mausrad zoomt. */
 class SkinScreen extends Panel {
     private static final int[] PAL = {0xFFFFFF, 0xB0B7C3, 0x5B6472, 0x15181D, 0xFF4D4D, 0x8E2430, 0xFF9F43, 0xFFE04D, 0x5CE06A, 0x1E7A3C, 0x3DE0FF, 0x2F6BFF, 0x1B2A6B, 0xB46BFF, 0xFF6BD0, 0xF7CDA5, 0xD79B6E, 0x9B6240, 0x5A3825, 0x3A2416}; private static final String[] TOOL = {"Stift", "Füllen", "Radierer", "Pipette"};
-    private static int[] px0; private static boolean slim; int[] pix; int tool, color = 0xFFFF4D4D; boolean outer, mirror, all = true; float rx = -5, ry = 25, zoom = 1; private final Deque<int[]> undo = new ArrayDeque<>(); private int mode, strip = -1, file = -1; private double lx, ly; private float[] hsv = {0, .7f, 1};
+    static int[] px0; static boolean slim; int[] pix; int tool, color = 0xFFFF4D4D; boolean outer, mirror, all = true; float rx = -5, ry = 25, zoom = 1; private final Deque<int[]> undo = new ArrayDeque<>(); private int mode, strip = -1, file = -1; private double lx, ly; private float[] hsv = {0, .7f, 1};
     private final Identifier tex = PvpMod.id("skin/editor"); private DynamicTexture dyn; private PlayerModel wide, thin; String info = "Links malen, rechts ziehen: drehen"; private Skins.Hit hover, shown; private boolean dirty = true;
     SkinScreen(Screen p) { super(p, "Skin-Editor", 404, 262); pix = px0; }
+    /** Zeigt den Skin von einem Freund. */
+    SkinScreen(Screen p, Extras.Gift g) { this(p); remember(); pix = px0 = g.pix().clone(); slim = g.slim(); info = "Skin von " + g.name(); }
     int vx() { return px + 12; } int vy() { return py + 28; } int vw() { return 176; } int vh() { return ph - 56; } private int cx() { return px + 198; }
     private float scale() { return .97f * vh() / 2.125f * zoom; } private float pivot() { return -1.0625f; }
     List<Skins.Box> boxes() { return Skins.boxes(slim); }
@@ -28,15 +30,17 @@ class SkinScreen extends Panel {
         int x = cx(), y = py + 106; for (int i = 0; i < 4; i++) { int k = i; var b = new Ui.Button(x + i * 49, y, 46, 16, TOOL[i], () -> { tool = k; rebuildWidgets(); }); addRenderableWidget(i == tool ? b.accent() : b); }
         addRenderableWidget(new Ui.Toggle(x - 4, y + 19, 200, "Jacke und Hut bemalen", 0, () -> outer, v -> outer = v)); addRenderableWidget(new Ui.Toggle(x - 4, y + 35, 200, "Beide Seiten gleich malen", 0, () -> mirror, v -> mirror = v)); addRenderableWidget(new Ui.Toggle(x - 4, y + 51, 200, "Schmale Arme", 0, () -> slim, v -> slim = v));
         addRenderableWidget(new Ui.Button(x, y + 71, 62, 16, "Mein Skin", () -> { remember(); mine(); })); addRenderableWidget(new Ui.Button(x + 66, y + 71, 62, 16, "Datei laden", this::nextFile)); addRenderableWidget(new Ui.Button(x + 132, y + 71, 62, 16, "Rückgängig", this::undo));
+        if (ph >= 260) addRenderableWidget(new Ui.Button(x, y + 109, 194, 16, "An einen Freund schicken", this::gift));
         addRenderableWidget(new Ui.Button(x, y + 90, 62, 16, "Speichern", this::save).accent()); addRenderableWidget(new Ui.Button(x + 66, y + 90, 62, 16, "Ordner", this::folder)); addRenderableWidget(new Ui.Button(x + 132, y + 90, 62, 16, "Benutzen", this::use)); addRenderableWidget(new Ui.Button(x + 66, py + ph - 24, 128, 18, "Zurück", this::onClose).accent());
     }
     void set(int[] p) { pix = px0 = p; dirty = true; }
-    private void mine() { try { var s = minecraft.player.getSkin(); set(Skins.own(s)); slim = s.model() == PlayerModelType.SLIM; info = "Das ist dein Skin"; } catch (IOException | RuntimeException e) { info = "Skin nicht geladen: " + e.getMessage(); if (pix == null) { int[] p = new int[4096]; Arrays.fill(p, 0xFF9AA3AF); set(p); } } }
+    private void mine() { try { var s = TitleLook.skin(); set(Skins.own(s)); slim = s.model() == PlayerModelType.SLIM; info = "Das ist dein Skin"; } catch (IOException | RuntimeException e) { info = "Skin nicht geladen: " + e.getMessage(); if (pix == null) { int[] p = new int[4096]; Arrays.fill(p, 0xFF9AA3AF); set(p); } } }
     void load(Path p) { try { remember(); set(Skins.read(p)); info = "Geladen: " + p.getFileName(); } catch (IOException | RuntimeException e) { info = e.getMessage() == null ? "Datei nicht lesbar" : e.getMessage(); } }
     private void nextFile() { var l = Skins.files(); if (l.isEmpty()) { info = "Leg Skins (.png) in den Ordner"; return; } file = (file + 1) % l.size(); load(l.get(file)); }
     private void folder() { try { Files.createDirectories(Skins.DIR); } catch (IOException ignored) {} Util.getPlatform().openPath(Skins.DIR); }
     Path save() { try { Path p = Skins.write(pix); info = "Gespeichert: " + p.getFileName(); return p; } catch (IOException e) { info = "Speichern hat nicht geklappt"; return null; } }
     private void use() { minecraft.setScreen(new SureScreen(this, "Skin benutzen?", "Seite öffnen", () -> { if (save() != null) { folder(); Util.getPlatform().openUri("https://www.minecraft.net/msaprofile/mygames/editskin"); } }, "Dein Skin wird als Datei gespeichert.", "Dann öffnen sich der Ordner und minecraft.net.", "Dort lädst du die Datei selbst hoch.")); }
+    private void gift() { minecraft.setScreen(new AskScreen(this, "Skin schicken", "An wen? Er kann ihn ansehen und speichern.", "Freund", 17, Talk.online().stream().map(f -> f.name).filter(n -> !n.isEmpty()).limit(6).toList(), new AskScreen.Act("Schicken", n -> { for (var f : Friends.data().list) if (f.name.equalsIgnoreCase(n)) { String s = Extras.sendSkin(f, pix, slim); if (s == null) info = "Geschickt an " + f.name; return s; } return "Wähl einen Freund aus."; }))); }
     @Override public void onFilesDrop(List<Path> l) { if (!l.isEmpty()) load(l.get(0)); }
     private void remember() { if (pix == null) return; undo.push(pix.clone()); while (undo.size() > 50) undo.removeLast(); }
     void undo() { if (!undo.isEmpty()) set(undo.pop()); }

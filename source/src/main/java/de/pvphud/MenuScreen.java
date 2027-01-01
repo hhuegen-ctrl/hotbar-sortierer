@@ -44,6 +44,12 @@ public class MenuScreen extends Panel {
                 sub("Fadenkreuz",
                     toggle(Items.TARGET, "Eigenes Fadenkreuz", "Statt dem normalen Kreuz", () -> c.cross, v -> c.cross = v, true),
                     button(Items.BRUSH, "Fadenkreuz malen", "Farben, Vorlagen und Größe", () -> "Malen", () -> minecraft.setScreen(new CrossScreen(this)), true)),
+                sub("Kill-Effekt und Töne",
+                    toggle(Items.FIREWORK_ROCKET, "Kill-Effekt", "Kleines Feuerwerk, nur für dich", () -> c.killFx, v -> c.killFx = v, true),
+                    tone(Items.IRON_SWORD, Tones.On.HIT), tone(Items.DIAMOND_SWORD, Tones.On.KILL), tone(Items.TOTEM_OF_UNDYING, Tones.On.TOTEM),
+                    button(Items.JUKEBOX, "Lautstärke der Töne", "Nur für diese drei", () -> c.toneVolume + " %", () -> { c.toneVolume = c.toneVolume >= 100 ? 20 : c.toneVolume / 20 * 20 + 20; for (var o : Tones.On.values()) if (Tones.play(o)) break; }, true),
+                    button(Items.CHEST, "Eigene Töne", "treffer, kill oder totem als MP3", () -> "Ordner", Tones::folder, true)),
+                sub("Größe in der Hand", size(Items.NETHERITE_SWORD, 0), size(Items.SHIELD, 1), size(Items.TOTEM_OF_UNDYING, 2), size(Items.ENDER_PEARL, 3)),
                 sub("Duelle", button(Items.WRITABLE_BOOK, "Duell-Tagebuch", Duels.list().isEmpty() ? "Siege und Niederlagen eintragen" : Duels.total().win() + " Siege, " + Duels.total().loss() + " verloren", () -> "Öffnen", () -> minecraft.setScreen(new DuelScreen(this)), true),
                     toggle(Items.PLAYER_HEAD, "Automatisch eintragen", "Wer noch steht, hat gewonnen", () -> c.duelAuto, v -> c.duelAuto = v, true)),
                 sub("Warnungen",
@@ -78,6 +84,10 @@ public class MenuScreen extends Panel {
                 sub("Zusammen",
                     button(Items.WRITABLE_BOOK, "Freunde-Chat", Talk.unread > 0 ? Talk.unread + " neue Nachrichten" : "Auch auf verschiedenen Servern", () -> "Öffnen", () -> minecraft.setScreen(new TalkScreen(this)), c.friends),
                     button(Items.GOAT_HORN, "Komm her", "Zeigt Freunden Server und Ort", () -> "Rufen", () -> minecraft.setScreen(callScreen()), c.friends),
+                    button(Items.CLOCK, "Gruppen-Timer", "Alle Freunde zählen mit dir runter", () -> "Start", () -> { String x = Extras.start(); minecraft.setScreen(null); if (x != null) PvpMod.msg(x); }, minecraft.player != null),
+                    button(Items.REPEATER, "Timer-Länge", "So lange zählt er runter", () -> c.goSec + " Sek", () -> c.goSec = c.goSec == 3 ? 5 : c.goSec == 5 ? 10 : 3, true),
+                    toggle(Items.BELL, "Timer von Freunden", "Zeigt dir auch ihre Countdowns", () -> c.goTimer, v -> c.goTimer = v, c.friends),
+                    button(Items.LEATHER_CHESTPLATE, "Skin schicken", "Im Skin-Editor ganz unten", () -> "Öffnen", () -> minecraft.setScreen(new SkinScreen(this)), c.friends),
                     toggle(Items.PAPER, "Nachrichten empfangen", "Im Chat unten links mit Ton", () -> c.friendChat, v -> c.friendChat = v, c.friends)),
                 sub("Was du von ihnen siehst",
                     toggle(Items.ENDER_EYE, "Als Waypoint", "Bewegt sich mit, auch durch Wände", () -> c.friendMarks, v -> c.friendMarks = v, c.friends),
@@ -110,6 +120,7 @@ public class MenuScreen extends Panel {
                     button(Items.PAPER, "Version " + Update.version(), Update.status, () -> "Prüfen", () -> { Update.check(true); reload(); }, true)))),
             new Group("Aussehen", Items.PAINTING, "Designs, Farbe und Platz", List.of(
                 new Sub("Designs", designs()),
+                sub("Startbildschirm", toggle(Items.ITEM_FRAME, "Eigener Startbildschirm", "Im Design, mit deinem Skin", () -> c.titleLook, v -> c.titleLook = v, true)),
                 sub("Skin", button(Items.PLAYER_HEAD, "Skin-Editor", "Skin in 3D drehen und bemalen", () -> "Öffnen", () -> minecraft.setScreen(new SkinScreen(this)), minecraft.player != null)),
                 sub("Farbe und Bewegung", new Entry(Kind.COLOR, Items.BRUSH, "Farbe", "Passend oder eigene", null, null, null, null, -1, null, true),
                     toggle(Items.FEATHER, "Animationen", "Bewegung im Menü", () -> c.anim, v -> c.anim = v, true), toggle(Items.FIREWORK_STAR, "Klick-Animation", "Welle und Funken, in allen Menüs", () -> c.clicks, v -> c.clicks = v, true)),
@@ -122,8 +133,15 @@ public class MenuScreen extends Panel {
                     button(Items.CHEST, "Ordner öffnen", "Zum Verschicken oder Kopieren", () -> "Öffnen", () -> { try { java.nio.file.Files.createDirectories(Shots.dir()); } catch (java.io.IOException ignored) {} Util.getPlatform().openPath(Shots.dir()); }, true)))),
             new Group("Tasten", Items.TRIPWIRE_HOOK, "Klicke und drücke dann die neue Taste", List.of(
                 sub("Tasten",
-                    key(Items.BOOK, "Menü öffnen", "Dieses Menü", PvpMod.MENU), key(Items.ELYTRA, "Drohne / Markieren", "Starten und beenden", PvpMod.MARK), key(Items.COMPASS, "Waypoints ein/aus", "Schnell alle verstecken", PvpMod.WP), key(Items.GLOWSTONE_DUST, "Zeichen setzen", "Zeigt Freunden eine Stelle", PvpMod.PING)))));
+                    key(Items.BOOK, "Menü öffnen", "Dieses Menü", PvpMod.MENU), key(Items.ELYTRA, "Drohne / Markieren", "Starten und beenden", PvpMod.MARK), key(Items.COMPASS, "Waypoints ein/aus", "Schnell alle verstecken", PvpMod.WP), key(Items.GLOWSTONE_DUST, "Zeichen setzen", "Zeigt Freunden eine Stelle", PvpMod.PING), key(Items.CHEST, "Kisten-Sucher", "Item in der Hand suchen", PvpMod.CHEST), key(Items.GOLD_INGOT, "Einkaufsliste", "Schnell öffnen", PvpMod.SHOP)))),
+            new Group("Praktisch", Items.CRAFTING_TABLE, "Einkaufen, Notizen und Wecker", List.of(
+                sub("Einkaufen", button(Items.GOLD_INGOT, "Einkaufsliste", Shop.data().plans.isEmpty() ? "Für Farmen und Projekte" : Shop.data().plans.size() + (Shop.data().plans.size() == 1 ? " Liste" : " Listen") + ", Taste " + PvpMod.name(PvpMod.SHOP), () -> "Öffnen", () -> minecraft.setScreen(new ShopScreen(this)), true)),
+                sub("Merken", button(Items.WRITABLE_BOOK, "Notizblock", Notes.lines() == 0 ? "Für jeden Server getrennt" : Notes.lines() + (Notes.lines() == 1 ? " Zeile" : " Zeilen") + " aufgeschrieben", () -> "Öffnen", () -> minecraft.setScreen(new Notes(this)), minecraft.level != null),
+                    button(Items.CLOCK, "Wecker", Alarm.data().list.isEmpty() ? "Sagt dir nach Minuten Bescheid" : Alarm.data().list.size() + " gestellt", () -> "Stellen", () -> minecraft.setScreen(new Alarm(this)), true)),
+                sub("Inventar", button(Items.BUNDLE, "Inventar-Warnung", "Ton, wenn es fast voll ist", () -> c.invWarn == 0 ? "AUS" : "bei " + c.invWarn + " frei", () -> c.invWarn = c.invWarn == 0 ? 1 : c.invWarn == 1 ? 2 : c.invWarn == 2 ? 5 : c.invWarn == 5 ? 9 : 0, true)))));
     }
+    private Entry tone(Item i, Tones.On o) { Config c = Config.get(); return button(i, "Ton bei " + o.title, o == Tones.On.TOTEM ? "Statt dem normalen Ton" : "Zusätzlich zum normalen Ton", () -> Tones.name(o), () -> { c.tones[o.ordinal()] = (c.tones[o.ordinal()] + 1) % Tones.NAMES.length; Tones.play(o); }, true); }
+    private Entry size(Item i, int k) { return button(i, Hands.NAMES[k], "Sieht nur für dich anders aus", () -> Config.get().hand[k] + " %", () -> Hands.next(k), true); }
     private Entry cmd(Smp s, Item i, String t, String d, String c) { return button(i, t, d, () -> "/" + c, () -> s.run(c), s.here()); }
     private Entry ask(Smp s, Item i, String t, String d, String b, Supplier<AskScreen> a, boolean on) { return button(i, t, d, () -> b, () -> minecraft.setScreen(a.get()), on); }
     /** Namen der Freunde als Vorschläge. */
@@ -173,14 +191,15 @@ public class MenuScreen extends Panel {
         if (Finder.active()) { for (var k : Finder.Kind.values()) if (k.on()) e.add(button(k.icon, k.title, "Struktur:" + k.name(), () -> "Nächste", () -> Finder.skip(k), k.in(Waypoints.dim()))); if (Finder.count() > 0) e.add(button(Items.BARRIER, "Besuchte vergessen", Finder.count() + " schon besucht", () -> "Reset", () -> minecraft.setScreen(new SureScreen(this, "Besuchte vergessen?", "Ja, vergessen", Finder::forget, "Dann werden auch Orte wieder angezeigt,", "an denen du schon warst."))  , true)); }
         List<Sub> out = new ArrayList<>(List.of(l)); out.add(1, new Sub("Strukturen suchen", e));
         List<Entry> k = new ArrayList<>(List.of(button(Items.CHEST, "Item suchen", "Was liegt in deinen Kisten?", () -> "Suchen", () -> minecraft.setScreen(new ChestScreen(this)), true), key(Items.DIAMOND, "Item in der Hand suchen", "Zeigt den Weg zur Kiste", PvpMod.CHEST),
-            toggle(Items.WRITABLE_BOOK, "Kisten merken", own ? "Hier schaut er in alle Kisten" : Chests.known() + " gemerkt, beim Öffnen", () -> c.chests, v -> c.chests = v, true))); if (Chests.known() > 0) k.add(button(Items.BARRIER, "Kisten vergessen", "Löscht alles Gemerkte von hier", () -> "Löschen", () -> minecraft.setScreen(new SureScreen(this, "Kisten vergessen?", "Ja, vergessen", Chests::forget, "Die gemerkten Kisten von diesem Ort", "werden gelöscht.")), true));
+            toggle(Items.WRITABLE_BOOK, "Kisten merken", own ? "Hier schaut er in alle Kisten" : Chests.known() + " gemerkt, beim Öffnen", () -> c.chests, v -> c.chests = v, true),
+            toggle(Items.GLOWSTONE, "Durch Wände leuchten", "Aus: nur, was du wirklich siehst", () -> c.chestGlow, v -> c.chestGlow = v, true))); if (Chests.known() > 0) k.add(button(Items.BARRIER, "Kisten vergessen", "Löscht alles Gemerkte von hier", () -> "Löschen", () -> minecraft.setScreen(new SureScreen(this, "Kisten vergessen?", "Ja, vergessen", Chests::forget, "Die gemerkten Kisten von diesem Ort", "werden gelöscht.")), true));
         out.add(2, new Sub("Kisten-Sucher", k)); return out;
     }
     private List<Sub> friendSubs(Sub... l) {
         List<Sub> out = new ArrayList<>(List.of(l)); List<Entry> c = new ArrayList<>(); load();
         for (var x : Talk.open()) { boolean here = x.e().srv != null && x.e().srv.equals(Friends.serverId()); c.add(button(Items.GOAT_HORN, x.name() + " ruft dich", here ? "Auf deinem Server" : x.e().host, () -> here ? "Zeigen" : "Hin", () -> { Talk.calls.remove(x.code()); if (here) { Share.show(x.name(), x.e()); minecraft.setScreen(null); return; }
             net.minecraft.client.multiplayer.ServerData k = null; for (var y : list) if (y.ip.strip().equalsIgnoreCase(x.e().host)) k = y; var to = k == null ? new net.minecraft.client.multiplayer.ServerData(x.name(), x.e().host, OTHER) : k; minecraft.setScreen(new SureScreen(this, "Zu " + x.name() + " wechseln?", "Ja, hin", () -> join(to), "Server: " + x.e().host, k == null ? "Achtung: steht nicht in deiner Serverliste!" : "Steht in deiner Serverliste.", Fight.recent(30) ? "Du hast gerade noch gekämpft!" : "Du verlässt damit deinen Server.")); }, true)); }
-        if (!c.isEmpty()) out.add(0, new Sub("Ein Freund ruft dich", c)); return out;
+        if (!c.isEmpty()) out.add(0, new Sub("Ein Freund ruft dich", c)); List<Entry> k = new ArrayList<>(); for (var x : Extras.open()) k.add(button(Items.LEATHER_CHESTPLATE, "Skin von " + x.name(), "Ansehen, ändern oder speichern", () -> "Ansehen", () -> { Extras.gifts.remove(x.code()); minecraft.setScreen(new SkinScreen(this, x)); }, true)); if (!k.isEmpty()) out.add(0, new Sub("Geschenk", k)); return out;
     }
     private AskScreen callScreen() {
         Function<Boolean, Function<String, String>> f = all -> n -> { Friends.Friend t = null; if (!all) { for (var x : Friends.data().list) if (x.name.equalsIgnoreCase(n)) t = x; if (t == null) return "Wähl einen Freund aus."; } String e = Talk.call(t); if (e == null) minecraft.setScreen(null); return e; };
@@ -212,7 +231,7 @@ public class MenuScreen extends Panel {
     private static List<Entry> designs() { Item[] ic = {Items.LAPIS_LAZULI, Items.AMETHYST_SHARD, Items.BLAZE_POWDER, Items.ENDER_EYE, Items.SNOWBALL, Items.GOLD_INGOT, Items.EMERALD, Items.NETHER_STAR, Items.BRUSH}; List<Entry> l = new ArrayList<>(); for (int i = 0; i < Look.ALL.length; i++) l.add(new Entry(Kind.DESIGN, ic[i], Look.ALL[i].name(), Look.ALL[i].desc(), null, null, null, null, i, null, true)); l.add(button(Items.BRUSH, "Eigenes Design mischen", "Farben, Bewegung und Musik", () -> "Mischen", () -> { var mc = net.minecraft.client.Minecraft.getInstance(); mc.setScreen(new OwnScreen(mc.screen)); }, true)); return l; }
     private void reload() { groups = build(); layout(); }
     @Override protected void init() {
-        pw = Math.min(420, width - 8); ph = Math.min(290, height - 6); place(); open = Mth.clamp(open, 0, 10);
+        pw = Math.min(420, width - 8); ph = Math.min(290, height - 6); place(); open = Mth.clamp(open, 0, 11);
         search = new EditBox(font, px + 24, py + 30, SIDE - 34, 10, Component.literal("Suchen")); search.setBordered(false); search.setMaxLength(24); search.setValue(query); search.setHint(Component.literal("Suchen …").withColor(0x6B7280));
         search.setResponder(s -> { if (!s.equals(query)) { query = s; target = scroll = 0; layout(); } }); addRenderableWidget(search); reload(); reveal(); side = Math.min(side, sideMax());
     }

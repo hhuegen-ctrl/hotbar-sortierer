@@ -13,7 +13,10 @@
     "DebugOverlayMixin",
     "OptionsMixin",
     "LivingEntityMixin",
-    "CrosshairMixin"
+    "CrosshairMixin",
+    "TitleMixin",
+    "HandMixin",
+    "TotemMixin"
   ],
   "injectors": {
     "defaultRequire": 1

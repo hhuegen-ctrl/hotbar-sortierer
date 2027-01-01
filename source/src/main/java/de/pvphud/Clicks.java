@@ -16,8 +16,8 @@ final class Clicks {
             for (int i = 0; i < 12; i++) { float an = i * Mth.TWO_PI / 12 + rnd(c.seed * 31 + i) * .5f, v = 20 + 30 * rnd(c.seed * 17 + i * 7), q = (now - c.t) / 1000f; quad(g, c.x + Mth.cos(an) * v * e, c.y + Mth.sin(an) * v * e + 70 * q * q, .6f + 1.8f * a, Draw.alpha(i % 3 == 0 ? 0xFFFFFF : i % 3 == 1 ? Draw.ACCENT : Draw.ACCENT2, a)); } }
     }
     private static void ring(GuiGraphics g, Click c, float r, float a, int k, int col, float s) { for (int i = 0; i < k; i++) { float an = i * Mth.TWO_PI / k; quad(g, c.x + Mth.cos(an) * r, c.y + Mth.sin(an) * r, s, Draw.alpha(col, a)); } }
-    private static void quad(GuiGraphics g, float x, float y, float s, int c) { var p = g.pose(); p.pushMatrix(); p.translate(x, y); p.scale(s, s); p.translate(-.5f, -.5f); g.fill(0, 0, 1, 1, c); p.popMatrix(); }
-    private static float rnd(int i) { int h = i * 374761393; h = (h ^ h >>> 13) * 1274126177; return ((h ^ h >>> 16) & 0xFFFF) / 65536f; }
+    static void quad(GuiGraphics g, float x, float y, float s, int c) { var p = g.pose(); p.pushMatrix(); p.translate(x, y); p.scale(s, s); p.translate(-.5f, -.5f); g.fill(0, 0, 1, 1, c); p.popMatrix(); }
+    static float rnd(int i) { int h = i * 374761393; h = (h ^ h >>> 13) * 1274126177; return ((h ^ h >>> 16) & 0xFFFF) / 65536f; }
     /** Licht, das der Maus im Fenster folgt. */
     static void glow(GuiGraphics g, int x, int y, int w, int h) { if (!Config.get().anim || mx < x || my < y || mx >= x + w || my >= y + h) return; g.enableScissor(x + 1, y + 1, x + w - 1, y + h - 1); for (int i = 1; i <= 9; i++) { int r = i * 8; for (int k = 0; k < 3; k++) { int a = k == 0 ? r : k == 1 ? r * 3 / 4 : r / 2, b = k == 0 ? r / 2 : k == 1 ? r * 3 / 4 : r; g.fill((int) mx - a, (int) my - b, (int) mx + a, (int) my + b, Draw.alpha(Draw.mix(Draw.ACCENT, Draw.ACCENT2, i / 9f), .0085f)); } } g.disableScissor(); }
 }

@@ -4,5 +4,6 @@
  "key.pvphud.mark": "Drohne / Markieren",
  "key.pvphud.waypoints": "Waypoints ein/aus",
  "key.pvphud.ping": "Zeichen setzen",
- "key.pvphud.chest": "Kiste mit dem Item in der Hand suchen"
+ "key.pvphud.chest": "Kiste mit dem Item in der Hand suchen",
+ "key.pvphud.shop": "Einkaufsliste"
 }
