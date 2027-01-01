@@ -25,18 +25,18 @@ public class PvpMod implements ClientModInitializer {
         HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, id("pvp"), (g, t) -> { PvpHud.render(g); PvpHud.number(g); Combat.cooldowns(g); Alerts.render(g); KillFx.render(g); });
         HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, id("freunde"), (g, t) -> FriendsHud.render(g));
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STARTED.register(mc -> { Boost.apply(Config.get().boost); Friends.refresh(); Update.check(false); });
-        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> { Friends.bye(); Media.stop(); Playtime.save(); Update.stopping(); });
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> { CamWindow.close(); Friends.bye(); Media.stop(); Playtime.save(); Update.stopping(); });
         HudElementRegistry.replaceElement(VanillaHudElements.STATUS_EFFECTS, old -> (g, t) -> { if (Effects.active()) Effects.render(g); else old.render(g, t); });
         net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.register((p, w, h, r) -> { if (w.isClientSide() && w.getBlockState(r.getBlockPos()).is(net.minecraft.world.level.block.Blocks.RESPAWN_ANCHOR)) Fight.boom(); if (w.isClientSide()) Chests.use(w, r.getBlockPos()); return net.minecraft.world.InteractionResult.PASS; });
         net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((p, w, h, e, r) -> { if (w.isClientSide() && e instanceof net.minecraft.world.entity.player.Player o) Fight.hitOther(o); if (w.isClientSide() && e instanceof net.minecraft.world.entity.boss.enderdragon.EndCrystal) Fight.boom(); return net.minecraft.world.InteractionResult.PASS; });
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(Finder::serverTick);
         net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.GAME.register((m, overlay) -> { if (!overlay) Fight.said(m.getString(), false); });
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
-            Marker.tick(mc); Fight.tick(mc); Media.tick(); Playtime.tick(mc); Finder.tick(mc); Chests.tick(mc); Cams.tick(mc); Tones.tick(mc); Alarm.tick(mc); Extras.tick(mc); Friends.tick(mc); Share.tick(mc); Combat.tick(mc); Music.tick(mc);
+            Marker.tick(mc); Fight.tick(mc); Media.tick(); Playtime.tick(mc); Finder.tick(mc); Chests.tick(mc); Cams.tick(mc); CamWindow.tick(mc); Tones.tick(mc); Alarm.tick(mc); Extras.tick(mc); Friends.tick(mc); Share.tick(mc); Combat.tick(mc); Music.tick(mc);
             if (mc.player == null) return;
             PvpHud.warn(mc.player); Update.tick();
             while (CHEST.consumeClick()) if (mc.screen == null && mc.player != null) Chests.key(mc);
-            while (CAM.consumeClick()) if (mc.screen == null) { Marker.stop(); Cams.open(mc); }
+            while (CAM.consumeClick()) if (mc.screen == null) { if (Marker.drone && Cams.allowed()) { String x = Cams.place(mc, Marker.position(), Marker.yaw(), Marker.pitch()); msg(x == null ? "Kamera " + Cams.list().size() + " von " + Cams.MAX + " aufgestellt" : x); if (x == null) Alerts.sound(net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP, .8f, 1.4f); } else { Marker.stop(); Cams.open(mc); } }
             while (SHOP.consumeClick()) if (mc.screen == null) mc.setScreen(new ShopScreen(null));
             while (PING.consumeClick()) if (mc.screen == null) Share.ping(mc);
             while (MENU.consumeClick()) if (mc.screen == null) { Marker.stop(); if (!Extras.open().isEmpty() || Talk.open().stream().anyMatch(c -> System.currentTimeMillis() - c.at() < 60_000)) MenuScreen.open = 2; mc.setScreen(new MenuScreen()); }

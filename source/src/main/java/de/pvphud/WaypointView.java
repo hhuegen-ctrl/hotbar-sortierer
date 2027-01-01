@@ -10,7 +10,7 @@ public final class WaypointView {
         Minecraft mc = Minecraft.getInstance(); if (mc.level == null || mc.player == null) return;
         Config c = Config.get(); Vec3 cam = mc.gameRenderer.getMainCamera().position();
         if (c.waypoints) for (Waypoint w : Waypoints.shown()) if (w.visible && dist(w.box(), cam) < 256 && w.inRange(mc.player.position())) box(w.box(), w.color, c.throughWalls, .20f);
-        Chests.world(mc); Cams.world(mc);
+        if (Cams.looking()) return; Chests.world(mc); Cams.world(mc);
         if (!Marker.active) return;
         Marker.aim();
         if (Marker.first != null) {
@@ -101,7 +101,7 @@ public final class WaypointView {
             Waypoint s = Waypoint.of(Marker.first, Marker.target == null ? Marker.first : Marker.target, "");
             t = "Auswahl: " + s.size(); h = "Linksklick: zweite Ecke  •  Rechtsklick: nur dieser Block  •  Mausrad-Klick: abbrechen";
         }
-        String info = Marker.drone ? "WASD fliegen  •  Leertaste/Schleichen: hoch/runter  •  Mausrad: Tempo " + Math.round(Marker.speed) : null;
+        String info = Marker.drone ? "WASD fliegen  •  Leertaste/Schleichen: hoch/runter  •  Mausrad: Tempo " + Math.round(Marker.speed) + (Cams.allowed() ? "  •  " + PvpMod.name(PvpMod.CAM) + ": Kamera aufstellen" : "") : null;
         int w = Math.max(f.width(t), Math.max(f.width(h), info == null ? 0 : f.width(info))) + 16, H = info == null ? 30 : 40;
         int cx = g.guiWidth() / 2, y = g.guiHeight() - (Config.get().hud ? 40 : 56) - H; float sc = Math.min(1, (g.guiWidth() - 8f) / w);
         g.nextStratum(); g.pose().pushMatrix(); g.pose().translate(cx, y); g.pose().scale(sc, sc);

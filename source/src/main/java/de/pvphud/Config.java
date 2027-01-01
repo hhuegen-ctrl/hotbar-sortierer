@@ -28,6 +28,8 @@ public class Config {
     /** Eigene Knöpfe für DonutSMP und HugoSMP. */
     public Map<String, Smp.Knobs> smp = new TreeMap<>();
     public Set<String> droneServers = new TreeSet<>(), camServers = new TreeSet<>();
+    /** Kamera-Fenster: x, y, Breite, Höhe. */
+    public int[] camBox = {Integer.MIN_VALUE, 0, 960, 600};
     private static Config inst;
     public static Config get() {
         if (inst == null) { inst = read(DIR.resolve("einstellungen.json"), Config.class); if (inst == null) inst = new Config(); if (inst.droneServers == null) inst.droneServers = new TreeSet<>(); if (inst.camServers == null) inst.camServers = new TreeSet<>(); }
@@ -36,6 +38,7 @@ public class Config {
         if (inst.smp == null) inst.smp = new TreeMap<>(); inst.smp.values().removeIf(Objects::isNull); for (Smp.Knobs k : inst.smp.values()) { if (k.homes == null) k.homes = new ArrayList<>(); if (k.own == null) k.own = new ArrayList<>(); if (k.notes == null) k.notes = new TreeMap<>(); k.notes.values().removeIf(x -> x == null); for (Smp.Note x : k.notes.values()) x.text = FriendEvent.text(x.text, 60); k.homes.removeIf(x -> x == null || !x.matches("[A-Za-z0-9_-]{1,20}")); k.own.removeIf(x -> x == null || Smp.check(x) != null); }
         if (!Cross.valid(inst.crossPix)) inst.crossPix = Cross.preset(1, '0'); inst.crossSize = Math.max(0, Math.min(Cross.SIZES.length - 1, inst.crossSize)); inst.ownFx = Math.max(0, Math.min(7, inst.ownFx)); inst.ownTrack = Math.max(0, Math.min(Music.TRACKS.length - 1, inst.ownTrack)); if (inst.own == null || inst.own.length != 6) inst.own = new Config().own; for (int i = 0; i < 6; i++) inst.own[i] = Math.max(0, Math.min(i % 2 == 0 ? 359 : 100, inst.own[i])); Look.rebuild(inst);
         if (inst.tones == null || inst.tones.length != 3) inst.tones = new int[3]; for (int i = 0; i < 3; i++) inst.tones[i] = Math.max(0, Math.min(Tones.OWN, inst.tones[i])); if (inst.hand == null || inst.hand.length != 4) inst.hand = new int[]{100, 100, 100, 100}; for (int i = 0; i < 4; i++) inst.hand[i] = Math.max(Hands.MIN, Math.min(Hands.MAX, inst.hand[i])); inst.toneVolume = Math.max(0, Math.min(100, inst.toneVolume)); inst.invWarn = Math.max(0, Math.min(9, inst.invWarn)); inst.goSec = Math.max(3, Math.min(10, inst.goSec));
+        if (inst.camBox == null || inst.camBox.length != 4) inst.camBox = new Config().camBox; inst.camBox[2] = Math.max(320, Math.min(8000, inst.camBox[2])); inst.camBox[3] = Math.max(200, Math.min(8000, inst.camBox[3]));
         if (inst.structs == null) inst.structs = new TreeSet<>();
         if (inst.closed == null) inst.closed = new TreeSet<>(); if (inst.theme > 0 && inst.color < 0) inst.color = inst.theme; inst.theme = 0; inst.color = Math.max(-1, Math.min(Draw.THEMES.length - 1, inst.color)); inst.design = Math.max(0, Math.min(Look.ALL.length - 1, inst.design)); inst.music = Math.max(0, Math.min(Music.NAMES.length - 1, inst.music)); inst.volume = Math.max(0, Math.min(100, inst.volume)); inst.gameVolume = Math.max(0, Math.min(100, inst.gameVolume));
         inst.redBelow = Math.max(0, Math.min(8, inst.redBelow));

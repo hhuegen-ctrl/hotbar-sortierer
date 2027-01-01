@@ -13,5 +13,5 @@ public abstract class MinecraftMixin {
     @Inject(method = "handleKeybinds", at = @At("HEAD"))
     private void pvphud$keys(CallbackInfo ci) { if (Marker.active) Marker.keys(options); }
     @Inject(method = "pauseGame", at = @At("HEAD"), cancellable = true)
-    private void pvphud$esc(boolean b, CallbackInfo ci) { if (Marker.active) { Marker.stop(); ci.cancel(); } }
+    private void pvphud$esc(boolean b, CallbackInfo ci) { if (CamWindow.focused()) { ci.cancel(); return; } if (Marker.active) { Marker.stop(); ci.cancel(); } }
 }

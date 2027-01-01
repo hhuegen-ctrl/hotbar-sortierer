@@ -18,6 +18,8 @@ public abstract class GameRendererMixin {
     }
     @Inject(method = "renderItemInHand", at = @At("HEAD"), cancellable = true)
     private void pvphud$hand(float f, boolean b, Matrix4f m, CallbackInfo ci) { if (Marker.drone || de.pvphud.Cams.looking()) ci.cancel(); }
+    @Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel(Lnet/minecraft/client/DeltaTracker;)V"))
+    private void pvphud$pass(net.minecraft.client.DeltaTracker d, boolean b, CallbackInfo ci) { de.pvphud.Cams.pass((GameRenderer) (Object) this, d); }
     @Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel(Lnet/minecraft/client/DeltaTracker;)V", shift = At.Shift.AFTER))
     private void pvphud$shot(net.minecraft.client.DeltaTracker d, boolean b, CallbackInfo ci) { de.pvphud.Cams.shot(); }
 }
