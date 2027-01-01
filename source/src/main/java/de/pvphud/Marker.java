@@ -15,7 +15,7 @@ public final class Marker {
     private static long lastNanos; private static float startHealth; private static Object level;
     static boolean droneAllowed() {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.hasSingleplayerServer()) return true;
+        if (Cams.locked()) return false; if (mc.hasSingleplayerServer()) return true;
         String ip = Waypoints.serverIp(); return ip != null && Config.get().droneServers.contains(ip);
     }
     static void toggle() { if (active) stop(); else start(); }

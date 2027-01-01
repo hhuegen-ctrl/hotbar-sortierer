@@ -4,7 +4,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Util;
 abstract class Panel extends Screen {
-    final Screen parent; int pw, ph, px, py; private long born;
+    final Screen parent; int pw, ph, px, py; boolean solid; private long born;
     Panel(Screen parent, String t, int w, int h) { super(Component.literal(t)); this.parent = parent; pw = w; ph = h; }
     void place() { px = (width - pw) / 2; py = Math.max(2, (height - ph) / 2); }
     /** Springt beim Öffnen kurz auf. */
@@ -13,7 +13,7 @@ abstract class Panel extends Screen {
         g.pose().pushMatrix(); g.pose().translate(width / 2f, height / 2f); g.pose().scale(s, s); g.pose().translate(-width / 2f, -height / 2f);
     }
     @Override public final void renderBackground(GuiGraphics g, int mx, int my, float t) {
-        Draw.tick(); g.fillGradient(0, 0, width, height, 0x78000000, Draw.alpha(Draw.mix(0xFF000000, Draw.ACCENT2, .22f), .62f)); float ox = Config.get().anim ? (width / 2f - mx) * .03f : 0, oy = Config.get().anim ? (height / 2f - my) * .03f : 0; g.pose().pushMatrix(); g.pose().translate(ox, oy); Look.now().scene(g, -20, -20, width + 40, height + 40, .8f, 60); g.pose().popMatrix();
+        Draw.tick(); if (solid) g.fill(0, 0, width, height, 0xFF0B0D12); g.fillGradient(0, 0, width, height, 0x78000000, Draw.alpha(Draw.mix(0xFF000000, Draw.ACCENT2, .22f), .62f)); float ox = Config.get().anim ? (width / 2f - mx) * .03f : 0, oy = Config.get().anim ? (height / 2f - my) * .03f : 0; g.pose().pushMatrix(); g.pose().translate(ox, oy); Look.now().scene(g, -20, -20, width + 40, height + 40, .8f, 60); g.pose().popMatrix();
         push(g); paint(g, mx, my, t); g.pose().popMatrix();
     }
     @Override public void render(GuiGraphics g, int mx, int my, float t) { push(g); super.render(g, mx, my, t); g.pose().popMatrix(); }

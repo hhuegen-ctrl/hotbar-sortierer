@@ -17,5 +17,7 @@ public abstract class GameRendererMixin {
         Vec3 p = minecraft.player.position(); minecraft.hitResult = BlockHitResult.miss(p, Direction.UP, BlockPos.containing(p)); minecraft.crosshairPickEntity = null;
     }
     @Inject(method = "renderItemInHand", at = @At("HEAD"), cancellable = true)
-    private void pvphud$hand(float f, boolean b, Matrix4f m, CallbackInfo ci) { if (Marker.drone) ci.cancel(); }
+    private void pvphud$hand(float f, boolean b, Matrix4f m, CallbackInfo ci) { if (Marker.drone || de.pvphud.Cams.looking()) ci.cancel(); }
+    @Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel(Lnet/minecraft/client/DeltaTracker;)V", shift = At.Shift.AFTER))
+    private void pvphud$shot(net.minecraft.client.DeltaTracker d, boolean b, CallbackInfo ci) { de.pvphud.Cams.shot(); }
 }

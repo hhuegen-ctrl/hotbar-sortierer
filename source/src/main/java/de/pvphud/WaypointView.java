@@ -10,7 +10,7 @@ public final class WaypointView {
         Minecraft mc = Minecraft.getInstance(); if (mc.level == null || mc.player == null) return;
         Config c = Config.get(); Vec3 cam = mc.gameRenderer.getMainCamera().position();
         if (c.waypoints) for (Waypoint w : Waypoints.shown()) if (w.visible && dist(w.box(), cam) < 256 && w.inRange(mc.player.position())) box(w.box(), w.color, c.throughWalls, .20f);
-        Chests.world(mc);
+        Chests.world(mc); Cams.world(mc);
         if (!Marker.active) return;
         Marker.aim();
         if (Marker.first != null) {

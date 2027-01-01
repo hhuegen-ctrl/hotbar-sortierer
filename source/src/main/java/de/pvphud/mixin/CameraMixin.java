@@ -14,6 +14,7 @@ public abstract class CameraMixin {
     @Shadow protected abstract void setRotation(float y, float x);
     @Inject(method = "setup", at = @At("TAIL"))
     private void pvphud$drone(Level l, Entity e, boolean a, boolean b, float f, CallbackInfo ci) {
+        Cams.frame(); if (Cams.looking()) { setRotation(Cams.yaw(), Cams.pitch()); setPosition(Cams.position()); detached = true; return; }
         if (!Marker.drone) return;
         Marker.frame(); if (!Marker.drone) return; setRotation(Marker.yaw(), Marker.pitch()); setPosition(Marker.position()); detached = true;
     }

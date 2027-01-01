@@ -27,10 +27,10 @@ public class Config {
     public int boost = 1;
     /** Eigene Knöpfe für DonutSMP und HugoSMP. */
     public Map<String, Smp.Knobs> smp = new TreeMap<>();
-    public Set<String> droneServers = new TreeSet<>();
+    public Set<String> droneServers = new TreeSet<>(), camServers = new TreeSet<>();
     private static Config inst;
     public static Config get() {
-        if (inst == null) { inst = read(DIR.resolve("einstellungen.json"), Config.class); if (inst == null) inst = new Config(); if (inst.droneServers == null) inst.droneServers = new TreeSet<>(); }
+        if (inst == null) { inst = read(DIR.resolve("einstellungen.json"), Config.class); if (inst == null) inst = new Config(); if (inst.droneServers == null) inst.droneServers = new TreeSet<>(); if (inst.camServers == null) inst.camServers = new TreeSet<>(); }
         if (inst.hudPos == null) inst.hudPos = new Layout(0, 0); if (inst.fxPos == null) inst.fxPos = new Layout(1, 0);
         if (inst.friendPos == null) inst.friendPos = friendDefault(); if (inst.ranges == null || inst.ranges.length != 3) inst.ranges = new int[]{0, 0, 150}; inst.lastCat = Math.max(0, Math.min(2, inst.lastCat));
         if (inst.smp == null) inst.smp = new TreeMap<>(); inst.smp.values().removeIf(Objects::isNull); for (Smp.Knobs k : inst.smp.values()) { if (k.homes == null) k.homes = new ArrayList<>(); if (k.own == null) k.own = new ArrayList<>(); if (k.notes == null) k.notes = new TreeMap<>(); k.notes.values().removeIf(x -> x == null); for (Smp.Note x : k.notes.values()) x.text = FriendEvent.text(x.text, 60); k.homes.removeIf(x -> x == null || !x.matches("[A-Za-z0-9_-]{1,20}")); k.own.removeIf(x -> x == null || Smp.check(x) != null); }
