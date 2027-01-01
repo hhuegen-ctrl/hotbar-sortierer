@@ -74,12 +74,18 @@ public class MenuScreen extends Panel {
                 sub("Drohne",
                     button(Items.ELYTRA, Marker.droneAllowed() ? "Drohne starten" : "Markieren starten", "Taste " + PvpMod.name(PvpMod.MARK), () -> "Start", () -> { minecraft.setScreen(null); Marker.start(); }, true),
                     toggle(Items.SHIELD, own ? "Drohne in deiner Welt" : "Drohne auf diesem Server", own ? "In eigenen Welten immer erlaubt" : Cams.locked() ? "HugoSMP: fest gesperrt" : "Nur, wenn die Regeln es erlauben", Marker::droneAllowed, v -> { if (ip == null) return; if (v) minecraft.setScreen(new DroneScreen(this, ip)); else c.droneServers.remove(ip); }, !own && ip != null && !Cams.locked())),
-                sub("Kameras",
-                    button(Items.ENDER_EYE, "Kameras ansehen", Cams.locked() ? "Auf HugoSMP gesperrt" : minecraft.level == null ? "Bis zu 10 Stück" : Cams.list().size() + " von " + Cams.MAX + " aufgestellt, Taste " + PvpMod.name(PvpMod.CAM), () -> "Öffnen", () -> minecraft.setScreen(new CamScreen(this)), Cams.allowed()),
-                    toggle(Items.PAINTING, "Eigenes Kamera-Fenster", "Für deinen zweiten Bildschirm", CamWindow::on, v -> { if (v) CamWindow.open(); else CamWindow.close(); }, Cams.allowed()),
-                    toggle(Items.SHIELD, own ? "Kameras in deiner Welt" : "Kameras auf diesem Server", own ? "In eigenen Welten immer an" : Cams.locked() ? "HugoSMP: fest gesperrt" : Smp.DONUT.here() ? "Nur mit Erlaubnis vom Team" : "Nur, wenn die Regeln es erlauben", Cams::allowed, v -> { if (ip == null) return; if (v) minecraft.setScreen(new CamAllow(this, ip)); else { c.camServers.remove(ip); Cams.stop(); } }, !own && ip != null && !Cams.locked())),
                 sub("Automatisch", toggle(Items.SKELETON_SKULL, "Todespunkt", "Merkt sich, wo du stirbst, mit Uhr", () -> c.deathPoint, v -> c.deathPoint = v, true)),
                 sub("Reichweite", range(0, Items.RED_BED), range(1, Items.BRICKS), range(2, Items.TNT)))),
+            new Group("Kameras", Items.ENDER_EYE, "Aufstellen, ansehen und eigenes Fenster", camSubs(
+                sub("Ansehen",
+                    button(Items.ENDER_EYE, "Alle Kameras ansehen", Cams.locked() ? "Auf HugoSMP gesperrt" : minecraft.level == null ? "Bis zu 10 Stück" : Cams.list().size() + " von " + Cams.MAX + " aufgestellt, Taste " + PvpMod.name(PvpMod.CAM), () -> "Öffnen", () -> minecraft.setScreen(new CamScreen(this)), Cams.allowed()),
+                    toggle(Items.PAINTING, "Eigenes Kamera-Fenster", "Für deinen zweiten Bildschirm", CamWindow::on, v -> { if (v) CamWindow.open(); else CamWindow.close(); }, Cams.allowed())),
+                sub("Aufstellen",
+                    button(Items.ARMOR_STAND, "Kamera hier aufstellen", "Wo du stehst und hinschaust", () -> "Aufstellen", () -> { String x = Cams.place(minecraft); PvpMod.msg(x == null ? "Kamera " + Cams.list().size() + " von " + Cams.MAX + " aufgestellt" : x); minecraft.setScreen(null); }, Cams.allowed() && Cams.list().size() < Cams.MAX),
+                    button(Items.ELYTRA, "Mit der Drohne aufstellen", "Hinfliegen und Taste " + PvpMod.name(PvpMod.CAM) + " drücken", () -> "Start", () -> { minecraft.setScreen(null); CamScreen.drone(); }, Cams.allowed() && Marker.droneAllowed() && Cams.list().size() < Cams.MAX)),
+                sub("Einstellungen",
+                    toggle(Items.SHIELD, own ? "Kameras in deiner Welt" : "Kameras auf diesem Server", own ? "In eigenen Welten immer an" : Cams.locked() ? "HugoSMP: fest gesperrt" : Smp.DONUT.here() ? "Nur mit Erlaubnis vom Team" : "Nur, wenn die Regeln es erlauben", Cams::allowed, v -> { if (ip == null) return; if (v) minecraft.setScreen(new CamAllow(this, ip)); else { c.camServers.remove(ip); Cams.stop(); } }, !own && ip != null && !Cams.locked()),
+                    key(Items.TRIPWIRE_HOOK, "Taste für Kameras", "Öffnen und mit der Drohne aufstellen", PvpMod.CAM)))),
             new Group("Freunde", Items.PLAYER_HEAD, "Werte, Chat und Komm her", friendSubs(
                 sub("Verbindung",
                     button(Items.PLAYER_HEAD, "Freunde verwalten", Friends.data().list.size() + (Friends.data().list.size() == 1 ? " Freund" : " Freunde") + ", hinzufügen und auswählen", () -> "Öffnen", () -> minecraft.setScreen(new FriendsScreen(this)), true),
@@ -127,7 +133,7 @@ public class MenuScreen extends Panel {
                 sub("Startbildschirm", toggle(Items.ITEM_FRAME, "Eigener Startbildschirm", "Im Design, mit deinem Skin", () -> c.titleLook, v -> c.titleLook = v, true)),
                 sub("Skin", button(Items.PLAYER_HEAD, "Skin-Editor", "Skin in 3D drehen und bemalen", () -> "Öffnen", () -> minecraft.setScreen(new SkinScreen(this)), minecraft.player != null)),
                 sub("Farbe und Bewegung", new Entry(Kind.COLOR, Items.BRUSH, "Farbe", "Passend oder eigene", null, null, null, null, -1, null, true),
-                    toggle(Items.FEATHER, "Animationen", "Bewegung im Menü", () -> c.anim, v -> c.anim = v, true), toggle(Items.FIREWORK_STAR, "Klick-Animation", "Welle und Funken, in allen Menüs", () -> c.clicks, v -> c.clicks = v, true)),
+                    toggle(Items.FEATHER, "Animationen", "Bewegung im Menü", () -> c.anim, v -> c.anim = v, true), toggle(Items.FIREWORK_STAR, "Klick-Animation", "Nur in den Menüs der Mod", () -> c.clicks, v -> c.clicks = v, true)),
                 sub("Anzeigen",
                     button(Items.ITEM_FRAME, "Verschieben und Größe", "Mit Maus und Mausrad anpassen", () -> "Öffnen", () -> minecraft.setScreen(new LayoutScreen(this)), c.hud || c.friends),
                     button(Items.BARRIER, "Zurücksetzen", "Alle Anzeigen an den alten Platz", () -> "Reset", () -> { c.hudPos = new Layout(0, 0); c.fxPos = new Layout(1, 0); c.friendPos = Config.friendDefault(); }, true)))),
@@ -199,6 +205,8 @@ public class MenuScreen extends Panel {
             toggle(Items.GLOWSTONE, "Durch Wände leuchten", "Aus: nur, was du wirklich siehst", () -> c.chestGlow, v -> c.chestGlow = v, true))); if (Chests.known() > 0) k.add(button(Items.BARRIER, "Kisten vergessen", "Löscht alles Gemerkte von hier", () -> "Löschen", () -> minecraft.setScreen(new SureScreen(this, "Kisten vergessen?", "Ja, vergessen", Chests::forget, "Die gemerkten Kisten von diesem Ort", "werden gelöscht.")), true));
         out.add(2, new Sub("Kisten-Sucher", k)); return out;
     }
+    /** Jede aufgestellte Kamera bekommt einen eigenen Eintrag. */
+    private List<Sub> camSubs(Sub... l) { List<Sub> out = new ArrayList<>(List.of(l)); if (!Cams.allowed() || Cams.list().isEmpty()) return out; List<Entry> e = new ArrayList<>(); for (int i = 0; i < Cams.list().size(); i++) { int k = i; var c = Cams.list().get(i); e.add(button(Items.SPYGLASS, c.name, c.dim.equals(Waypoints.dim()) ? Math.round(c.pos().distanceTo(minecraft.player.position())) + " m entfernt" : Cams.State.DIM.text, () -> "Ansehen", () -> minecraft.setScreen(new CamView(this, k)), true)); } out.add(1, new Sub("Deine Kameras", e)); return out; }
     private List<Sub> friendSubs(Sub... l) {
         List<Sub> out = new ArrayList<>(List.of(l)); List<Entry> c = new ArrayList<>(); load();
         for (var x : Talk.open()) { boolean here = x.e().srv != null && x.e().srv.equals(Friends.serverId()); c.add(button(Items.GOAT_HORN, x.name() + " ruft dich", here ? "Auf deinem Server" : x.e().host, () -> here ? "Zeigen" : "Hin", () -> { Talk.calls.remove(x.code()); if (here) { Share.show(x.name(), x.e()); minecraft.setScreen(null); return; }
@@ -235,7 +243,7 @@ public class MenuScreen extends Panel {
     private static List<Entry> designs() { Item[] ic = {Items.LAPIS_LAZULI, Items.AMETHYST_SHARD, Items.BLAZE_POWDER, Items.ENDER_EYE, Items.SNOWBALL, Items.GOLD_INGOT, Items.EMERALD, Items.NETHER_STAR, Items.BRUSH}; List<Entry> l = new ArrayList<>(); for (int i = 0; i < Look.ALL.length; i++) l.add(new Entry(Kind.DESIGN, ic[i], Look.ALL[i].name(), Look.ALL[i].desc(), null, null, null, null, i, null, true)); l.add(button(Items.BRUSH, "Eigenes Design mischen", "Farben, Bewegung und Musik", () -> "Mischen", () -> { var mc = net.minecraft.client.Minecraft.getInstance(); mc.setScreen(new OwnScreen(mc.screen)); }, true)); return l; }
     private void reload() { groups = build(); layout(); }
     @Override protected void init() {
-        pw = Math.min(420, width - 8); ph = Math.min(290, height - 6); place(); open = Mth.clamp(open, 0, 11);
+        pw = Math.min(420, width - 8); ph = Math.min(290, height - 6); place(); open = Mth.clamp(open, 0, 12);
         search = new EditBox(font, px + 24, py + 30, SIDE - 34, 10, Component.literal("Suchen")); search.setBordered(false); search.setMaxLength(24); search.setValue(query); search.setHint(Component.literal("Suchen …").withColor(0x6B7280));
         search.setResponder(s -> { if (!s.equals(query)) { query = s; target = scroll = 0; layout(); } }); addRenderableWidget(search); reload(); reveal(); side = Math.min(side, sideMax());
     }

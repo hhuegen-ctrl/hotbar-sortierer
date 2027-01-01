@@ -39,7 +39,7 @@ public class PvpMod implements ClientModInitializer {
             while (CAM.consumeClick()) if (mc.screen == null) { if (Marker.drone && Cams.allowed()) { String x = Cams.place(mc, Marker.position(), Marker.yaw(), Marker.pitch()); msg(x == null ? "Kamera " + Cams.list().size() + " von " + Cams.MAX + " aufgestellt" : x); if (x == null) Alerts.sound(net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP, .8f, 1.4f); } else { Marker.stop(); Cams.open(mc); } }
             while (SHOP.consumeClick()) if (mc.screen == null) mc.setScreen(new ShopScreen(null));
             while (PING.consumeClick()) if (mc.screen == null) Share.ping(mc);
-            while (MENU.consumeClick()) if (mc.screen == null) { Marker.stop(); if (!Extras.open().isEmpty() || Talk.open().stream().anyMatch(c -> System.currentTimeMillis() - c.at() < 60_000)) MenuScreen.open = 2; mc.setScreen(new MenuScreen()); }
+            while (MENU.consumeClick()) if (mc.screen == null) { Marker.stop(); if (!Extras.open().isEmpty() || Talk.open().stream().anyMatch(c -> System.currentTimeMillis() - c.at() < 60_000)) MenuScreen.open = 3; mc.setScreen(new MenuScreen()); }
             while (MARK.consumeClick()) if (mc.screen == null) Marker.toggle();
             while (WP.consumeClick()) if (mc.screen == null) { Config c = Config.get(); c.waypoints = !c.waypoints; Config.save(); msg("Waypoints: " + (c.waypoints ? "AN" : "AUS")); }
         });

@@ -6,8 +6,10 @@ import java.util.*;
 final class Clicks {
     private record Click(float x, float y, long t, int seed) {} private static final List<Click> list = new ArrayList<>(); private static int n; static float mx = -999, my = -999;
     static void init() {
-        net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register((mc, s, w, h) -> { net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents.beforeMouseClick(s).register((q, e) -> add((float) e.x(), (float) e.y())); net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.afterRender(s).register((q, g, x, y, t) -> draw(g, x, y)); });
+        net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register((mc, s, w, h) -> { if (!ours(s)) return; net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents.beforeMouseClick(s).register((q, e) -> add((float) e.x(), (float) e.y())); net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.afterRender(s).register((q, g, x, y, t) -> draw(g, x, y)); });
     }
+    /** Nur in den Menüs der Mod und auf ihrem Startbildschirm, nie im Inventar oder in Kisten. */
+    static boolean ours(net.minecraft.client.gui.screens.Screen s) { return s.getClass().getPackageName().equals("de.pvphud") || s instanceof net.minecraft.client.gui.screens.TitleScreen && TitleLook.on(); }
     private static void add(float x, float y) { if (!Config.get().anim || !Config.get().clicks) return; list.add(new Click(x, y, Util.getMillis(), n++)); while (list.size() > 8) list.remove(0); }
     static int active() { return list.size(); }
     static void draw(GuiGraphics g, int x, int y) {
