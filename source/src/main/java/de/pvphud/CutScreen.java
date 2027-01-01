@@ -1,0 +1,25 @@
+package de.pvphud;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.util.Util;
+import java.nio.file.*;
+import java.util.*;
+/** Nach der Aufnahme: aussuchen, was daraus werden soll. */
+class CutScreen extends Panel {
+    final Path file; final Rec.Info info; static final Cut.Opt o = new Cut.Opt(); CutScreen(Screen p, Path f, Rec.Info i) { super(p, "Video machen", 380, 250); file = f; info = i; if (i.marks.isEmpty()) o.mode = 0; }
+    private List<String> songs() { return Songs.list().stream().map(p -> p.getFileName().toString()).toList(); }
+    private void music(int d) { var l = songs(); int n = Cut.TRACKS.size() + 1 + l.size(), c = !o.own.isEmpty() && l.contains(o.own) ? Cut.TRACKS.size() + 1 + l.indexOf(o.own) : o.track < 0 ? 0 : o.track + 1; c = Math.floorMod(c + d, n); o.own = c > Cut.TRACKS.size() ? l.get(c - Cut.TRACKS.size() - 1) : ""; o.track = c >= 1 && c <= Cut.TRACKS.size() ? c - 1 : -1; rebuildWidgets(); }
+    private String song() { return !o.own.isEmpty() ? Songs.nice(o.own) : o.track < 0 ? "Keine Musik" : Cut.TRACKS.get(o.track).name(); }
+    @Override protected void init() {
+        place(); boolean b = Cut.busy(); int w = 116; for (int i = 0; i < 3; i++) { int k = i; var q = new Ui.Button(px + 12 + i * (w + 4), py + 58, w, 20, Cut.MODE[i], () -> { o.mode = k; rebuildWidgets(); }); q.active = !b && (k == 0 || !info.marks.isEmpty()); addRenderableWidget(o.mode == i ? q.accent() : q); }
+        int y = py + 112; addRenderableWidget(new Ui.Button(px + 76, y, 20, 18, "<", () -> music(-1))); addRenderableWidget(new Ui.Button(px + 99, y, 170, 18, font.plainSubstrByWidth(song(), 162), () -> music(1))); addRenderableWidget(new Ui.Button(px + 272, y, 20, 18, ">", () -> music(1)));
+        vol(px + 76, y + 22, () -> o.music, v -> o.music = v); vol(px + 264, y + 22, () -> o.game, v -> o.game = v); var s = new Ui.Toggle(px + 8, y + 44, 180, "Zeitlupe beim Kill", 0, () -> o.slow, v -> o.slow = v); s.active = o.mode > 0; addRenderableWidget(s); var t = new Ui.Toggle(px + 190, y + 44, 180, "Schnitt im Takt", 0, () -> o.beat, v -> o.beat = v); t.active = o.mode > 0 && o.track >= 0 && o.own.isEmpty(); addRenderableWidget(t);
+        int z = py + ph - 28; if (b) addRenderableWidget(new Ui.Button(px + 12, z, 120, 18, "Abbrechen", Cut::stop).danger()); else addRenderableWidget(new Ui.Button(px + 12, z, 120, 18, "Video machen", () -> { Cut.go(file, info, o); rebuildWidgets(); }).accent()); var v = new Ui.Button(px + 136, z, 70, 18, "Ansehen", () -> { if (Cut.result != null) Util.getPlatform().openPath(Cut.result); }); v.active = !b && Cut.result != null; addRenderableWidget(v); addRenderableWidget(new Ui.Button(px + 210, z, 70, 18, "Ordner", () -> Util.getPlatform().openPath(Rec.dir()))); addRenderableWidget(new Ui.Button(px + pw - 92, z, 80, 18, "Zurück", this::onClose)); was = b;
+    }
+    private boolean was; private void vol(int x, int y, java.util.function.IntSupplier g, java.util.function.IntConsumer s) { addRenderableWidget(new Ui.Button(x, y, 18, 16, "–", () -> { s.accept(Math.max(0, g.getAsInt() - 10)); rebuildWidgets(); })); addRenderableWidget(new Ui.Button(x + 21, y, 46, 16, g.getAsInt() + " %", () -> {})); addRenderableWidget(new Ui.Button(x + 70, y, 18, 16, "+", () -> { s.accept(Math.min(150, g.getAsInt() + 10)); rebuildWidgets(); })); }
+    @Override void paint(GuiGraphics g, int mx, int my, float t) {
+        super.paint(g, mx, my, t); if (was != Cut.busy()) { rebuildWidgets(); } Map<String, Integer> n = new LinkedHashMap<>(); for (Rec.Mark m : info.marks) n.merge(m.kind().title, 1, Integer::sum); StringBuilder s = new StringBuilder(Rec.len(info.sec)); n.forEach((k, v) -> s.append("  •  ").append(v).append("x ").append(k)); g.drawString(font, font.plainSubstrByWidth(s.toString(), pw - 24), px + 12, py + 30, Draw.TEXT, false); g.drawString(font, "Was soll daraus werden?", px + 12, py + 45, Draw.MUTED, false);
+        double len = Cut.pieces(info, o).stream().mapToDouble(Cut.Piece::len).sum(); String d = o.mode == 0 ? "Das ganze Video, nichts geschnitten" : info.marks.isEmpty() ? "Dafür gab es keine besonderen Stellen" : (o.mode == 1 ? "Kills, Totems und knappe Momente, " : "Hochkant für Shorts und TikTok, ") + "etwa " + Rec.len(len); g.drawString(font, d, px + 12, py + 84, Draw.ACCENT, false); g.drawString(font, "Musik", px + 12, py + 117, Draw.SOFT, false); g.drawString(font, "Laut", px + 12, py + 138, Draw.SOFT, false); g.drawString(font, "Spiel-Ton", px + 200, py + 138, Draw.SOFT, false); g.drawString(font, o.own.isEmpty() ? "Von mir gemacht, darfst du überall benutzen" : "Eigenes Lied: Achte auf die Rechte", px + 12, py + 177, o.own.isEmpty() ? Draw.MUTED : 0xFFFFB74D, false);
+        if (Cut.busy()) { Draw.round(g, px + 12, py + 194, pw - 24, 12, 0x30FFFFFF); Draw.grad(g, px + 12, py + 194, Math.max(6, (pw - 24) * Cut.percent / 100), 12, Draw.ACCENT, Draw.ACCENT2); } g.drawString(font, font.plainSubstrByWidth(Cut.last + (Cut.busy() ? " … " + Cut.percent + " %" : ""), pw - 24), px + 12, py + 209, Cut.result != null && !Cut.busy() ? Draw.GOOD : Draw.SOFT, false);
+    }
+}

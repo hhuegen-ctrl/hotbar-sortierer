@@ -21,6 +21,7 @@ final class Tones {
     static String name(On o) { return o == On.FRIEND && pick(o) == 0 ? "AUS" : pick(o) == OWN && own(o) == null ? "Datei fehlt" : NAMES[pick(o)]; }
     /** true, wenn ein eigener Ton statt dem normalen läuft. */
     static boolean play(On o) {
+        if (o == On.KILL) Rec.mark(Rec.Kind.KILL);
         int n = pick(o); if (n == 0) return false; Path p = n == OWN ? own(o) : null; if (n == OWN && p == null) return false; var sm = Minecraft.getInstance().getSoundManager(); Tone old = playing.get(o); if (old != null) old.end();
         Tone t = new Tone(p == null ? event(n).location() : PvpMod.id("musik.eigene"), p, Config.get().toneVolume / 100f); playing.put(o, t); sm.play(t); played++; return true;
     }

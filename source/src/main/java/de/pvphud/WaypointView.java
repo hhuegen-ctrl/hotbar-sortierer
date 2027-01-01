@@ -65,7 +65,7 @@ public final class WaypointView {
         int x = (int) Math.round((s.x + 1) / 2 * W), y = (int) Math.round((1 - s.y) / 2 * H);
         ls.add(new Label(w, d, x, y, Math.abs(x - W / 2) < 45 && Math.abs(y - H / 2) < 28));
     }
-    private static String distText(Label l) { return (l.d < 1000 ? Math.round(l.d) + " m" : String.format(Locale.GERMANY, "%.1f km", l.d / 1000)) + l.w.extra; }
+    private static String distText(Label l) { return Rec.mask(l.d < 1000 ? Math.round(l.d) + " m" : String.format(Locale.GERMANY, "%.1f km", l.d / 1000)) + l.w.extra; }
     private static List<String> note(Font f, Label l) {
         List<String> r = new ArrayList<>(); if (!l.focus) return r;
         String rest = l.w.note.strip();

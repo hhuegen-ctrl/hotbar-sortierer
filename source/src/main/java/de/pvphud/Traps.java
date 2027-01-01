@@ -1,0 +1,20 @@
+package de.pvphud;
+import net.minecraft.world.level.block.state.BlockState;
+import java.util.*;
+/** Fertige Baupläne. Jede Ebene von unten nach oben, jede Zeile von Norden nach Süden. */
+final class Traps {
+    private static final Map<Character, String> K = new HashMap<>(); static { Object[] a = {'.', "air", 's', "stone", 'T', "tnt", 'p', "stone_pressure_plate", 'b', "stone_bricks", 'w', "redstone_wire", 'o', "obsidian", 'd', "deepslate_bricks", 'U', "dispenser[facing=up]", 'E', "dispenser[facing=east]", 'W', "dispenser[facing=west]", 'N', "dispenser[facing=north]", 'S', "dispenser[facing=south]", 'i', "iron_trapdoor[half=top,facing=north]", '^', "pointed_dripstone[vertical_direction=up,thickness=tip]", 'c', "trapped_chest[facing=north]", 'h', "tripwire_hook[facing=east,attached=true]", 'H', "tripwire_hook[facing=west,attached=true]", '-', "tripwire[attached=true]", 'e', "ender_chest[facing=north]", 'a', "respawn_anchor", 'l', "sea_lantern", 'D', "iron_door[half=lower,facing=south]", 'O', "iron_door[half=upper,facing=south]", 'B', "stone_button[face=wall,facing=south]", 'n', "stone_button[face=wall,facing=north]", 'P', "sticky_piston[facing=up]", 'g', "grass_block", 'm', "magma_block", 'C', "cobweb", '~', "water", 'q', "slime_block", 't', "hopper[facing=down]", 'k', "chest[facing=north]", 'L', "ladder[facing=south]"}; for (int i = 0; i < a.length; i += 2) K.put((Character) a[i], "minecraft:" + a[i + 1]); }
+    private static Plan.Bp make(String n, String info, String... y) { String[][] l = new String[y.length][]; for (int i = 0; i < y.length; i++) l[i] = y[i].split("/"); int w = l[0][0].length(), d = l[0].length, h = y.length; BlockState[] b = new BlockState[w * h * d]; Map<Character, BlockState> m = new HashMap<>(); for (int q = 0, i = 0; q < h; q++) for (int z = 0; z < d; z++) for (int x = 0; x < w; x++) b[i++] = m.computeIfAbsent(l[q][z].charAt(x), c -> Plan.parse(K.get(c))); return new Plan.Bp(n, info, w, h, d, b); }
+    private static List<Plan.Bp> all;
+    static List<Plan.Bp> all() { if (all == null) all = List.of(
+        make("TNT-Falle", "Druckplatte auslösen, kurz danach knallt es. Der Boden muss nicht aus Stein sein.", "TTT/TTT/TTT", "sss/sss/sss", ".../.p./..."),
+        make("Große TNT-Falle", "Drei Platten, zwei Schichten TNT. Viel Abstand halten!", "TTTTT/TTTTT/TTTTT/TTTTT/TTTTT", "TTTTT/TTTTT/TTTTT/TTTTT/TTTTT", "sssss/sssss/sssss/sssss/sssss", "...../.p.p./..p../...../....."),
+        make("TNT-Truhe", "Wer die Truhe öffnet, zündet das TNT darunter. Leg etwas Schönes hinein.", "TTT/TTT/TTT", "sss/sss/sss", ".../.c./..."),
+        make("Lava-Falle", "In jeden der vier Werfer kommt ein Lavaeimer. Platte rein: Lava ringsum.", "sss/sss/sss", "sUs/UsU/sUs", ".../.p./..."),
+        make("Pfeil-Gang", "Werfer mit Pfeilen füllen. Wer in der Mitte auf die Platte tritt, wird von beiden Seiten getroffen.", "sssssss/sssssss/sssssss", "b.....b/Ew.p.wW/b.....b".replace("Ew.p.wW", "EwwpwwW"), "b.....b/b.....b/b.....b", "bbbbbbb/bbbbbbb/bbbbbbb"),
+        make("Tropfstein-Grube", "Platte in der Mitte öffnet die Eisen-Falltüren ringsum. Unten warten spitze Steine.", "ddddd/ddddd/ddddd/ddddd/ddddd", "ddddd/d^^^d/d^d^d/d^^^d/ddddd", "ddddd/d...d/d.d.d/d...d/ddddd", "ddddd/d...d/d.d.d/d...d/ddddd", "ddddd/d...d/d.d.d/d...d/ddddd", "ddddd/d...d/d.d.d/d...d/ddddd", "ddddd/d...d/d.d.d/d...d/ddddd", "ddddd/dsisd/disid/dsisd/ddddd", "...../...../..p../...../....."),
+        make("Stolperdraht-Falle", "Ein dünner Faden quer im Gang. Wer durchläuft, zündet das TNT.", "TTTTT/TTTTT/TTTTT", "sssss/TsssT/sssss", "b...b/bh-Hb/b...b", "b...b/b...b/b...b", "bbbbb/bbbbb/bbbbb"),
+        make("Crystal-Bunker", "Obsidian hält Crystals aus. Drinnen Ender-Truhe, Anchor und Licht, Tür mit Knopf.", "ooooo/ooooo/ooooo/ooooo/ooooo/.....", "ooooo/oe.ao/o...o/o...o/ooDoo/.....", "ooooo/o...o/o...o/on..o/ooOoo/.B...", "ooooo/o...o/o...o/o...o/ooooo/.....", "ooooo/ooooo/ooloo/ooooo/ooooo/....."),
+        make("Fall-Turm", "Oben springen, unten landet man weich im Wasser. Gut zum Üben mit dem Mace.", "bbbbb/bbbbb/bbbbb/bbbbb/bbbbb", "bbbbb/b~~~b/b~~~b/b~~~b/bbbbb"));
+        return all; }
+}

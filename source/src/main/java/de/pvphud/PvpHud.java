@@ -150,7 +150,7 @@ public final class PvpHud {
         int width(Font f) { return part(f, null, "X", a, 0, 0) + part(f, null, "Y", b, 0, 0) + part(f, null, "Z", c, 0, 0) - 7; }
         void draw(GuiGraphics g, Font f, int x, int y) { x += part(f, g, "X", a, x, y); x += part(f, g, "Y", b, x, y); part(f, g, "Z", c, x, y); }
         private static int part(Font f, GuiGraphics g, String n, int v, int x, int y) {
-            int w = f.width(n) + 3; String s = String.valueOf(v);
+            int w = f.width(n) + 3; String s = Rec.mask(String.valueOf(v));
             if (g != null) { g.drawString(f, n, x, y, Draw.ACCENT, true); g.drawString(f, s, x + w, y, Draw.TEXT, true); }
             return w + f.width(s) + 7;
         }

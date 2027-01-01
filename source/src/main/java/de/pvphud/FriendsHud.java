@@ -25,10 +25,10 @@ final class FriendsHud {
         int x = W - 5 - f.width(hp); g.drawString(f, hp, x, y + 4, s.abs > 0 ? 0xFFFFD54F : col, true); g.blitSprite(RenderPipelines.GUI_TEXTURED, Identifier.withDefaultNamespace("hud/heart/full"), x - 11, y + 3, 9, 9);
         String where = null; boolean same = Friends.sameServer(s);
         if (!same) where = "woanders"; else if (!Objects.equals(s.dim, Waypoints.dim())) where = switch (s.dim == null ? "" : s.dim) { case "minecraft:overworld" -> "Oberwelt"; case "minecraft:the_nether" -> "Nether"; case "minecraft:the_end" -> "End"; default -> "andere Welt"; }; else if (s.pos != null) where = Math.round(Math.sqrt(mc.player.distanceToSqr(s.pos[0] + .5, s.pos[1], s.pos[2] + .5))) + " m";
-        int from = 5 + f.width(s.n) + 5; if (where != null && from + f.width(where) < x - 13) g.drawString(f, where, from, y + 4, Draw.MUTED, true);
+        int from = 5 + f.width(s.n) + 5; where = Rec.mask(where == null ? "" : where); if (!where.isEmpty() && from + f.width(where) < x - 13) g.drawString(f, where, from, y + 4, Draw.MUTED, true);
         g.fill(5, y + 14, W - 5, y + 15, 0x40FFFFFF); g.fill(5, y + 14, 5 + Math.round((W - 10) * Math.min(1, r)), y + 15, col);
         String[] n = {"X", "Y", "Z"}; if (s.pos == null) g.drawString(f, "Koordinaten aus", 5, y + 18, 0xFF6B7280, true);
-        else { int cx = 5; for (int i = 0; i < 3; i++) { g.drawString(f, n[i], cx, y + 18, Draw.ACCENT, true); cx += f.width(n[i]) + 2; String v = String.valueOf(s.pos[i]); g.drawString(f, v, cx, y + 18, Draw.TEXT, true); cx += f.width(v) + 5; } }
+        else { int cx = 5; for (int i = 0; i < 3; i++) { g.drawString(f, n[i], cx, y + 18, Draw.ACCENT, true); cx += f.width(n[i]) + 2; String v = Rec.mask(String.valueOf(s.pos[i])); g.drawString(f, v, cx, y + 18, Draw.TEXT, true); cx += f.width(v) + 5; } }
         for (int i = 0; i < 4; i++) item(g, f, s.a[i], 5 + i * 22, y + 28); item(g, f, s.m, 95, y + 28); item(g, f, s.o, 118, y + 28);
         Config c = Config.get(); if (c.friendApples && s.v >= 2) { if (APPLE == null) { APPLE = new ItemStack(Items.GOLDEN_APPLE); EAPPLE = new ItemStack(Items.ENCHANTED_GOLDEN_APPLE); } g.renderItem(APPLE, 144, y + 27); Draw.center(g, f, "×" + s.ga, 152, y + 43, s.ga == 0 ? 0xFFFF5C5C : 0xFFFFD54F); }
         if (c.friendFx && s.fx != null) for (int i = 0; i < s.fx.length; i++) {

@@ -36,7 +36,7 @@ public class MenuScreen extends Panel {
     static ItemStack stack(Item i) { return STACKS.computeIfAbsent(i, ItemStack::new); }
     private List<Group> build() {
         Config c = Config.get(); var trash = Perf.old(); var saved = Perf.backups(); boolean own = minecraft.hasSingleplayerServer(); String ip = Waypoints.serverIp();
-        return List.of(
+        return List.<Group>of(
             new Group("PvP-Anzeige", Items.DIAMOND_SWORD, "Alles Wichtige im Kampf auf einen Blick", List.of(
                 sub("Leben",
                     toggle(Items.DIAMOND_SWORD, "PvP-Anzeige", "Oben links und das große Herz", () -> c.hud, v -> { c.hud = v; reload(); }, true),
@@ -256,9 +256,34 @@ public class MenuScreen extends Panel {
                 sub("Screenshots",
                     button(Items.PAINTING, "Screenshots ansehen", "Alle Bilder, neueste zuerst", () -> "Ansehen", () -> minecraft.setScreen(new ShotScreen(this)), true),
                     button(Items.CHEST, "Ordner öffnen", "Zum Verschicken oder Kopieren", () -> "Öffnen", () -> { try { java.nio.file.Files.createDirectories(Shots.dir()); } catch (java.io.IOException ignored) {} Util.getPlatform().openPath(Shots.dir()); }, true)))),
+            new Group("Aufnahme", Items.SPYGLASS, Rec.on ? "Läuft seit " + Rec.clock() : "Filmen, schneiden, hochladen", List.of(
+                sub("Aufnehmen",
+                    button(Items.RED_CONCRETE, Rec.on ? "Aufnahme beenden" : "Aufnahme starten", Rec.on ? "Danach kannst du gleich schneiden" : "Im Spiel geht es mit Taste " + PvpMod.name(PvpMod.REC), () -> Rec.on ? "Beenden" : "Starten", () -> { boolean was = Rec.on; if (!was) minecraft.setScreen(null); Rec.toggle(); if (was) reload(); }, minecraft.level != null),
+                    button(Items.NETHER_STAR, "Stelle merken", "Taste " + PvpMod.name(PvpMod.RECMARK) + ": kommt ins Video", () -> "Merken", () -> Rec.mark(Rec.Kind.MERKEN), Rec.on)),
+                sub("Videos",
+                    button(Items.PAINTING, "Aufnahmen schneiden", "Alles, beste Stellen oder Kurzvideo", () -> "Öffnen", () -> minecraft.setScreen(new RecScreen(this, false)), true),
+                    button(Items.ITEM_FRAME, "Fertige Videos", "Mit Musik, als MP4", () -> "Öffnen", () -> minecraft.setScreen(new RecScreen(this, true)), true)),
+                sub("Datenschutz",
+                    toggle(Items.COMPASS, "Zahlen verdrehen", "Koordinaten sind im Video falsch", () -> c.recMask, v -> c.recMask = v, true),
+                    toggle(Items.OAK_SIGN, "Chat verstecken", "Solange du aufnimmst", () -> c.recChat, v -> c.recChat = v, true),
+                    toggle(Items.GOLDEN_APPLE, "Anzeigen mitfilmen", "Aus: nur die Welt, ohne Herzen und Hotbar", () -> c.recHud, v -> c.recHud = v, !Rec.on)),
+                sub("Qualität",
+                    button(Items.DIAMOND, "Größe", "Mehr braucht mehr Leistung", () -> new String[]{"720p", "1080p", "BILDSCHIRM"}[c.recSize], () -> c.recSize = (c.recSize + 1) % 3, !Rec.on),
+                    button(Items.FEATHER, "Bilder pro Sekunde", "60 ist schön flüssig", () -> c.recFps + "", () -> c.recFps = c.recFps == 60 ? 30 : 60, !Rec.on),
+                    button(Items.HOPPER, "FFmpeg", "Das Programm, das Videos baut: " + Ff.status(), () -> Ff.path() != null ? "OK" : "Laden", () -> { Ff.install(null); reload(); }, Ff.path() == null)))),
+            new Group("Baupläne", Items.LECTERN, Plan.locked() ? "Auf HugoSMP gesperrt" : "Fallen und eigene Bauten nachbauen", List.of(
+                sub("Pläne",
+                    button(Items.TNT, "Fertige Fallen", Traps.all().size() + " Stück, alle getestet", () -> "Ansehen", () -> { PlanList.own = false; minecraft.setScreen(new PlanList(this)); }, true),
+                    button(Items.BOOKSHELF, "Meine Pläne", Plan.files().size() + " gespeichert, auch .litematic", () -> "Öffnen", () -> { PlanList.own = true; minecraft.setScreen(new PlanList(this)); }, true),
+                    button(Items.WRITABLE_BOOK, "Neuen Plan aufnehmen", "Zwei Ecken markieren mit Taste " + PvpMod.name(PvpMod.PLAN), () -> "Start", Plan::select, minecraft.level != null && !Plan.locked())),
+                sub("Gerade aufgestellt",
+                    button(Items.LECTERN, Plan.cur == null ? "Kein Plan aufgestellt" : Plan.cur.name(), Plan.cur == null ? "Such dir oben einen aus" : Plan.done() + " von " + Plan.total() + " Blöcken, Taste " + PvpMod.name(PvpMod.PLAN), () -> "Ändern", () -> minecraft.setScreen(new PlanScreen(this)), Plan.cur != null)),
+                sub("Orbital-Kanone",
+                    button(Items.FISHING_ROD, "Nuke Shot nehmen", own ? "Macht einen riesigen Krater!" : "Nur in deinen eigenen Welten", () -> "Nehmen", () -> rod(true), own && minecraft.player != null),
+                    button(Items.FISHING_ROD, "Stab Shot nehmen", own ? "Loch bis zum Bedrock" : "Nur in deinen eigenen Welten", () -> "Nehmen", () -> rod(false), own && minecraft.player != null)))),
             new Group("Tasten", Items.TRIPWIRE_HOOK, "Klicke und drücke dann die neue Taste", List.of(
                 sub("Tasten",
-                    key(Items.BOOK, "Menü öffnen", "Dieses Menü", PvpMod.MENU), key(Items.ELYTRA, "Drohne / Markieren", "Starten und beenden", PvpMod.MARK), key(Items.COMPASS, "Waypoints ein/aus", "Schnell alle verstecken", PvpMod.WP), key(Items.GLOWSTONE_DUST, "Zeichen setzen", "Zeigt Freunden eine Stelle", PvpMod.PING), key(Items.CHEST, "Kisten-Sucher", "Item in der Hand suchen", PvpMod.CHEST), key(Items.GOLD_INGOT, "Einkaufsliste", "Schnell öffnen", PvpMod.SHOP), key(Items.ENDER_EYE, "Kameras", "Alle Kameras ansehen", PvpMod.CAM), key(Items.FILLED_MAP, "Minimap", "Ein- und ausschalten", PvpMod.MAP), key(Items.STICK, "Maßband", "Punkte setzen", PvpMod.RULE)))),
+                    key(Items.BOOK, "Menü öffnen", "Dieses Menü", PvpMod.MENU), key(Items.ELYTRA, "Drohne / Markieren", "Starten und beenden", PvpMod.MARK), key(Items.COMPASS, "Waypoints ein/aus", "Schnell alle verstecken", PvpMod.WP), key(Items.GLOWSTONE_DUST, "Zeichen setzen", "Zeigt Freunden eine Stelle", PvpMod.PING), key(Items.CHEST, "Kisten-Sucher", "Item in der Hand suchen", PvpMod.CHEST), key(Items.GOLD_INGOT, "Einkaufsliste", "Schnell öffnen", PvpMod.SHOP), key(Items.ENDER_EYE, "Kameras", "Alle Kameras ansehen", PvpMod.CAM), key(Items.FILLED_MAP, "Minimap", "Ein- und ausschalten", PvpMod.MAP), key(Items.STICK, "Maßband", "Punkte setzen", PvpMod.RULE), key(Items.CLOCK, "Schnell-Rad", "8 Knöpfe", PvpMod.WHEEL), key(Items.RED_CONCRETE, "Aufnahme", "Starten und beenden", PvpMod.REC), key(Items.NETHER_STAR, "Stelle merken", "Für dein Video", PvpMod.RECMARK), key(Items.LECTERN, "Bauplan", "Aufstellen und ändern", PvpMod.PLAN)))),
             new Group("Praktisch", Items.CRAFTING_TABLE, "Einkaufen, Notizen und Wecker", List.of(
                 sub("Einkaufen", button(Items.GOLD_INGOT, "Einkaufsliste", Shop.data().plans.isEmpty() ? "Für Farmen und Projekte" : Shop.data().plans.size() + (Shop.data().plans.size() == 1 ? " Liste" : " Listen") + ", Taste " + PvpMod.name(PvpMod.SHOP), () -> "Öffnen", () -> minecraft.setScreen(new ShopScreen(this)), true)),
                 sub("Merken", button(Items.WRITABLE_BOOK, "Notizblock", Notes.lines() == 0 ? "Für jeden Server getrennt" : Notes.lines() + (Notes.lines() == 1 ? " Zeile" : " Zeilen") + " aufgeschrieben", () -> "Öffnen", () -> minecraft.setScreen(new Notes(this)), minecraft.level != null),
@@ -526,4 +551,6 @@ public class MenuScreen extends Panel {
         if (PvpMod.MENU.matches(e)) { onClose(); return true; } return super.keyPressed(e);
     }
     @Override public void onClose() { query = ""; super.onClose(); }
+    /** In einer Überlebenswelt erst nachfragen. */
+    private void rod(boolean nuke) { if (minecraft.player.isCreative()) Arena.give(nuke); else minecraft.setScreen(new SureScreen(this, "Kanone nehmen?", "Ja, nehmen", () -> Arena.give(nuke), "Sie sprengt echte Löcher in deine Welt.", "Das lässt sich nicht rückgängig machen!")); }
 }
