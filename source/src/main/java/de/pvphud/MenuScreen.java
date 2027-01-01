@@ -96,7 +96,7 @@ public class MenuScreen extends Panel {
                 sub("Eigene Lieder",
                     button(Items.CHEST, "Musik-Ordner", Songs.list().isEmpty() ? "MP3, OGG oder WAV hineinlegen" : Songs.list().size() + (Songs.list().size() == 1 ? " Lied" : " Lieder") + " gefunden", () -> "Öffnen", () -> { Songs.refresh(); Songs.list(); Util.getPlatform().openPath(Songs.DIR); }, true),
                     button(Items.ARROW, "Nächstes Lied", c.music == Music.OWN ? Songs.list().isEmpty() ? "Der Ordner ist leer" : Songs.nice(Songs.current()) : "Stell oben das Stück auf „Eigene“", () -> "Weiter", () -> { Music.skip(); reload(); }, c.music == Music.OWN && !Songs.list().isEmpty())),
-                sub("Bei einem Angriff", toggle(Items.SHIELD, "Leiser bei Angriff", "10 %, wenn dich ein Spieler trifft", () -> c.duck, v -> c.duck = v, true)),
+                sub("Im Kampf", toggle(Items.SHIELD, "Leiser im Kampf", "10 %, wenn du triffst oder getroffen wirst", () -> c.duck, v -> c.duck = v, true)),
                 sub("Spotify und Amazon Music",
                     toggle(Items.JUKEBOX, "Verbinden", "Media", () -> c.media, v -> { c.media = v; Media.retry(); reload(); }, Media.windows()),
                     button(Items.NOTE_BLOCK, "Pause / Weiter", "Spotify oder Amazon Music", () -> Media.playing() ? "Pause" : "Weiter", () -> Media.send("pause"), Media.on()),

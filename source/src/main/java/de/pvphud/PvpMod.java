@@ -26,7 +26,8 @@ public class PvpMod implements ClientModInitializer {
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STARTED.register(mc -> { Boost.apply(Config.get().boost); Friends.refresh(); Update.check(false); });
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> { Friends.bye(); Media.stop(); Playtime.save(); Update.stopping(); });
         HudElementRegistry.replaceElement(VanillaHudElements.STATUS_EFFECTS, old -> (g, t) -> { if (Effects.active()) Effects.render(g); else old.render(g, t); });
-        net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((p, w, h, e, r) -> { if (w.isClientSide() && e instanceof net.minecraft.world.entity.player.Player o) Fight.hitOther(o); return net.minecraft.world.InteractionResult.PASS; });
+        net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.register((p, w, h, r) -> { if (w.isClientSide() && w.getBlockState(r.getBlockPos()).is(net.minecraft.world.level.block.Blocks.RESPAWN_ANCHOR)) Fight.boom(); return net.minecraft.world.InteractionResult.PASS; });
+        net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((p, w, h, e, r) -> { if (w.isClientSide() && e instanceof net.minecraft.world.entity.player.Player o) Fight.hitOther(o); if (w.isClientSide() && e instanceof net.minecraft.world.entity.boss.enderdragon.EndCrystal) Fight.boom(); return net.minecraft.world.InteractionResult.PASS; });
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(Finder::serverTick);
         net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.GAME.register((m, overlay) -> { if (!overlay) Fight.said(m.getString(), false); });
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
