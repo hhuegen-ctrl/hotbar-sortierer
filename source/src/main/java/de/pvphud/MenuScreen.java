@@ -55,14 +55,9 @@ public class MenuScreen extends Panel {
                     button(Items.JUKEBOX, "Lautstärke der Töne", "Nur für diese drei", () -> c.toneVolume + " %", () -> { c.toneVolume = c.toneVolume >= 100 ? 20 : c.toneVolume / 20 * 20 + 20; for (var o : Tones.On.values()) if (Tones.play(o)) break; }, true),
                     button(Items.CHEST, "Eigene Töne", "treffer, kill oder totem als MP3", () -> "Ordner", Tones::folder, true)),
                 sub("Größe in der Hand", size(Items.NETHERITE_SWORD, 0), size(Items.SHIELD, 1), size(Items.TOTEM_OF_UNDYING, 2), size(Items.ENDER_PEARL, 3)),
-                sub("Duelle", button(Items.WRITABLE_BOOK, "Duell-Tagebuch", Duels.list().isEmpty() ? "Siege und Niederlagen eintragen" : Duels.total().win() + " Siege, " + Duels.total().loss() + " verloren", () -> "Öffnen", () -> minecraft.setScreen(new DuelScreen(this)), true),
-                    toggle(Items.PLAYER_HEAD, "Automatisch eintragen", "Wer noch steht, hat gewonnen", () -> c.duelAuto, v -> c.duelAuto = v, true)),
-                sub("Können",
-                    button(Rank.now().icon, "Dein Rang: " + Rank.now().title, Rank.points() + " Punkte", () -> "Ansehen", () -> minecraft.setScreen(new Rank(this)), true),
-                    toggle(Items.BLAZE_POWDER, "Combo-Zähler", c.comboBest > 1 ? "Beste Combo: " + c.comboBest : "Treffer hintereinander", () -> c.combo, v -> c.combo = v, true),
-                    button(Items.STONE_BUTTON, "Klick-Test", c.cpsBest > 0 ? "Rekord: " + ClickTest.nice(c.cpsBest) + " pro Sekunde" : "Wie schnell klickst du?", () -> "Start", () -> minecraft.setScreen(new ClickTest(this)), true)),
                 sub("Warnungen",
                     toggle(Items.TOTEM_OF_UNDYING, "Totem-Warnung", "Wenn Totems fehlen oder ausgehen", () -> c.totemWarn, v -> c.totemWarn = v, true),
+                    toggle(Items.NETHERITE_CHESTPLATE, "Bessere Rüstung dabei", "Wenn sie nur im Inventar liegt", () -> c.armorHint, v -> c.armorHint = v, true),
                     toggle(Items.ANVIL, "Haltbarkeits-Warnung", "Meldet, wenn etwas unter 10 % fällt", () -> c.warn, v -> c.warn = v, true),
                     toggle(Items.BELL, "Effekt läuft ab", "Ton 10 Sekunden vorher", () -> c.effectSound, v -> c.effectSound = v, true)),
                 sub("Infos",
@@ -70,16 +65,44 @@ public class MenuScreen extends Panel {
                     toggle(Items.SPYGLASS, "FPS", "Bilder pro Sekunde", () -> c.fps, v -> c.fps = v, c.hud),
                     toggle(Items.ENDER_PEARL, "Ping", "Verbindung zum Server in ms", () -> c.ping, v -> c.ping = v, c.hud),
                     toggle(Items.ARROW, "Blickrichtung", "Norden, Osten, Süden oder Westen", () -> c.facing, v -> c.facing = v, c.hud),
+                    toggle(Items.DAYLIGHT_DETECTOR, "Minecraft-Uhrzeit", "Und wie lange es noch hell ist", () -> c.mcClock, v -> c.mcClock = v, c.hud),
                     toggle(Items.CLOCK, "Uhrzeit", "Die echte Uhrzeit", () -> c.clock, v -> c.clock = v, c.hud)),
                 sub("Spielzeit",
                     toggle(Items.CLOCK, "Spielzeit anzeigen", "Heute schon " + Playtime.nice(), () -> c.playtime, v -> c.playtime = v, c.hud),
                     button(Items.CAKE, "Pausen-Erinnerung", "Nie mitten im Kampf", () -> c.breakMin == 0 ? "AUS" : "alle " + c.breakMin + " Min", () -> { int[] m = {0, 30, 45, 60, 90, 120}; int n = 0; while (n < m.length - 1 && m[n] < c.breakMin) n++; c.breakMin = m[(n + 1) % m.length]; Playtime.data().since = 0; }, true)))),
+            new Group("Kampf und Training", Items.NETHERITE_AXE, "Arena, Übungen und dein Tagebuch", List.of(
+                sub("Trainings-Arena",
+                    button(Items.NETHERITE_SWORD, "Kampf aussuchen", "Bots, Armeen oder Wellen", () -> "Öffnen", () -> minecraft.setScreen(new ArenaScreen(this)), true),
+                    play(Items.IRON_SWORD, "Gegen 10 Bots", "Du allein, sie in Diamant", new Arena.Setup(Arena.Mode.BOTS, 10, 0, 1, 2)), play(Items.DIAMOND_SWORD, "Gegen 100 Bots", "Schaffst du alle?", new Arena.Setup(Arena.Mode.BOTS, 100, 0, 0, 2)),
+                    play(Items.SHIELD, "Armee 50 gegen 50", "Blau ist dein Team", new Arena.Setup(Arena.Mode.ARMEE, 50, 50, 1, 2)), play(Items.GOAT_HORN, "Wellen", "Rekord: " + Training.best(Arena.Mode.WELLEN), new Arena.Setup(Arena.Mode.WELLEN, 0, 0, 1, 0)),
+                    button(Items.OAK_DOOR, "Arena verlassen", "Zurück zum Startbildschirm", () -> "Verlassen", Arena::leave, Arena.here())),
+                sub("Übungen", ex(Items.ARMOR_STAND, Arena.Mode.ZIEL), ex(Items.ENDER_PEARL, Arena.Mode.PERLEN), ex(Items.BOW, Arena.Mode.BOGEN), ex(Items.SHIELD, Arena.Mode.SCHILD), ex(Items.END_CRYSTAL, Arena.Mode.CRYSTAL), play(Items.BLAZE_POWDER, "Aufwärmen", "Bogen, Schild und Nahkampf am Stück", new Arena.Setup(Arena.Mode.WARM))),
+                sub("Vor dem Duell",
+                    button(Items.LIME_DYE, "Checkliste", "Hast du alles dabei?", () -> "Prüfen", () -> minecraft.setScreen(new Ready(this)), true),
+                    button(Items.CHEST, "Kit-Bild", "So soll dein Inventar aussehen", () -> "Öffnen", () -> minecraft.setScreen(new Kits(this)), minecraft.player != null),
+                    button(Items.WRITABLE_BOOK, "Lieblings-Taktiken", Tactics.data().list.isEmpty() ? "Aufschreiben, mit Bild" : Tactics.data().list.size() + " aufgeschrieben", () -> "Öffnen", () -> minecraft.setScreen(new Tactics(this)), true)),
+                sub("Duelle", button(Items.WRITABLE_BOOK, "Duell-Tagebuch", Duels.list().isEmpty() ? "Siege und Niederlagen eintragen" : Duels.total().win() + " Siege, " + Duels.total().loss() + " verloren", () -> "Öffnen", () -> minecraft.setScreen(new DuelScreen(this)), true),
+                    toggle(Items.PLAYER_HEAD, "Automatisch eintragen", "Wer noch steht, hat gewonnen", () -> c.duelAuto, v -> c.duelAuto = v, true),
+                    button(Items.CLOCK, "Kampf-Berichte", "Dauer, Treffer und Äpfel", () -> "Ansehen", () -> minecraft.setScreen(new Report(this)), true),
+                    button(Items.PLAYER_HEAD, "Notizen zu Gegnern", "Steht im Chat, wenn ihr kämpft", () -> "Öffnen", () -> minecraft.setScreen(new Foes(this, false)), true),
+                    toggle(Items.PAPER, "Notiz beim Kampf zeigen", "Nur du siehst sie", () -> c.foeNotes, v -> c.foeNotes = v, true),
+                    button(Items.CROSSBOW, "Revanche-Liste", Foes.revenge().isEmpty() ? "Keine offene Rechnung" : Foes.revenge().size() + " offen", () -> "Öffnen", () -> minecraft.setScreen(new Foes(this, true)), true),
+                    button(Items.SPYGLASS, "Deine Kurve", "Wirst du jede Woche besser?", () -> "Ansehen", () -> minecraft.setScreen(new Curve(this)), true),
+                    button(Items.TARGET, "Wochenziel", Duels.week(0)[0] + " Siege diese Woche", Curve::goalText, Curve::goal, true)),
+                sub("Können",
+                    button(Rank.now().icon, "Dein Rang: " + Rank.now().title, Rank.points() + " Punkte", () -> "Ansehen", () -> minecraft.setScreen(new Rank(this)), true),
+                    toggle(Items.BLAZE_POWDER, "Combo-Zähler", c.comboBest > 1 ? "Beste Combo: " + c.comboBest : "Treffer hintereinander", () -> c.combo, v -> c.combo = v, true),
+                    button(Items.STONE_BUTTON, "Klick-Test", c.cpsBest > 0 ? "Rekord: " + ClickTest.nice(c.cpsBest) + " pro Sekunde" : "Wie schnell klickst du?", () -> "Start", () -> minecraft.setScreen(new ClickTest(this)), true)))),
             new Group("Waypoints", Items.COMPASS, "Markierte Orte, Strukturen und Drohne", waySubs(
                 sub("Allgemein",
                     button(Items.WRITABLE_BOOK, "Alle Waypoints", Waypoints.all().size() + " gespeichert, bearbeiten", () -> "Öffnen", () -> minecraft.setScreen(new ListScreen(this)), true),
                     toggle(Items.COMPASS, "Waypoints", "Alle Markierungen ein oder aus", () -> c.waypoints, v -> { c.waypoints = v; reload(); }, true),
                     toggle(Items.NAME_TAG, "Namen anzeigen", "Name und Entfernung über dem Ort", () -> c.labels, v -> c.labels = v, c.waypoints),
                     toggle(Items.GLASS, "Durch Wände sichtbar", "Auch wenn Blöcke davor sind", () -> c.throughWalls, v -> c.throughWalls = v, c.waypoints)),
+                sub("Mit Freunden teilen",
+                    button(Items.LEAD, "Alle Waypoints teilen", shared() + " von " + Waypoints.all().size() + " geteilt", () -> shared() > 0 && shared() == shareable() ? "Keinen" : "Alle", () -> { boolean on = shared() < shareable(); for (var w : Waypoints.all()) w.share = on && w.death == 0; Waypoints.save(); reload(); }, c.friends && shareable() > 0),
+                    toggle(Items.LIME_DYE, "Neue gleich teilen", "Einzeln geht es beim Bearbeiten", () -> c.shareNew, v -> c.shareNew = v, c.friends),
+                    toggle(Items.COMPASS, "Waypoints von Freunden", "Die sie mit dir teilen", () -> c.friendWaypoints, v -> c.friendWaypoints = v, c.friends)),
                 sub("Drohne",
                     button(Items.ELYTRA, Marker.droneAllowed() ? "Drohne starten" : "Markieren starten", "Taste " + PvpMod.name(PvpMod.MARK), () -> "Start", () -> { minecraft.setScreen(null); Marker.start(); }, true),
                     toggle(Items.SHIELD, own ? "Drohne in deiner Welt" : "Drohne auf diesem Server", own ? "In eigenen Welten immer erlaubt" : Cams.locked() ? "HugoSMP: fest gesperrt" : "Nur, wenn die Regeln es erlauben", Marker::droneAllowed, v -> { if (ip == null) return; if (v) minecraft.setScreen(new DroneScreen(this, ip)); else c.droneServers.remove(ip); }, !own && ip != null && !Cams.locked())),
@@ -127,6 +150,18 @@ public class MenuScreen extends Panel {
                 sub("Eigene Lieder",
                     button(Items.CHEST, "Musik-Ordner", Songs.list().isEmpty() ? "MP3, OGG oder WAV hineinlegen" : Songs.list().size() + (Songs.list().size() == 1 ? " Lied" : " Lieder") + " gefunden", () -> "Öffnen", () -> { Songs.refresh(); Songs.list(); Util.getPlatform().openPath(Songs.DIR); }, true),
                     button(Items.ARROW, "Nächstes Lied", c.music == Music.OWN ? Songs.list().isEmpty() ? "Der Ordner ist leer" : Songs.nice(Songs.current()) : "Stell oben das Stück auf „Eigene“", () -> "Weiter", () -> { Music.skip(); reload(); }, c.music == Music.OWN && !Songs.list().isEmpty())),
+                sub("Playlisten",
+                    button(Items.MUSIC_DISC_PIGSTEP, "Playlist", "Für Kampf, Bauen oder Farmen", () -> Songs.LISTS[c.playlist], () -> { c.playlist = (c.playlist + 1) % 4; Songs.first(); if (c.playlist > 0) c.music = Music.OWN; reload(); }, true),
+                    button(Items.WRITABLE_BOOK, "Lieder einsortieren", "Welches Lied in welche Playlist?", () -> "Öffnen", () -> minecraft.setScreen(new Lists(this)), true)),
+                sub("Extras",
+                    toggle(Items.NAME_TAG, "Songtitel am Rand", "Klein unten rechts im Spiel", () -> c.songTitle, v -> c.songTitle = v, true),
+                    toggle(Items.FEATHER, "Weich überblenden", "Ein Lied geht ins nächste über", () -> c.fade, v -> c.fade = v, true),
+                    toggle(Items.AMETHYST_SHARD, "Wellen im Menü", "Tanzen zur Musik der Mod", () -> c.waves, v -> c.waves = v, true),
+                    button(Items.WATER_BUCKET, "Regengeräusche", "Zum Entspannen, auch im Spiel", () -> c.rain == 0 ? "AUS" : c.rain + " %", () -> c.rain = c.rain >= 100 ? 0 : c.rain + 20, true),
+                    button(Items.NOTE_BLOCK, "Trommel-Spiel", c.drumBest > 0 ? "Rekord: " + c.drumBest : "Im Takt D, F, J und K drücken", () -> "Spielen", () -> minecraft.setScreen(new Drums(this)), true)),
+                sub("Töne im Spiel",
+                    button(Items.COMPARATOR, "Lautstärke-Profil", Sounds2.INFO[c.profile], () -> Sounds2.PROFILES[c.profile], () -> { Sounds2.profile((c.profile + 1) % 4); reload(); }, true),
+                    button(Items.BELL, "Freund kommt online", "Eigener Ton dafür", () -> Tones.name(Tones.On.FRIEND), () -> { c.tones[3] = (c.tones[3] + 1) % Tones.NAMES.length; Tones.play(Tones.On.FRIEND); }, true)),
                 sub("Im Kampf", toggle(Items.SHIELD, "Leiser im Kampf", "10 %, wenn du triffst oder getroffen wirst", () -> c.duck, v -> c.duck = v, true)),
                 sub("Spotify und Amazon Music",
                     toggle(Items.JUKEBOX, "Verbinden", "Media", () -> c.media, v -> { c.media = v; Media.retry(); reload(); }, Media.windows()),
@@ -135,9 +170,11 @@ public class MenuScreen extends Panel {
                     button(Items.SPECTRAL_ARROW, "Voriges Lied", "Ein Lied zurück", () -> "Zurück", () -> Media.send("zurueck"), Media.on()),
                     button(Items.BELL, "Lautstärke dort", "Ändert nur die Musik-App", () -> Media.state == null ? "–" : Media.state.volume() + " %", Media::volume, Media.on())))),
             new Group("Leistung", Items.REDSTONE, "Mehr FPS herausholen", List.of(
-                sub("Grafik", button(Items.FIREWORK_ROCKET, "FPS-Boost", new String[]{"Deine eigenen Einstellungen", "Ohne Wolken, Sichtweite bis 12", "Volles Tempo, Sichtweite bis 8"}[c.boost], () -> Boost.NAMES[c.boost], () -> { c.boost = (c.boost + 1) % 3; Boost.apply(c.boost); reload(); }, true)),
+                sub("Grafik", button(Items.FIREWORK_ROCKET, "FPS-Boost", new String[]{"Deine eigenen Einstellungen", "Ohne Wolken, Sichtweite bis 12", "Volles Tempo, Sichtweite bis 8"}[c.boost], () -> Boost.NAMES[c.boost], () -> { c.boost = (c.boost + 1) % 3; Boost.apply(c.boost); reload(); }, true),
+                    button(Items.SPYGLASS, "FPS-Bericht", "Was bremst dein Spiel?", () -> "Ansehen", () -> minecraft.setScreen(new Fps(this)), true)),
                 sub("Updates",
                     toggle(Items.HOPPER, "Selbst-Update", "Holt neue Versionen von GitHub", () -> c.autoUpdate, v -> { c.autoUpdate = v; if (v) Update.check(true); }, true),
+                    button(Items.WRITABLE_BOOK, "Was ist neu?", "Alle Neuerungen kurz erklärt", () -> "Ansehen", () -> minecraft.setScreen(new News(this)), true),
                     button(Items.PAPER, "Version " + Update.version(), Update.status, () -> "Prüfen", () -> { Update.check(true); reload(); }, true)))),
             new Group("Aussehen", Items.PAINTING, "Designs, Farbe und Platz", List.of(
                 new Sub("Designs", designs()),
@@ -170,6 +207,7 @@ public class MenuScreen extends Panel {
                     button(Items.STICK, "Maßband", "Auf einen Block schauen, Taste " + PvpMod.name(PvpMod.RULE), () -> Ruler.a == null ? "Start" : "Weg", () -> { if (Ruler.a != null) Ruler.stop(); else { minecraft.setScreen(null); Ruler.key(minecraft); } }, minecraft.player != null),
                     button(Items.OBSIDIAN, "Nether-Rechner", "Wo muss das Portal hin?", () -> "Öffnen", () -> minecraft.setScreen(new NetherCalc(this)), true),
                     button(Items.GRASS_BLOCK, "Deine Welt in 3D", own ? "Als Modell zum Drehen" : "Nur in deinen eigenen Welten", () -> "Ansehen", () -> minecraft.setScreen(new WorldModel(this)), own && minecraft.player != null)),
+                sub("Banner", button(Items.RED_BANNER, "Banner-Editor", "Gestalten, mit Anleitung", () -> "Öffnen", () -> minecraft.setScreen(new Banners(this)), minecraft.level != null)),
                 sub("Redstone", button(Items.REDSTONE, "Redstone-Spickzettel", Redstone.PAGES.size() + " Schaltungen mit Bild", () -> "Öffnen", () -> minecraft.setScreen(new Redstone(this)), true)),
                 sub("Craften",
                     button(Items.ANVIL, "Verzauberungs-Helfer", "Billigste Reihenfolge am Amboss", () -> "Öffnen", () -> minecraft.setScreen(new AnvilScreen(this)), minecraft.level != null),
@@ -178,6 +216,9 @@ public class MenuScreen extends Panel {
                     toggle(Items.WRITABLE_BOOK, "Angebote merken", "Sobald du mit jemandem handelst", () -> c.trades, v -> c.trades = v, true)),
                 sub("Geld", button(Items.GOLD_INGOT, "Gewinn-Rechner", "Was bringt deine Farm?", () -> "Öffnen", () -> minecraft.setScreen(new Profit(this)), true)))));
     }
+    private static long shareable() { return Waypoints.all().stream().filter(w -> w.death == 0).count(); } private static long shared() { return Waypoints.all().stream().filter(w -> w.share && w.death == 0).count(); }
+    private Entry play(Item i, String t, String d, Arena.Setup s) { return button(i, t, d, () -> "Start", () -> ArenaScreen.start(this, s), true); }
+    private Entry ex(Item i, Arena.Mode m) { return play(i, m.title, "Bestwert: " + Training.best(m), new Arena.Setup(m)); }
     private Entry tone(Item i, Tones.On o) { Config c = Config.get(); return button(i, "Ton bei " + o.title, o == Tones.On.TOTEM ? "Statt dem normalen Ton" : "Zusätzlich zum normalen Ton", () -> Tones.name(o), () -> { c.tones[o.ordinal()] = (c.tones[o.ordinal()] + 1) % Tones.NAMES.length; Tones.play(o); }, true); }
     private Entry size(Item i, int k) { return button(i, Hands.NAMES[k], "Sieht nur für dich anders aus", () -> Config.get().hand[k] + " %", () -> Hands.next(k), true); }
     private Entry cmd(Smp s, Item i, String t, String d, String c) { return button(i, t, d, () -> "/" + c, () -> s.run(c), s.here()); }
@@ -260,6 +301,7 @@ public class MenuScreen extends Panel {
         if (donut) mo.add(cmd(s, Items.GOLD_INGOT, "Kontostand", "Wie viel Geld du hast", "bal")); mo.add(cmd(s, Items.CHEST, "Auktionshaus", "Kaufen und verkaufen", "ah")); if (donut) mo.add(ask(s, Items.SPYGLASS, "Auktionshaus-Suche", "Direkt nach etwas suchen", "Suchen", () -> search(s), on));
         mo.add(button(Items.GOLD_NUGGET, "Geld schicken", "Mit Sicherheitsfrage", () -> "Wählen", () -> minecraft.setScreen(new PayScreen(this, s, people())), on)); mo.add(button(Items.NAME_TAG, "Item verkaufen", "Das in deiner Hand, zu deinem Preis", () -> "Preis", () -> sellHand(s), on));
         mo.add(cmd(s, Items.WRITABLE_BOOK, "Aufträge", "Was andere Spieler suchen", donut ? "orders" : "order")); mo.add(cmd(s, Items.EMERALD, "Shop", "Den Shop öffnen", "shop")); mo.add(cmd(s, Items.HOPPER, "Verkaufen", "Sachen an den Server verkaufen", "sell"));
+        if (donut) { mo.add(button(Items.CLOCK, "Tageslimit", Limit.text(), () -> Config.get().dayLimit == 0 ? "AUS" : PayScreen.nice(Config.get().dayLimit), () -> minecraft.setScreen(new AskScreen(this, "Tageslimit", "Wie viel willst du am Tag höchstens ausgeben?", "z. B. 10m", 16, List.of(), new AskScreen.Act("Speichern", t -> { long l = PayScreen.money(t); if (l < 0) return "Betrag so schreiben: 5000, 10k oder 1,5m"; Config.get().dayLimit = l; Config.save(); return null; }), new AskScreen.Act("Ohne Limit", t -> { Config.get().dayLimit = 0; Config.save(); return null; }))), true)); mo.add(button(Items.PAPER, "Ausgabe eintragen", "Falls er einen Kauf nicht erkennt", () -> "Eintragen", () -> minecraft.setScreen(new AskScreen(this, "Ausgabe eintragen", Limit.text(), "z. B. 250k", 16, List.of(), new AskScreen.Act("Dazuzählen", t -> { long l = PayScreen.money(t); if (l < 0) return "Betrag so schreiben: 5000, 10k oder 1,5m"; Limit.add(l); return null; }), new AskScreen.Act("Auf 0", t -> { Limit.reset(); return null; }))), true)); }
         if (donut) mo.add(cmd(s, Items.GOLDEN_CARROT, "Nachtsicht", "Ein- und ausschalten", "nv")); else { mo.add(cmd(s, Items.ENDER_CHEST, "Endertruhe", "Von überall öffnen", "ec")); mo.add(cmd(s, Items.CAULDRON, "Mülleimer", "Was drin bleibt, ist für immer weg!", "trash")); } mo.add(cmd(s, Items.COMPARATOR, "Einstellungen", "Vom Server", "settings"));
         for (String c : k.own) ow.add(new Entry(Kind.BUTTON, Items.COMMAND_BLOCK, "/" + c, "Rechtsklick: Knopf löschen", null, v -> k.own.remove(c), () -> "Los", () -> s.run(c), -1, null, on)); ow.add(ask(s, Items.LIME_DYE, "Neuer Knopf", "Für jeden Befehl, den du willst", "Neu", () -> own(s), true));
         ow.add(toggle(Items.LEVER, "Sofort ausführen", donut ? "Aus: schreibt ihn nur in den Chat" : "Erst das Hugo-Team fragen!", () -> k.direct, v -> k.direct = v, true));
@@ -271,9 +313,9 @@ public class MenuScreen extends Panel {
     private static List<Entry> designs() { Item[] ic = {Items.LAPIS_LAZULI, Items.AMETHYST_SHARD, Items.BLAZE_POWDER, Items.ENDER_EYE, Items.SNOWBALL, Items.GOLD_INGOT, Items.EMERALD, Items.NETHER_STAR, Items.BRUSH}; List<Entry> l = new ArrayList<>(); for (int i = 0; i < Look.ALL.length; i++) l.add(new Entry(Kind.DESIGN, ic[i], Look.ALL[i].name(), Look.ALL[i].desc(), null, null, null, null, i, null, true)); l.add(button(Items.BRUSH, "Eigenes Design mischen", "Farben, Bewegung und Musik", () -> "Mischen", () -> { var mc = net.minecraft.client.Minecraft.getInstance(); mc.setScreen(new OwnScreen(mc.screen)); }, true)); return l; }
     private void reload() { groups = build(); layout(); }
     @Override protected void init() {
-        pw = Math.min(420, width - 8); ph = Math.min(290, height - 6); place(); open = Mth.clamp(open, 0, 13);
+        pw = Math.min(420, width - 8); ph = Math.min(290, height - 6); place(); open = Mth.clamp(open, 0, 14);
         search = new EditBox(font, px + 24, py + 30, SIDE - 34, 10, Component.literal("Suchen")); search.setBordered(false); search.setMaxLength(24); search.setValue(query); search.setHint(Component.literal("Suchen …").withColor(0x6B7280));
-        search.setResponder(s -> { if (!s.equals(query)) { query = s; target = scroll = 0; layout(); } }); addRenderableWidget(search); reload(); reveal(); side = Math.min(side, sideMax());
+        search.setResponder(s -> { if (!s.equals(query)) { query = s; target = scroll = 0; layout(); } }); addRenderableWidget(search); var nw = new Ui.Button(px + SIDE - 27, py + 7, 23, 13, "Neu", () -> minecraft.setScreen(new News(this))); addRenderableWidget(News.fresh() ? nw.accent() : nw); reload(); reveal(); side = Math.min(side, sideMax());
     }
     private int left() { return px + SIDE + 6; } private int listW() { return pw - SIDE - 16; } private int top() { return py + 46; } private int listH() { return ph - 54; }
     /** Zeilen berechnen: Kopf jeder Untergruppe, darunter die Karten, falls sie offen ist. */
@@ -299,7 +341,7 @@ public class MenuScreen extends Panel {
         for (int i = 0; i < groups.size(); i++) {
             Group o = groups.get(i); int x = px + 6, y = tabY(i); boolean sel = i == open && query.isBlank(), hov = tabAt(mx, my) == i; float a = ease("tab" + i, sel ? 1 : hov ? .35f : 0);
             if (hov && !sel) Draw.round(g, x, y, SIDE - 12, tabY(1) - tabY(0) - 2, 0x18FFFFFF); int ty = (tabY(1) - tabY(0) - 26) / 2;
-            icon(g, o.icon, x + 6 + Math.round(a * 2), y + 4 + ty, 1 + .18f * a); g.drawString(font, o.name, x + 27 + Math.round(a * 3), y + 8 + ty, sel ? 0xFFFFFFFF : hov ? Draw.TEXT : 0xFFB4BCC8, false);
+            icon(g, o.icon, x + 6 + Math.round(a * 2), y + 4 + ty, 1 + .18f * a); int nc = sel ? 0xFFFFFFFF : hov ? Draw.TEXT : 0xFFB4BCC8, nx = x + 27 + Math.round(a * 3), cut = font.width(o.name) > SIDE - 44 ? o.name.lastIndexOf(' ') : -1; if (cut < 0) g.drawString(font, o.name, nx, y + 8 + ty, nc, false); else { g.drawString(font, o.name.substring(0, cut), nx, y + 3 + ty, nc, false); g.drawString(font, o.name.substring(cut + 1), nx, y + 13 + ty, nc, false); }
         }
         g.disableScissor(); if (sideMax() > 0) { int[] b = sideBar(); boolean h = drag == 1 || mx >= px + SIDE - 7 && mx < px + SIDE && my >= py + 47 && my < py + 47 + sideH(); int bx = px + SIDE - (h ? 5 : 4); g.fill(bx, py + 47, px + SIDE - 2, py + 47 + sideH(), 0x22FFFFFF); g.fillGradient(bx, b[0], px + SIDE - 2, b[0] + b[1], Draw.ACCENT, Draw.ACCENT2); }
         int fy = py + ph - 21; Draw.side(g, px + 8, fy - 3, SIDE - 16, 1, Draw.alpha(Draw.ACCENT, .5f), Draw.alpha(Draw.ACCENT2, .1f)); int over = footAt(mx, my);

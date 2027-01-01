@@ -20,7 +20,7 @@ final class Combat {
         int n = 0; for (ItemStack s : p.getInventory().getNonEquipmentItems()) if (s.is(Items.TOTEM_OF_UNDYING)) n += s.getCount(); boolean off = p.getOffhandItem().is(Items.TOTEM_OF_UNDYING); if (off) n += p.getOffhandItem().getCount();
         // Beim Umräumen in Kisten oder im Inventar nicht nerven.
         if (Config.get().totemWarn && totems >= 0 && !(mc.screen instanceof AbstractContainerScreen<?>)) {
-            if (n == 0 && totems > 0) alarm("Kein Totem mehr!", 0xFF5C5C); else if (n == 1 && totems > 1) alarm("Nur noch 1 Totem!", 0xFFB74D);
+            if (Arena.running) {} else if (n == 0 && totems > 0) alarm("Kein Totem mehr!", 0xFF5C5C); else if (n == 1 && totems > 1) alarm("Nur noch 1 Totem!", 0xFFB74D);
             missing = off || n == 0 ? 0 : hadOff || missing > 0 ? missing + 1 : 0; if (missing == 15) alarm("Kein Totem in der Nebenhand!", 0xFF5C5C);
         }
         totems = n; hadOff = off;

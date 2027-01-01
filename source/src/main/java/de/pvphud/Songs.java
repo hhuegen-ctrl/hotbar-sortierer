@@ -13,9 +13,15 @@ final class Songs {
         long now = System.currentTimeMillis(); if (now - read < 3000) return list; read = now;
         try { Files.createDirectories(DIR); try (var s = Files.list(DIR)) { list = s.filter(p -> Files.isRegularFile(p) && p.getFileName().toString().toLowerCase(Locale.ROOT).matches(".*\\.(mp3|ogg|wav)") && !bad.contains(p.getFileName().toString())).sorted(Comparator.comparing(p -> p.getFileName().toString().toLowerCase(Locale.ROOT))).limit(500).toList(); } } catch (IOException | UncheckedIOException e) { list = List.of(); } return list;
     }
+    /** Playlisten: 1 Kampf, 2 Bauen, 3 Farmen. */
+    static final String[] LISTS = {"Alle Lieder", "Kampf", "Bauen", "Farmen"}; static class Lists { Map<String, Set<String>> map = new TreeMap<>(); } private static final Path FILE = Config.DIR.resolve("playlisten.json"); private static Lists lists;
+    static Set<String> in(int l) { if (lists == null) { lists = Config.read(FILE, Lists.class); if (lists == null || lists.map == null) lists = new Lists(); } return lists.map.computeIfAbsent(LISTS[l], k -> new TreeSet<>()); }
+    static void put(int l, String f, boolean on) { if (on) in(l).add(f); else in(l).remove(f); Config.write(FILE, lists); }
+    /** Was gerade gespielt wird: die gewählte Playlist. */
+    static List<Path> playing() { int l = Config.get().playlist; if (l == 0) return list(); Set<String> s = in(l); return list().stream().filter(p -> s.contains(p.getFileName().toString())).toList(); }
     static void refresh() { read = 0; bad.clear(); }
-    static String current() { var l = list(); return l.isEmpty() ? null : l.get(Math.floorMod(index, l.size())).getFileName().toString(); }
-    static void next() { index++; }
+    static String current() { var l = playing(); return l.isEmpty() ? null : l.get(Math.floorMod(index, l.size())).getFileName().toString(); }
+    static void next() { index++; } static void first() { index = 0; }
     static String nice(String f) { return f == null ? "" : f.replaceFirst("\\.[^.]+$", ""); }
     /** Öffnet ein Lied. Läuft im Ton-Thread. */
     static AudioStream open(String file) throws IOException {

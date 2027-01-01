@@ -11,14 +11,14 @@ import java.util.*;
 import java.util.concurrent.*;
 /** Eigene Töne für Treffer, Kill und Totem. Spielt nur ab, was passiert ist. */
 final class Tones {
-    enum On { HIT("treffer", "Treffer"), KILL("kill", "Kill"), TOTEM("totem", "Totem"); final String file, title; On(String f, String t) { file = f; title = t; } }
+    enum On { HIT("treffer", "Treffer"), KILL("kill", "Kill"), TOTEM("totem", "Totem"), FRIEND("freund", "Freund kommt online"); final String file, title; On(String f, String t) { file = f; title = t; } }
     static final String[] NAMES = {"Normal", "Pling", "Glocke", "Amboss", "Level-Up", "Ding", "Kristall", "Donner", "Eigener"}; static final int OWN = 8; static final Path DIR = Config.DIR.resolve("toene");
     private static final Map<LivingEntity, Integer> hurt = new WeakHashMap<>(); private static final Map<On, Tone> playing = new EnumMap<>(On.class); static int hits, played;
     private static SoundEvent event(int n) { return switch (n) { case 1 -> SoundEvents.NOTE_BLOCK_PLING.value(); case 2 -> SoundEvents.NOTE_BLOCK_BELL.value(); case 3 -> SoundEvents.ANVIL_LAND; case 4 -> SoundEvents.PLAYER_LEVELUP; case 5 -> SoundEvents.ARROW_HIT_PLAYER; case 6 -> SoundEvents.AMETHYST_BLOCK_CHIME; case 7 -> SoundEvents.LIGHTNING_BOLT_THUNDER; default -> null; }; }
     /** Datei im Ordner, zum Beispiel kill.mp3. */
     static Path own(On o) { for (String e : List.of("ogg", "mp3", "wav")) { Path p = DIR.resolve(o.file + "." + e); if (Files.isRegularFile(p)) return p; } return null; }
     static int pick(On o) { return Config.get().tones[o.ordinal()]; }
-    static String name(On o) { return pick(o) == OWN && own(o) == null ? "Datei fehlt" : NAMES[pick(o)]; }
+    static String name(On o) { return o == On.FRIEND && pick(o) == 0 ? "AUS" : pick(o) == OWN && own(o) == null ? "Datei fehlt" : NAMES[pick(o)]; }
     /** true, wenn ein eigener Ton statt dem normalen läuft. */
     static boolean play(On o) {
         int n = pick(o); if (n == 0) return false; Path p = n == OWN ? own(o) : null; if (n == OWN && p == null) return false; var sm = Minecraft.getInstance().getSoundManager(); Tone old = playing.get(o); if (old != null) old.end();

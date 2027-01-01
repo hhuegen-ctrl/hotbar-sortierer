@@ -37,7 +37,7 @@ public final class PvpHud {
         int heartsH = (rows - 1) * rowH + 9;
         String info = info(mc, p, c); inner = Math.max(inner, mc.font.width(info));
         int h = 0;
-        if (!info.isEmpty()) h += 9 + 4;
+        if (!info.isEmpty()) h += 9 + 4; String mct = c.mcClock ? McTime.line(mc.level) : ""; inner = Math.max(inner, mct.isEmpty() ? 0 : f.width(mct) + 13); if (!mct.isEmpty()) h += 9 + 4;
         if (c.fps) h += 9 + 4;
         if (bars) h += heartsH + 3 + 9 + 5;
         if (c.coords) h += 9 + 4;
@@ -58,6 +58,7 @@ public final class PvpHud {
         }
         if (c.coords) { bc.draw(g, f, x, y); y += 9 + 4; }
         if (!info.isEmpty()) { g.drawString(f, info, x, y, Draw.TEXT, true); y += 9 + 4; }
+        if (!mct.isEmpty()) { boolean ni = McTime.night(mc.level.getDayTime()); Draw.round(g, x, y, 8, 8, ni ? 0xFFC9D4FF : 0xFFFFD54F); if (ni) Draw.round(g, x + 3, y - 1, 6, 6, 0xFF1A1E26); g.drawString(f, mct, x + 13, y, Draw.TEXT, true); y += 9 + 4; }
         if (c.armor) {
             int col = inner / 4;
             for (int i = 0; i < 4; i++) {

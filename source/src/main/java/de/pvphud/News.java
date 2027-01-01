@@ -1,0 +1,27 @@
+package de.pvphud;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.*;
+import java.util.*;
+/** Was ist neu: die letzten Versionen in kurzen Sätzen. */
+class News extends Panel {
+    record Ver(String v, String... text) {}
+    static final List<Ver> ALL = List.of(
+        new Ver("1.30.0", "Kampf und Training: eigene Arena-Welt mit Bots, Armeen und Wellen", "Übungen für Perlen, Bogen, Schild und Crystals, dazu Aufwärmen", "Notizen zu Gegnern, Revanche-Liste, Kurve, Wochenziel und Kampf-Berichte", "Checkliste vor dem Duell, Kit-Bild und Lieblings-Taktiken", "Playlisten, Songtitel, weiches Überblenden und Wellen zur Musik", "Regengeräusche, Lautstärke-Profile, Trommel-Spiel, Ton für Freunde", "Banner-Editor mit Anleitung und Uhrzeit aus der Minecraft-Welt", "FPS-Bericht, Hinweis auf bessere Rüstung, Tageslimit für DonutSMP", "Alle Waypoints auf einmal mit Freunden teilen"),
+        new Ver("1.29.0", "Kameras laufen viel flüssiger", "Minimap, Combo-Zähler, Klick-Test und Ränge", "Farb-Helfer, Maßband, Nether-Rechner und deine Welt in 3D", "Redstone-Spickzettel, Verzauberungs-Helfer und Brau-Anleitung", "Umhang malen und Hotbar im Design"),
+        new Ver("1.27.0", "Kameras haben eine eigene Kategorie", "Klick-Animation nur noch in den Menüs der Mod"),
+        new Ver("1.26.0", "Kameras: überall ein Bild, mit der Drohne aufstellen, eigenes Fenster"),
+        new Ver("1.25.0", "Bis zu 10 Kameras aufstellen und ansehen"),
+        new Ver("1.24.0", "Kill-Effekt, eigene Töne, Notizblock, Wecker und Gruppen-Timer", "Einkaufsliste für Farmen"),
+        new Ver("1.23.0", "Kisten-Sucher mit Weg, Skin-Editor in 3D und neue Designs"));
+    static boolean fresh() { return !Update.version().equals(Config.get().seenNews) && ALL.get(0).v.equals(Update.version()); }
+    private float off, target; private int total; News(Screen p) { super(p, "Was ist neu?", 380, 262); }
+    @Override protected void init() { pw = Math.min(380, width - 8); ph = Math.min(262, height - 4); place(); Config c = Config.get(); if (!c.seenNews.equals(Update.version())) { c.seenNews = Update.version(); Config.save(); } addRenderableWidget(new Ui.Button(px + pw / 2 - 50, py + ph - 24, 100, 18, "Alles klar", this::onClose).accent()); }
+    @Override public boolean mouseScrolled(double x, double y, double h, double v) { target = Mth.clamp(target - (float) v * 26, 0, Math.max(0, total - (ph - 60))); return true; }
+    @Override void paint(GuiGraphics g, int mx, int my, float t) {
+        super.paint(g, mx, my, t); off += (target - off) * .25f; int top = py + 29, h = ph - 60, y = top - Math.round(off), y0 = y; g.enableScissor(px + 1, top, px + pw - 1, top + h); boolean first = true;
+        for (Ver v : ALL) { Draw.round(g, px + 12, y, font.width(v.v) + 12, 13, first ? Draw.dark() : 0xFF2A303A); g.drawString(font, v.v, px + 18, y + 3, 0xFFFFFFFF, false); if (first) g.drawString(font, "gerade installiert", px + 30 + font.width(v.v), y + 3, Draw.MUTED, false); y += 17; for (String s : v.text) { g.fill(px + 16, y + 3, px + 19, y + 6, Draw.ACCENT); for (var l : font.split(Component.literal(s), pw - 44)) { g.drawString(font, l, px + 25, y, first ? Draw.TEXT : 0xFFB4BBC5, false); y += 10; } y += 2; } y += 7; first = false; }
+        g.disableScissor(); total = y - y0; if (total > h) { int n = Math.max(16, h * h / total), k = top + Math.round((h - n) * off / (total - h)); g.fill(px + pw - 6, top, px + pw - 4, top + h, 0x22FFFFFF); g.fillGradient(px + pw - 6, k, px + pw - 4, k + n, Draw.ACCENT, Draw.ACCENT2); }
+    }
+}

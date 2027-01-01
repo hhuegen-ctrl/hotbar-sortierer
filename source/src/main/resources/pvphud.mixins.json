@@ -19,7 +19,8 @@
     "TotemMixin",
     "CapeMixin",
     "HotbarMixin",
-    "NightMixin"
+    "NightMixin",
+    "BannerMixin"
   ],
   "injectors": {
     "defaultRequire": 1

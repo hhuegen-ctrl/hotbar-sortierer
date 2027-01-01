@@ -19,10 +19,10 @@ public class PvpMod implements ClientModInitializer {
     static void chat(String s) { Minecraft mc = Minecraft.getInstance(); if (mc.player != null) mc.player.displayClientMessage(Component.literal("[PvP-Mod] ").withColor(Draw.ACCENT & 0xFFFFFF).append(Component.literal(s).withColor(0xF2F4F7)), false); }
     static void msg(String s) { Minecraft mc = Minecraft.getInstance(); if (mc.player != null) mc.player.displayClientMessage(Component.literal(s), true); }
     @Override public void onInitializeClient() {
-        Clicks.init(); TitleLook.init();
-        HudElementRegistry.addFirst(id("rot"), (g, t) -> { Draw.tick(); PvpHud.red(g); });
+        Clicks.init(); TitleLook.init(); Arena.init(); net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.ALLOW_COMMAND.register(Limit::allow);
+        HudElementRegistry.addFirst(id("rot"), (g, t) -> { Fps.frame(); Draw.tick(); PvpHud.red(g); });
         HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, id("waypoints"), (g, t) -> WaypointView.hud(g));
-        HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, id("pvp"), (g, t) -> { PvpHud.render(g); MiniMap.render(g); Ruler.render(g); Combo.render(g); PvpHud.number(g); Combat.cooldowns(g); Alerts.render(g); KillFx.render(g); });
+        HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, id("pvp"), (g, t) -> { PvpHud.render(g); MiniMap.render(g); Ruler.render(g); Combo.render(g); PvpHud.number(g); Combat.cooldowns(g); Alerts.render(g); KillFx.render(g); Training.render(g); Sounds2.render(g); });
         HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, id("freunde"), (g, t) -> FriendsHud.render(g));
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STARTED.register(mc -> { Boost.apply(Config.get().boost); Friends.refresh(); Update.check(false); });
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> { CamWindow.close(); Friends.bye(); Media.stop(); Playtime.save(); Update.stopping(); });
@@ -31,9 +31,9 @@ public class PvpMod implements ClientModInitializer {
         net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((p, w, h, e, r) -> { if (w.isClientSide() && e instanceof net.minecraft.world.entity.player.Player o) Fight.hitOther(o); if (w.isClientSide() && e instanceof net.minecraft.world.entity.boss.enderdragon.EndCrystal) Fight.boom(); return net.minecraft.world.InteractionResult.PASS; });
         net.fabricmc.fabric.api.event.player.UseEntityCallback.EVENT.register((p, w, h, x, r) -> { if (w.isClientSide()) Trades.use(x); return net.minecraft.world.InteractionResult.PASS; });
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(Finder::serverTick);
-        net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.GAME.register((m, overlay) -> { if (!overlay) Fight.said(m.getString(), false); });
+        net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.GAME.register((m, overlay) -> { if (!overlay) { Fight.said(m.getString(), false); Limit.said(m.getString()); } });
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
-            Marker.tick(mc); Fight.tick(mc); Media.tick(); Playtime.tick(mc); Finder.tick(mc); Chests.tick(mc); MiniMap.tick(mc); Trades.tick(mc); Combo.tick(mc); Cape.tick(mc); Cams.tick(mc); CamWindow.tick(mc); Tones.tick(mc); Alarm.tick(mc); Extras.tick(mc); Friends.tick(mc); Share.tick(mc); Combat.tick(mc); Music.tick(mc);
+            Marker.tick(mc); Arena.clientTick(mc); Arena.result(mc); Fight.tick(mc); Report.tick(mc); Gear.tick(mc); Sounds2.tick(mc); Media.tick(); Playtime.tick(mc); Finder.tick(mc); Chests.tick(mc); MiniMap.tick(mc); Trades.tick(mc); Combo.tick(mc); Cape.tick(mc); Cams.tick(mc); CamWindow.tick(mc); Tones.tick(mc); Alarm.tick(mc); Extras.tick(mc); Friends.tick(mc); Share.tick(mc); Combat.tick(mc); Music.tick(mc);
             if (mc.player == null) return;
             PvpHud.warn(mc.player); Update.tick();
             while (CHEST.consumeClick()) if (mc.screen == null && mc.player != null) Chests.key(mc);
@@ -42,7 +42,7 @@ public class PvpMod implements ClientModInitializer {
             while (CAM.consumeClick()) if (mc.screen == null) { if (Marker.drone && Cams.allowed()) { String x = Cams.place(mc, Marker.position(), Marker.yaw(), Marker.pitch()); msg(x == null ? "Kamera " + Cams.list().size() + " von " + Cams.MAX + " aufgestellt" : x); if (x == null) Alerts.sound(net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP, .8f, 1.4f); } else { Marker.stop(); Cams.open(mc); } }
             while (SHOP.consumeClick()) if (mc.screen == null) mc.setScreen(new ShopScreen(null));
             while (PING.consumeClick()) if (mc.screen == null) Share.ping(mc);
-            while (MENU.consumeClick()) if (mc.screen == null) { Marker.stop(); if (!Extras.open().isEmpty() || Talk.open().stream().anyMatch(c -> System.currentTimeMillis() - c.at() < 60_000)) MenuScreen.open = 3; mc.setScreen(new MenuScreen()); }
+            while (MENU.consumeClick()) if (mc.screen == null) { Marker.stop(); if (!Extras.open().isEmpty() || Talk.open().stream().anyMatch(c -> System.currentTimeMillis() - c.at() < 60_000)) MenuScreen.open = 4; mc.setScreen(new MenuScreen()); }
             while (MARK.consumeClick()) if (mc.screen == null) Marker.toggle();
             while (WP.consumeClick()) if (mc.screen == null) { Config c = Config.get(); c.waypoints = !c.waypoints; Config.save(); msg("Waypoints: " + (c.waypoints ? "AN" : "AUS")); }
         });
