@@ -10,6 +10,7 @@ public final class WaypointView {
         Minecraft mc = Minecraft.getInstance(); if (mc.level == null || mc.player == null) return;
         Config c = Config.get(); Vec3 cam = mc.gameRenderer.getMainCamera().position();
         if (c.waypoints) for (Waypoint w : Waypoints.shown()) if (w.visible && dist(w.box(), cam) < 256 && w.inRange(mc.player.position())) box(w.box(), w.color, c.throughWalls, .20f);
+        Chests.world(mc);
         if (!Marker.active) return;
         Marker.aim();
         if (Marker.first != null) {
@@ -30,7 +31,7 @@ public final class WaypointView {
         List<FriendMarks.Mark> fr = FriendMarks.list(mc); boolean own = c.waypoints && c.labels;
         List<Share.Ping> ping = new ArrayList<>(); for (var p : Share.pings) if (p.dim().equals(Waypoints.dim())) ping.add(p);
         List<Finder.Found> st = new ArrayList<>(); if (Finder.active()) for (var k : Finder.Kind.values()) { var f = k.on() ? Finder.here(k) : null; if (f != null && f.box() != null) st.add(f); }
-        if (own || !fr.isEmpty() || !ping.isEmpty() || !st.isEmpty()) {
+        if (own || !fr.isEmpty() || !ping.isEmpty() || !st.isEmpty() || Chests.item != null) {
             Vec3 cam = mc.gameRenderer.getMainCamera().position(); var fwd = mc.gameRenderer.getMainCamera().forwardVector();
             int W = g.guiWidth(), H = g.guiHeight(); List<Label> ls = new ArrayList<>();
             if (own) for (Waypoint w : Waypoints.shown()) {
@@ -38,6 +39,7 @@ public final class WaypointView {
                 add(mc, ls, w, w.top(), dist(w.box(), cam), cam, fwd, W, H);
             }
             for (var p : ping) { Waypoint w = new Waypoint(); w.name = p.who() + (p.foe() ? ": Gegner!" : ": Hier"); w.color = p.foe() ? 0xFF5C5C : 0xFFD54F; w.friend = true; add(mc, ls, w, p.pos().add(0, .5, 0), p.pos().distanceTo(mc.player.position()), cam, fwd, W, H); }
+            if (Chests.item != null && !Chests.spots.isEmpty()) { Vec3 at = Vec3.atCenterOf(Chests.spots.get(Chests.index).pos()).add(0, .9, 0); add(mc, ls, Chests.label(), at, at.distanceTo(mc.player.position()), cam, fwd, W, H); }
             for (var f : st) { Waypoint w = new Waypoint(); w.name = f.kind().title; w.color = f.kind().color; w.friend = true; Vec3 at = Finder.spot(mc, f, cam); add(mc, ls, w, at, f.kind().deep ? at.distanceTo(mc.player.position()) : f.dist(mc.player.getX(), mc.player.getZ()), cam, fwd, W, H); }
             for (var m : fr) add(mc, ls, m.w(), m.pos().add(0, 2.35, 0), m.pos().distanceTo(mc.player.position()), cam, fwd, W, H);
             ls.sort(Comparator.comparing(Label::focus).thenComparing(Comparator.comparingDouble(Label::d).reversed()));

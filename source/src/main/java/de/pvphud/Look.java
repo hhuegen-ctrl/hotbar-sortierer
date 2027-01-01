@@ -50,7 +50,7 @@ record Look(String name, String desc, int top, int bottom, int side, int card, i
         Draw.grad(g, x - 1, y - 1, w + 2, h + 2, Draw.alpha(a, .55f), Draw.alpha(b, .55f));
         int p = 2 * (w + h); for (int k = 0; k < 2; k++) { int s0 = (int) (frac(t * .11f + k * .5f) * p); for (int i = 0; i < 34; i++) spot(g, x - 1, y - 1, w + 1, h + 1, Math.floorMod(s0 - i * 3, p), Draw.alpha(Draw.mix(0xFFFFFFFF, k == 0 ? a : b, Math.min(1, i / 9f)), 1 - i / 34f)); }
         Draw.round(g, x, y, w, h, 0xFF000000 | l.bottom); g.fillGradient(x + 1, y + 2, x + w - 1, y + h - 2, 0xFF000000 | l.top, 0xFF000000 | l.bottom);
-        g.enableScissor(x + 1, y + 1, x + w - 1, y + h - 1); l.scene(g, x, y, w, h, l.fx == 6 ? .3f : .5f, 40); g.disableScissor();
+        g.enableScissor(x + 1, y + 1, x + w - 1, y + h - 1); l.scene(g, x, y, w, h, l.fx == 6 ? .3f : .5f, 40); g.disableScissor(); Clicks.glow(g, x, y, w, h);
         if (side > 0) { g.fill(x + 1, y + 2, x + side, y + h - 2, l.side & 0xFFFFFF | 0xB4000000); g.fillGradient(x + side, y + 6, x + side + 1, y + h / 2, Draw.alpha(a, 0), Draw.alpha(a, .5f)); g.fillGradient(x + side, y + h / 2, x + side + 1, y + h - 6, Draw.alpha(b, .5f), Draw.alpha(b, 0)); }
     }
     private static void spot(GuiGraphics g, int x, int y, int w, int h, int s, int c) { int px, py; if (s < w) { px = x + s; py = y; } else if (s < w + h) { px = x + w; py = y + s - w; } else if (s < 2 * w + h) { px = x + w - (s - w - h); py = y + h; } else { px = x; py = y + Math.max(0, h - (s - 2 * w - h)); } boolean flat = py == y || py == y + h; g.fill(px, py, px + (flat ? 3 : 1), py + (flat ? 1 : 3), c); }

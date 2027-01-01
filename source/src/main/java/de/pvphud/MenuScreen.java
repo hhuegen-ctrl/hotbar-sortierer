@@ -110,8 +110,9 @@ public class MenuScreen extends Panel {
                     button(Items.PAPER, "Version " + Update.version(), Update.status, () -> "Prüfen", () -> { Update.check(true); reload(); }, true)))),
             new Group("Aussehen", Items.PAINTING, "Designs, Farbe und Platz", List.of(
                 new Sub("Designs", designs()),
+                sub("Skin", button(Items.PLAYER_HEAD, "Skin-Editor", "Skin in 3D drehen und bemalen", () -> "Öffnen", () -> minecraft.setScreen(new SkinScreen(this)), minecraft.player != null)),
                 sub("Farbe und Bewegung", new Entry(Kind.COLOR, Items.BRUSH, "Farbe", "Passend oder eigene", null, null, null, null, -1, null, true),
-                    toggle(Items.FEATHER, "Animationen", "Bewegung im Menü", () -> c.anim, v -> c.anim = v, true)),
+                    toggle(Items.FEATHER, "Animationen", "Bewegung im Menü", () -> c.anim, v -> c.anim = v, true), toggle(Items.FIREWORK_STAR, "Klick-Animation", "Welle und Funken, in allen Menüs", () -> c.clicks, v -> c.clicks = v, true)),
                 sub("Anzeigen",
                     button(Items.ITEM_FRAME, "Verschieben und Größe", "Mit Maus und Mausrad anpassen", () -> "Öffnen", () -> minecraft.setScreen(new LayoutScreen(this)), c.hud || c.friends),
                     button(Items.BARRIER, "Zurücksetzen", "Alle Anzeigen an den alten Platz", () -> "Reset", () -> { c.hudPos = new Layout(0, 0); c.fxPos = new Layout(1, 0); c.friendPos = Config.friendDefault(); }, true)))),
@@ -170,7 +171,10 @@ public class MenuScreen extends Panel {
         Config c = Config.get(); boolean own = Finder.own(); List<Entry> e = new ArrayList<>(); e.add(toggle(Items.FILLED_MAP, "Strukturen suchen", own ? "Zeigt dir die nächste jeder Art" : "Nur in deinen eigenen Welten", () -> c.structFind && own, v -> { c.structFind = v; reload(); }, own));
         e.add(button(Items.WRITABLE_BOOK, "Welche Strukturen?", c.structs.size() + " von " + Finder.Kind.values().length + " eingeschaltet", () -> "Auswählen", () -> minecraft.setScreen(new FinderScreen(this)), true));
         if (Finder.active()) { for (var k : Finder.Kind.values()) if (k.on()) e.add(button(k.icon, k.title, "Struktur:" + k.name(), () -> "Nächste", () -> Finder.skip(k), k.in(Waypoints.dim()))); if (Finder.count() > 0) e.add(button(Items.BARRIER, "Besuchte vergessen", Finder.count() + " schon besucht", () -> "Reset", () -> minecraft.setScreen(new SureScreen(this, "Besuchte vergessen?", "Ja, vergessen", Finder::forget, "Dann werden auch Orte wieder angezeigt,", "an denen du schon warst."))  , true)); }
-        List<Sub> out = new ArrayList<>(List.of(l)); out.add(1, new Sub("Strukturen suchen", e)); return out;
+        List<Sub> out = new ArrayList<>(List.of(l)); out.add(1, new Sub("Strukturen suchen", e));
+        List<Entry> k = new ArrayList<>(List.of(button(Items.CHEST, "Item suchen", "Was liegt in deinen Kisten?", () -> "Suchen", () -> minecraft.setScreen(new ChestScreen(this)), true), key(Items.DIAMOND, "Item in der Hand suchen", "Zeigt den Weg zur Kiste", PvpMod.CHEST),
+            toggle(Items.WRITABLE_BOOK, "Kisten merken", own ? "Hier schaut er in alle Kisten" : Chests.known() + " gemerkt, beim Öffnen", () -> c.chests, v -> c.chests = v, true))); if (Chests.known() > 0) k.add(button(Items.BARRIER, "Kisten vergessen", "Löscht alles Gemerkte von hier", () -> "Löschen", () -> minecraft.setScreen(new SureScreen(this, "Kisten vergessen?", "Ja, vergessen", Chests::forget, "Die gemerkten Kisten von diesem Ort", "werden gelöscht.")), true));
+        out.add(2, new Sub("Kisten-Sucher", k)); return out;
     }
     private List<Sub> friendSubs(Sub... l) {
         List<Sub> out = new ArrayList<>(List.of(l)); List<Entry> c = new ArrayList<>(); load();
@@ -276,7 +280,7 @@ public class MenuScreen extends Panel {
         Entry e = r.e; int x = left(), w = listW(), right = x + w; boolean act = e.on; float h = ease("h" + r.id, hot && act ? 1 : 0);
         boolean lit = e.kind == Kind.TOGGLE && act && e.get.getAsBoolean() || e.kind == Kind.DESIGN && e.cat == Look.index(); int base = Look.now().card();
         if (e.kind == Kind.DESIGN) { design(g, e, x, y, w, r.h, h, lit); return; }
-        Draw.round(g, x, y, w, r.h, base); if (h > 0) Draw.grad(g, x, y, w, r.h, Draw.alpha(Draw.ACCENT, .3f * h), Draw.alpha(Draw.ACCENT2, .1f * h)); float li = ease("l" + r.id, lit ? 1 : 0); if (li > 0) { int bh = Math.round((r.h - 8) * li); g.fillGradient(x, y + r.h / 2 - bh / 2, x + 2, y + r.h / 2 + bh / 2, Draw.ACCENT, Draw.ACCENT2); }
+        Draw.round(g, x, y, w, r.h, base); if (h > 0) Draw.grad(g, x, y, w, r.h, Draw.alpha(Draw.ACCENT, .3f * h), Draw.alpha(Draw.ACCENT2, .1f * h)); if (h > 0 && h < 1) { int a0 = x + Math.round((w + 40) * h) - 40, a1 = Math.max(x + 2, a0), a2 = Math.min(x + w - 2, a0 + 40); int sh = Draw.alpha(0xFFFFFF, .22f * (1 - h)); Draw.side(g, a1, y + 1, a2 - a1, r.h - 2, Draw.alpha(0xFFFFFF, 0), sh); } float li = ease("l" + r.id, lit ? 1 : 0); if (li > 0) { int bh = Math.round((r.h - 8) * li); g.fillGradient(x, y + r.h / 2 - bh / 2, x + 2, y + r.h / 2 + bh / 2, Draw.ACCENT, Draw.ACCENT2); }
         icon(g, e.icon, x + 6, y + 4, 1 + .16f * h); if (!act) g.fill(x + 6, y + 4, x + 22, y + 20, base & 0xFFFFFF | 0xA0000000);
         int room = w - 28 - (e.kind == Kind.TOGGLE ? 58 : e.kind == Kind.COLOR ? 116 : e.kind == Kind.RANGE ? 92 : 72); String desc = e.title.startsWith("Version ") ? Update.status : e.desc.equals("Media") ? Media.info() : e.desc.startsWith("Struktur:") ? Finder.info(Finder.Kind.valueOf(e.desc.substring(9))) : e.desc;
         if (e.kind == Kind.KEY) { String x2 = conflict(e.key); if (x2 != null) desc = "Doppelt belegt: " + x2; }
