@@ -25,10 +25,10 @@ class ListScreen extends Panel {
     @Override public boolean mouseScrolled(double x, double y, double h, double v) { off -= (int) Math.signum(v); rebuildWidgets(); return true; }
     @Override void paint(GuiGraphics g, int mx, int my, float t) {
         super.paint(g, mx, my, t);
-        for (int i = 0; i < 3; i++) { int x = px + 32 + i * 94 + 44, r = Config.get().ranges[i]; g.drawCenteredString(font, Waypoint.CATS[i], x, py + 29, 0xFF000000 | Waypoint.CAT_COLORS[i]); g.drawCenteredString(font, r <= 0 ? "immer" : "bis " + r + " m", x, py + 44, Draw.TEXT); }
+        for (int i = 0; i < 3; i++) { int x = px + 32 + i * 94 + 44, r = Config.get().ranges[i]; Draw.center(g, font, Waypoint.CATS[i], x, py + 29, 0xFF000000 | Waypoint.CAT_COLORS[i]); Draw.center(g, font, r <= 0 ? "immer" : "bis " + r + " m", x, py + 44, Draw.TEXT); }
         List<Waypoint> l = view();
-        if (l.isEmpty() && !Waypoints.all().isEmpty()) { g.drawCenteredString(font, "Hier ist noch nichts. Mit dem Stern werden sie Favoriten.", width / 2, py + 130, Draw.MUTED); return; }
-        if (l.isEmpty()) { g.drawCenteredString(font, "Noch keine Waypoints. Drücke im Spiel " + PvpMod.name(PvpMod.MARK) + ".", width / 2, py + 120, Draw.MUTED); return; }
+        if (l.isEmpty() && !Waypoints.all().isEmpty()) { Draw.center(g, font, "Hier ist noch nichts. Mit dem Stern werden sie Favoriten.", width / 2, py + 130, Draw.MUTED); return; }
+        if (l.isEmpty()) { Draw.center(g, font, "Noch keine Waypoints. Drücke im Spiel " + PvpMod.name(PvpMod.MARK) + ".", width / 2, py + 120, Draw.MUTED); return; }
         String here = Waypoints.dim();
         for (int i = 0; i < ROWS && i + off < l.size(); i++) {
             Waypoint w = l.get(i + off); int y = py + 82 + i * 23; Draw.round(g, px + 8, y, pw - 16, 20, 0x0CFFFFFF);

@@ -29,5 +29,5 @@ class PayScreen extends Panel {
         String n = who.strip(); long l = money(sum); if (!n.matches("[.A-Za-z0-9_]{1,17}")) { info = "Schreib einen Spielernamen hinein."; return; } if (l < 0) { info = "Betrag so schreiben: 5000, 10k oder 1,5m"; return; }
         minecraft.setScreen(new SureScreen(parent, "Wirklich schicken?", "Ja, schicken", () -> smp.run("pay " + n + " " + l), nice(l), "gehen an " + n + ".", "Das kannst du nicht zurückholen."));
     }
-    @Override void paint(GuiGraphics g, int mx, int my, float t) { super.paint(g, mx, my, t); g.drawString(font, info, px + 12, py + 31, 0xFFC5CBD3, false); }
+    @Override void paint(GuiGraphics g, int mx, int my, float t) { super.paint(g, mx, my, t); g.drawString(font, info, px + 12, py + 31, Draw.SOFT, false); }
 }

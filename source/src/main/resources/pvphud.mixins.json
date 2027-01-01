@@ -22,7 +22,13 @@
     "NightMixin",
     "BannerMixin",
     "ArmorMixin",
-    "DropMixin"
+    "DropMixin",
+    "ParticleMixin",
+    "FarMixin",
+    "LimitMixin",
+    "ChestLookMixin",
+    "PoseMixin",
+    "NameMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -32,7 +32,7 @@ final class Effects {
             g.blitSprite(RenderPipelines.GUI_TEXTURED, Gui.getMobEffectSprite(e.getEffect()), 5, y, 18, 18);
             g.drawString(f, name(e), 28, y, Draw.TEXT, true);
             boolean soon = !e.isInfiniteDuration() && e.getDuration() <= 200;
-            int c = soon ? (e.getDuration() / 5 % 2 == 0 ? 0xFFFF5C5C : 0xFFFFB0B0) : !e.isInfiniteDuration() && e.getDuration() <= 600 ? 0xFFFFD54F : e.getEffect().value().getCategory() == MobEffectCategory.HARMFUL ? 0xFFFF9F5A : 0xFF7BE38B;
+            int c = soon ? (e.getDuration() / 5 % 2 == 0 ? 0xFFFF5C5C : 0xFFFFB0B0) : !e.isInfiniteDuration() && e.getDuration() <= 600 ? 0xFFFFD54F : e.getEffect().value().getCategory() == MobEffectCategory.HARMFUL ? 0xFFFF9F5A : Draw.GOOD;
             g.drawString(f, time(e), 28, y + 10, c, true);
         }
         g.pose().popMatrix();

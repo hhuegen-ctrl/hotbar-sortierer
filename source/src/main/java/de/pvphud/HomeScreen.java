@@ -21,7 +21,7 @@ class HomeScreen extends Panel {
     private int at(double x, double y) { for (int i = 0; i < ICONS.length; i++) { int a = px + 13 + i % 12 * 19, b = py + 82 + i / 12 * 20; if (x >= a && x < a + 18 && y >= b && y < b + 18) return i; } return -1; }
     @Override public boolean mouseClicked(MouseButtonEvent e, boolean d) { int i = at(e.x(), e.y()); if (i >= 0 && e.button() == 0) { icon = ICONS[i]; return true; } return super.mouseClicked(e, d); }
     @Override void paint(GuiGraphics g, int mx, int my, float t) {
-        super.paint(g, mx, my, t); g.drawString(font, "Notiz", px + 12, py + 30, 0xFFC5CBD3, false); g.drawString(font, "Bild", px + 12, py + 69, 0xFFC5CBD3, false); int h = at(mx, my);
+        super.paint(g, mx, my, t); g.drawString(font, "Notiz", px + 12, py + 30, Draw.SOFT, false); g.drawString(font, "Bild", px + 12, py + 69, Draw.SOFT, false); int h = at(mx, my);
         for (int i = 0; i < ICONS.length; i++) { int a = px + 13 + i % 12 * 19, b = py + 82 + i / 12 * 20; if (ICONS[i] == icon) Draw.grad(g, a, b, 18, 18, Draw.ACCENT, Draw.ACCENT2); else Draw.round(g, a, b, 18, 18, i == h ? 0x50FFFFFF : 0x20FFFFFF); g.renderItem(MenuScreen.stack(ICONS[i]), a + 1, b + 1); }
     }
 }

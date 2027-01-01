@@ -29,6 +29,9 @@ final class Extras {
         if (Friends.state(to) == null) return to.name + " ist gerade offline."; long now = System.currentTimeMillis(); if (now - skinSend < 5000) return "Warte kurz, bevor du noch einen schickst."; skinSend = now; String s = pack(px); int n = (s.length() + PART - 1) / PART;
         for (int i = 0; i < n; i++) { FriendEvent e = new FriendEvent(); e.k = "skin"; e.rev = now; e.i = i; e.n = n; e.slim = slim; e.data = s.substring(i * PART, Math.min(s.length(), (i + 1) * PART)); Friends.event(to.code, e); } return null;
     }
+    static Gift lastGift; private static final Map<String, Long> starRate = new HashMap<>();
+    /** Sterne für den eigenen Skin oder ein geschenkter Umhang. */
+    static void small(Friends.Friend f, FriendEvent e) { long now = System.currentTimeMillis(); String n = f.name.isEmpty() ? "Freund" : f.name; if (now - starRate.getOrDefault(f.code, 0L) < 2000) return; starRate.put(f.code, now); if (e.k.equals("star")) { String s = n + " gibt deinem Skin " + "★".repeat(e.x) + "☆".repeat(5 - e.x); SkinMore.stars = s; Alerts.show(s, 0xFFD54F, 4000); PvpMod.chat(s); return; } int[] p = Cape.unpack(e.data); if (p == null) return; CapeMore.gift = new CapeMore.Gift(n, p); Alerts.show(n + " schenkt dir einen Umhang!", 0x7BE38B, 4000); }
     // ---- Kits verschicken ----
     record KitGift(String code, String name, String kit, Map<Integer, com.google.gson.JsonElement> slots) {} static final Map<String, KitGift> kits = new LinkedHashMap<>(); private static class KitData { String name; Map<Integer, com.google.gson.JsonElement> slots; } private static long kitSend;
     static String zip(String s) { Deflater d = new Deflater(9); d.setInput(s.getBytes(java.nio.charset.StandardCharsets.UTF_8)); d.finish(); ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] t = new byte[4096]; while (!d.finished()) o.write(t, 0, d.deflate(t)); d.end(); return Base64.getEncoder().encodeToString(o.toByteArray()); }
@@ -41,7 +44,7 @@ final class Extras {
         long now = System.currentTimeMillis(); String n = f.name.isEmpty() ? "Freund" : f.name;
         if (e.k.equals("go")) { if (!Config.get().goTimer || Minecraft.getInstance().player == null || now - goRate.getOrDefault(f.code, 0L) < 2500) return; goRate.put(f.code, now); run(e.x, n); return; }
         boolean kit = e.k.equals("kit"); String pk = f.code + (kit ? "k" : ""); Parts p = parts.get(pk); if (p == null || p.rev != e.rev || p.p.length != e.n) { if (now - skinRate.getOrDefault(pk, 0L) < 4000) return; skinRate.put(pk, now); p = new Parts(); p.rev = e.rev; p.p = new String[e.n]; parts.put(pk, p); } p.p[e.i] = e.data; for (String x : p.p) if (x == null) return; parts.remove(pk); if (kit) { kit(f, n, String.join("", p.p)); return; }
-        int[] px = unpack(String.join("", p.p)); if (px == null) return; gifts.remove(f.code); gifts.put(f.code, new Gift(f.code, n, px, e.slim)); Alerts.show(n + " schickt dir einen Skin! Drück " + PvpMod.name(PvpMod.MENU), 0x7BE38B, 5000); Alerts.sound(SoundEvents.PLAYER_LEVELUP, .6f, 1.4f);
+        int[] px = unpack(String.join("", p.p)); if (px == null) return; gifts.remove(f.code); lastGift = new Gift(f.code, n, px, e.slim); gifts.put(f.code, lastGift); Alerts.show(n + " schickt dir einen Skin! Drück " + PvpMod.name(PvpMod.MENU), 0x7BE38B, 5000); Alerts.sound(SoundEvents.PLAYER_LEVELUP, .6f, 1.4f);
     }
     static List<Gift> open() { gifts.values().removeIf(g -> Friends.data().list.stream().noneMatch(f -> f.code.equals(g.code))); return new ArrayList<>(gifts.values()); }
 }

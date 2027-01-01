@@ -13,14 +13,21 @@ import java.util.function.*;
 public class MenuScreen extends Panel {
     private static final int SIDE = 112, CARD = 28, HEAD = 18;
     enum Kind { TOGGLE, BUTTON, RANGE, KEY, COLOR, DESIGN }
-    private record Entry(Kind kind, Item icon, String title, String desc, BooleanSupplier get, Consumer<Boolean> set, Supplier<String> button, Runnable run, int cat, KeyMapping key, boolean on) {}
+    private record Entry(Kind kind, Item icon, String title, String desc, BooleanSupplier get, Consumer<Boolean> set, Supplier<String> button, Runnable run, int cat, KeyMapping key, boolean on) { Entry right(Consumer<Boolean> r) { return new Entry(kind, icon, title, desc, get, r, button, run, cat, key, on); } }
     private record Sub(String name, List<Entry> list) {}
     private record Group(String name, Item icon, String desc, List<Sub> subs) { Stream2 count() { int on = 0, all = 0; if (!name.equals("Server") && icon != Items.CAMPFIRE && !name.equals("Musik")) for (Sub s : subs) for (Entry e : s.list) if (e.kind == Kind.TOGGLE) { all++; if (e.get.getAsBoolean()) on++; } return new Stream2(on, all); } }
     private record Stream2(int on, int all) {}
     private record Row(int y, int h, String id, Sub sub, Entry e) {}
+    private static final String ALLSW = "Alle Schalter", RECENT = "Zuletzt geändert", SIMPLE = "Einfacher Modus", FAVS = "★ Favoriten"; private static final String[] HINTS = {FAVS, "Zuletzt geändert", "Kit", "Kamera", "Design", "Freunde"};
+    /** Vorschläge, solange die Suche leer ist. */
+    private boolean hints() { return search != null && search.isFocused() && query.isBlank(); } private int hintAt(double x, double y) { if (!hintsOpen || x < px + 6 || x >= px + SIDE - 2 || y < py + 44 || y >= py + 44 + HINTS.length * 15) return -1; return (int) ((y - py - 44) / 15); } private boolean hintsOpen; private static final Set<String> EASY = Set.of("PvP-Anzeige", "Herzen-Zahl", "Roter Bildschirm", "Trank-Effekte", "Minimap", "Waypoints", "FPS-Boost", "Koordinaten", "Totem-Anzeige", "Treffer-Töne", "Selbst-Update", "Einfacher Modus", "Trainingswelt", "Alle Warnungen", "Skin-Editor", "Freunde");
+    private static boolean special() { return Set.of(ALLSW, RECENT, SIMPLE, FAVS).contains(query); }
+    static String test = ""; void jump(int y) { query = ""; search.setValue(""); target = scroll = y; layout(); scroll = target; }
+    private void find(String s) { query = s; if (search != null) search.setValue(s); target = scroll = 0; reload(); }
+    private static boolean fits(Entry e, String q, String s, String g) { Config c = Config.get(); if (q.equals(ALLSW.toLowerCase(Locale.ROOT))) return e.kind == Kind.TOGGLE; if (q.equals(RECENT.toLowerCase(Locale.ROOT))) return c.recent.contains(e.title); if (q.equals(FAVS.toLowerCase(Locale.ROOT))) return c.favs.contains(e.title); if (q.equals(SIMPLE.toLowerCase(Locale.ROOT))) return EASY.contains(e.title); return (e.title + " " + Eng.t(e.title) + " " + e.desc + " " + s + " " + g).toLowerCase(Locale.ROOT).contains(q); }
     static int open; private static String query = ""; private static final Map<Item, ItemStack> STACKS = new HashMap<>(); private final Map<String, Float> anim = new HashMap<>();
     private List<Group> groups = List.of(); private List<Row> rows = new ArrayList<>(); private int total; private float scroll, target; private long last = Util.getMillis(); private float dt; private EditBox search; private KeyMapping waiting; private long shown = Util.getMillis(); private float tab = open; private static float side; private float sideTarget = side; private int drag; private double grab;
-    MenuScreen() { super(null, "PvP-Mod", 420, 290); }
+    MenuScreen() { super(null, "PvP-Mod", 420, 290); if (Config.get().simple && query.isBlank()) query = SIMPLE; if (!test.isEmpty()) query = test; }
     private static Entry toggle(Item i, String t, String d, BooleanSupplier g, Consumer<Boolean> s, boolean on) { return new Entry(Kind.TOGGLE, i, t, d, g, s, null, null, -1, null, on); }
     private static Entry button(Item i, String t, String d, Supplier<String> b, Runnable r, boolean on) { return new Entry(Kind.BUTTON, i, t, d, null, null, b, r, -1, null, on); }
     private static Entry range(int cat, Item i) { return new Entry(Kind.RANGE, i, Waypoint.CATS[cat], "Sichtbar bis", null, null, null, null, cat, null, true); }
@@ -28,7 +35,7 @@ public class MenuScreen extends Panel {
     private static Sub sub(String n, Entry... e) { return new Sub(n, List.of(e)); }
     static ItemStack stack(Item i) { return STACKS.computeIfAbsent(i, ItemStack::new); }
     private List<Group> build() {
-        Config c = Config.get(); boolean own = minecraft.hasSingleplayerServer(); String ip = Waypoints.serverIp();
+        Config c = Config.get(); var trash = Perf.old(); var saved = Perf.backups(); boolean own = minecraft.hasSingleplayerServer(); String ip = Waypoints.serverIp();
         return List.of(
             new Group("PvP-Anzeige", Items.DIAMOND_SWORD, "Alles Wichtige im Kampf auf einen Blick", List.of(
                 sub("Leben",
@@ -178,25 +185,73 @@ public class MenuScreen extends Panel {
                     button(Items.SPECTRAL_ARROW, "Voriges Lied", "Ein Lied zurück", () -> "Zurück", () -> Media.send("zurueck"), Media.on()),
                     button(Items.BELL, "Lautstärke dort", "Ändert nur die Musik-App", () -> Media.state == null ? "–" : Media.state.volume() + " %", Media::volume, Media.on())))),
             new Group("Leistung", Items.REDSTONE, "Mehr FPS herausholen", List.of(
-                sub("Grafik", button(Items.FIREWORK_ROCKET, "FPS-Boost", new String[]{"Deine eigenen Einstellungen", "Ohne Wolken, Sichtweite bis 12", "Volles Tempo, Sichtweite bis 8"}[c.boost], () -> Boost.NAMES[c.boost], () -> { c.boost = (c.boost + 1) % 3; Boost.apply(c.boost); reload(); }, true),
+                sub("Grafik", button(Items.FIREWORK_ROCKET, "FPS-Boost", new String[]{"Deine eigenen Einstellungen", "Ohne Wolken, Sichtweite bis 12", "Volles Tempo, Sichtweite bis 8", "Alles für große Kämpfe, Sicht bis 6"}[Boost.level()], () -> Boost.NAMES[Boost.level()], () -> { Boost.set((Boost.level() + 1) % 4); reload(); }, true),
                     button(Items.SPYGLASS, "FPS-Bericht", "Was bremst dein Spiel?", () -> "Ansehen", () -> minecraft.setScreen(new Fps(this)), true)),
                 sub("Updates",
                     toggle(Items.HOPPER, "Selbst-Update", "Holt neue Versionen von GitHub", () -> c.autoUpdate, v -> { c.autoUpdate = v; if (v) Update.check(true); }, true),
                     button(Items.WRITABLE_BOOK, "Was ist neu?", "Alle Neuerungen kurz erklärt", () -> "Ansehen", () -> minecraft.setScreen(new News(this)), true),
-                    button(Items.PAPER, "Version " + Update.version(), Update.status, () -> "Prüfen", () -> { Update.check(true); reload(); }, true)))),
+                    button(Items.PAPER, "Version " + Update.version(), Update.status, () -> "Prüfen", () -> { Update.check(true); reload(); }, true),
+                    button(Items.SPECTRAL_ARROW, "Zurück zur alten Version", Update.old() == null ? "Gibt es nach dem nächsten Update" : "Version " + Update.old(), () -> "Zurück", () -> minecraft.setScreen(new SureScreen(this, "Alte Version nehmen?", "Ja, zurück", Update::back, "Version " + Update.old() + " kommt beim nächsten Start.", "Das Selbst-Update geht dabei aus.")), Update.old() != null)),
+                sub("Mehr FPS",
+                    button(Items.CLOCK, "Vorher und nachher", Perf.after > 0 ? "Ohne " + Perf.before + ", mit Boost " + Perf.after + " FPS" : "Misst 18 Sekunden in der Welt", () -> "Messen", () -> { minecraft.setScreen(null); Perf.startCompare(); }, minecraft.level != null),
+                    toggle(Items.ENDER_CHEST, "Eigener Boost je Server", "Merkt sich, was du wo einstellst", () -> c.perServerBoost, v -> { c.perServerBoost = v; Boost.apply(Boost.level()); }, true),
+                    button(Items.TNT, "Explosionen", "Crystals machen sonst viel Rauch", () -> new String[]{"NORMAL", "EINFACH", "KEINE"}[c.fewBoom], () -> c.fewBoom = (c.fewBoom + 1) % 3, true),
+                    toggle(Items.WHITE_WOOL, "Weniger Tiere in der Ferne", "Ab 24 Blöcken, auch Items", () -> c.fewMobs, v -> c.fewMobs = v, true),
+                    toggle(Items.RED_BED, "Weniger FPS, wenn du weg bist", "15 FPS, wenn ein anderes Fenster vorne ist", () -> c.idleFps, v -> c.idleFps = v, true)),
+                sub("Messen",
+                    button(Items.FILLED_MAP, "FPS über den Tag", "Jede Minute ein Punkt", () -> "Ansehen", () -> minecraft.setScreen(new Curves(this, 1)), true),
+                    button(Items.ENDER_PEARL, "Ping-Kurve", "Mit Test deiner Verbindung", () -> "Ansehen", () -> minecraft.setScreen(new Curves(this, 0)), true),
+                    button(Items.CAMPFIRE, "Startzeit", Perf.data().starts.isEmpty() ? "Wird beim Start gemessen" : "Zuletzt " + Perf.data().starts.get(Perf.data().starts.size() - 1) + " Sekunden", () -> "Ansehen", () -> minecraft.setScreen(new Curves(this, 2)), true),
+                    toggle(Items.CHEST, "Arbeitsspeicher anzeigen", "Neben den FPS", () -> c.mem, v -> c.mem = v, c.hud && c.fps),
+                    toggle(Items.BLAZE_POWDER, "Hitze-Tipp", "Wenn der PC zu warm wird", () -> c.heat, v -> c.heat = v, true)),
+                sub("Mods und Fehler",
+                    button(Items.BOOKSHELF, "Deine Mods", "Was macht welche Mod?", () -> "Ansehen", () -> minecraft.setScreen(new Mods(this)), true),
+                    button(Items.PAPER, "Fehler-Bericht", "Zum Verschicken an Claude", () -> "Erstellen", () -> { Perf.saveReport(); reload(); }, true),
+                    button(Items.BONE, "Letzter Absturz", Crash.newest() == null ? "Bisher keiner" : "Was war da los?", () -> "Erklären", () -> minecraft.setScreen(new Crash(this, Crash.newest())), Crash.newest() != null),
+                    button(Items.LAVA_BUCKET, "Alte Logs löschen", trash.isEmpty() ? "Alles sauber" : trash.size() + " Dateien, " + String.format(Locale.GERMANY, "%.1f MB", Perf.size(trash) / 1048576f), () -> "Löschen", () -> minecraft.setScreen(new SureScreen(this, "Alte Logs löschen?", "Ja, löschen", () -> { PvpMod.msg(Perf.clean() + " Dateien gelöscht"); reload(); }, trash.size() + " alte Protokolle von Minecraft.", "Welten und Bilder bleiben natürlich da.")), !trash.isEmpty())),
+                sub("Sicherung",
+                    button(Items.SHULKER_BOX, "Einstellungen sichern", "Auch für einen anderen PC", () -> "Sichern", () -> { try { Perf.backup(); PvpMod.msg("Gesichert"); if (System.getProperty("fabric.client.gametest") == null) Util.getPlatform().openPath(Perf.saves()); } catch (java.io.IOException e) { PvpMod.LOG.warn("Sicherung", e); PvpMod.msg("Das ging leider nicht"); } reload(); }, true),
+                    button(Items.ENDER_CHEST, "Sicherung laden", saved.isEmpty() ? "Noch keine da" : saved.get(0).getFileName().toString().replace(".zip", ""), () -> "Laden", () -> minecraft.setScreen(new SureScreen(this, "Sicherung laden?", "Ja, laden", () -> { try { Perf.restore(saved.get(0)); PvpMod.chat("Geladen. Starte Minecraft jetzt neu, bis dahin wird nichts gespeichert."); } catch (java.io.IOException e) { PvpMod.LOG.warn("Sicherung laden", e); PvpMod.msg("Diese Datei ist keine Sicherung"); } }, "Alle Einstellungen der Mod werden ersetzt.", "Die neueste Datei im Ordner wird genommen.")), !saved.isEmpty())),
+                sub("Übersicht",
+                    button(Items.NETHER_STAR, "Deine Favoriten", c.favs.isEmpty() ? "Rechtsklick auf eine Karte merkt sie" : c.favs.size() + " gemerkt", () -> "Zeigen", () -> find(FAVS), !c.favs.isEmpty()),
+                    button(Items.LEVER, "Alle Schalter", "Alles auf einen Blick", () -> "Zeigen", () -> find(ALLSW), true),
+                    button(Items.CLOCK, "Zuletzt geändert", c.recent.isEmpty() ? "Noch nichts umgestellt" : c.recent.get(0), () -> "Zeigen", () -> find(RECENT), !c.recent.isEmpty()),
+                    toggle(Items.OAK_SIGN, "Einfacher Modus", "Nur die wichtigsten Schalter", () -> c.simple, v -> { c.simple = v; find(v ? SIMPLE : ""); }, true)))),
             new Group("Aussehen", Items.PAINTING, "Designs, Farbe und Platz", List.of(
                 new Sub("Designs", designs()),
                 sub("Startbildschirm", toggle(Items.ITEM_FRAME, "Eigener Startbildschirm", "Im Design, mit deinem Skin", () -> c.titleLook, v -> c.titleLook = v, true)),
                 sub("Skin und Umhang", button(Items.PLAYER_HEAD, "Skin-Editor", "Skin in 3D drehen und bemalen", () -> "Öffnen", () -> minecraft.setScreen(new SkinScreen(this)), minecraft.player != null),
                     button(Items.BRUSH, "Umhang malen", "Sehen nur du und Freunde mit der Mod", () -> "Malen", () -> minecraft.setScreen(new CapeScreen(this)), true),
                     toggle(Items.ELYTRA, "Umhang anziehen", "Dein selbst gemalter Umhang", () -> c.cape, v -> c.cape = v, true),
+                    button(Items.GOLDEN_HELMET, "Hüte, Flügel und mehr", "Auch Name in Farbe, Spuren und Tänze", () -> "Aussuchen", () -> minecraft.setScreen(new DecoScreen(this)), minecraft.player != null),
+                    button(Items.NETHERITE_CHESTPLATE, "Rüstung anprobieren", "Mit Verzierungen und deinem Schild", () -> "Anziehen", () -> minecraft.setScreen(new Dress(this)), minecraft.player != null),
                     toggle(Items.PLAYER_HEAD, "Umhänge von Freunden", "Zeigt dir auch ihre", () -> c.friendCapes, v -> { c.friendCapes = v; if (!v) for (var f : Friends.data().list) Cape.drop(f.name); }, c.friends)),
                 sub("Hotbar", toggle(Items.DIAMOND_SWORD, "Hotbar im Design", "In den Farben deines Designs", () -> c.hotbar, v -> c.hotbar = v, true)),
                 sub("Farbe und Bewegung", new Entry(Kind.COLOR, Items.BRUSH, "Farbe", "Passend oder eigene", null, null, null, null, -1, null, true),
                     toggle(Items.FEATHER, "Animationen", "Bewegung im Menü", () -> c.anim, v -> c.anim = v, true), toggle(Items.FIREWORK_STAR, "Klick-Animation", "Nur in den Menüs der Mod", () -> c.clicks, v -> c.clicks = v, true)),
                 sub("Anzeigen",
                     button(Items.ITEM_FRAME, "Verschieben und Größe", "Mit Maus und Mausrad anpassen", () -> "Öffnen", () -> minecraft.setScreen(new LayoutScreen(this)), c.hud || c.friends),
-                    button(Items.BARRIER, "Zurücksetzen", "Alle Anzeigen an den alten Platz", () -> "Reset", () -> { c.hudPos = new Layout(0, 0); c.fxPos = new Layout(1, 0); c.friendPos = Config.friendDefault(); }, true)))),
+                    button(Items.BARRIER, "Zurücksetzen", "Alle Anzeigen an den alten Platz", () -> "Reset", () -> { c.hudPos = new Layout(0, 0); c.fxPos = new Layout(1, 0); c.friendPos = Config.friendDefault(); }, true)),
+                sub("Design von selbst",
+                    toggle(Items.CLOCK, "Nach Uhrzeit", "Morgens Blüten, abends Glut, nachts Sterne", () -> c.byTime, v -> { c.byTime = v; Draw.tick(); }, true),
+                    toggle(Items.ENDER_EYE, "Für jeden Server eins", "Merkt sich dort deine Wahl", () -> c.byServer, v -> { c.byServer = v; Draw.tick(); }, true),
+                    button(Items.PAPER, "An Freunde schicken", "Dein Design, auch das eigene", () -> "Schicken", Style::send, c.friends && !Friends.data().list.isEmpty()),
+                    button(Items.ENDER_CHEST, "Geschenktes Design", Style.gift == null ? "Gerade keins da" : "Von " + Style.gift.name(), () -> "Nehmen", () -> { Style.wear(); reload(); }, Style.gift != null)),
+                sub("Menü",
+                    button(Items.SPYGLASS, "Schrift und Menü", "Alles größer oder kleiner", () -> Style.SIZE[c.menuSize], () -> { c.menuSize = (c.menuSize + 1) % 3; Config.save(); minecraft.setScreen(new MenuScreen()); }, true),
+                    toggle(Items.GLOWSTONE, "Heller Modus", "Helle Fenster, dunkle Schrift", () -> c.light, v -> c.light = v, true),
+                    toggle(Items.STONE, "Eckige Knöpfe", "Aus: runde Ecken", () -> c.square, v -> c.square = v, true),
+                    toggle(Items.ORANGE_DYE, "Für Farbenblinde", "Blau und Orange statt Grün und Rot", () -> c.blind, v -> c.blind = v, true),
+                    button(Items.SNOWBALL, "Schnee oder Blätter", "Fallen hinter dem Menü", () -> Style.FALL[c.fall], () -> c.fall = (c.fall + 1) % 3, true),
+                    toggle(Items.NETHER_STAR, "Sterne an der Maus", "Fliegen deiner Maus hinterher", () -> c.mouseStars, v -> c.mouseStars = v, c.anim),
+                    button(Items.ARROW, "Mauszeiger", "In den Farben vom Design", () -> Style.CURSOR[c.cursor], () -> c.cursor = (c.cursor + 1) % Style.CURSOR.length, true),
+                    toggle(Items.PAINTING, "Eigenes Hintergrundbild", Style.hasImage() ? "Hinter allen Menüs der Mod" : "Wähl zuerst ein Bild", () -> c.backImage && Style.hasImage(), v -> c.backImage = v, Style.hasImage()),
+                    button(Items.ITEM_FRAME, "Bild wählen", "Klick einen Screenshot an", () -> "Wählen", () -> { var q = new ShotScreen(this); q.pick = x -> { Style.setImage(x.path()); minecraft.setScreen(new MenuScreen()); }; minecraft.setScreen(q); }, true),
+                    toggle(Items.CHEST, "Inventar im Design", "Rahmen um Inventar und Kisten", () -> c.invLook, v -> c.invLook = v, true)),
+                sub("Start und Laden",
+                    button(Items.NAME_TAG, "Eigener Text", c.titleText.isEmpty() ? "Auf dem Startbildschirm" : c.titleText, () -> "Ändern", () -> minecraft.setScreen(new AskScreen(this, "Eigener Text", "Steht unter dem Minecraft-Logo. Leer: kein Text", "z. B. Viel Glück, Danger!", 40, List.of(), new AskScreen.Act("Speichern", t -> { c.titleText = FriendEvent.text(t, 40); Config.save(); return null; }))), c.titleLook),
+                    toggle(Items.PAINTING, "Diashow beim Start", "Deine Screenshots im Hintergrund", () -> c.slides, v -> c.slides = v, c.titleLook),
+                    toggle(Items.BOOK, "Tipps beim Laden", "Kurze PvP-Tipps", () -> c.loadTips, v -> c.loadTips = v, true)))),
             new Group("Screenshots", Items.ITEM_FRAME, "Deine Bilder aus dem Spiel", List.of(
                 sub("Screenshots",
                     button(Items.PAINTING, "Screenshots ansehen", "Alle Bilder, neueste zuerst", () -> "Ansehen", () -> minecraft.setScreen(new ShotScreen(this)), true),
@@ -208,7 +263,22 @@ public class MenuScreen extends Panel {
                 sub("Einkaufen", button(Items.GOLD_INGOT, "Einkaufsliste", Shop.data().plans.isEmpty() ? "Für Farmen und Projekte" : Shop.data().plans.size() + (Shop.data().plans.size() == 1 ? " Liste" : " Listen") + ", Taste " + PvpMod.name(PvpMod.SHOP), () -> "Öffnen", () -> minecraft.setScreen(new ShopScreen(this)), true)),
                 sub("Merken", button(Items.WRITABLE_BOOK, "Notizblock", Notes.lines() == 0 ? "Für jeden Server getrennt" : Notes.lines() + (Notes.lines() == 1 ? " Zeile" : " Zeilen") + " aufgeschrieben", () -> "Öffnen", () -> minecraft.setScreen(new Notes(this)), minecraft.level != null),
                     button(Items.CLOCK, "Wecker", Alarm.data().list.isEmpty() ? "Sagt dir nach Minuten Bescheid" : Alarm.data().list.size() + " gestellt", () -> "Stellen", () -> minecraft.setScreen(new Alarm(this)), true)),
-                sub("Inventar", button(Items.BUNDLE, "Inventar-Warnung", "Ton, wenn es fast voll ist", () -> c.invWarn == 0 ? "AUS" : "bei " + c.invWarn + " frei", () -> c.invWarn = c.invWarn == 0 ? 1 : c.invWarn == 1 ? 2 : c.invWarn == 2 ? 5 : c.invWarn == 5 ? 9 : 0, true)))),
+                sub("Inventar", button(Items.BUNDLE, "Inventar-Warnung", "Ton, wenn es fast voll ist", () -> c.invWarn == 0 ? "AUS" : "bei " + c.invWarn + " frei", () -> c.invWarn = c.invWarn == 0 ? 1 : c.invWarn == 1 ? 2 : c.invWarn == 2 ? 5 : c.invWarn == 5 ? 9 : 0, true),
+                    tool(Items.PAINTING, Tools.T.FOTO, "Was fehlt nach der Reise?", minecraft.player != null)),
+                sub("Werkzeuge",
+                    button(Items.CLOCK, "Stoppuhr", Fun.watch() ? "Steht bei " + Fun.clock(Fun.time()) + ", Rechtsklick: weg" : "Läuft unten rechts mit", () -> Fun.since > 0 ? "Stopp" : "Start", Fun::toggle, true).right(v -> Fun.reset()),
+                    tool(Items.PAPER, Tools.T.AUFGABEN, Fun.data().todo.stream().filter(x -> !x.done).count() + " offen", true), tool(Items.FILLED_MAP, Tools.T.KALENDER, "Termine und Geburtstage", true), tool(Items.COMPARATOR, Tools.T.RECHNER, "Auch in Stapeln", true), tool(Items.QUARTZ_BLOCK, Tools.T.ZUFALL, "Würfel, Münze und Entscheider", true), tool(Items.WRITABLE_BOOK, Tools.T.WOERTER, "Aufschreiben und abfragen", true),
+                    button(Items.COMPASS, "Schnell-Rad", "8 Knöpfe auf Taste " + PvpMod.name(PvpMod.WHEEL), () -> "Öffnen", () -> minecraft.setScreen(new Wheel()), minecraft.player != null)),
+                sub("Lexikon",
+                    button(Items.KNOWLEDGE_BOOK, "Item-Lexikon", "Alles auf Deutsch, mit Rezepten", () -> "Öffnen", () -> minecraft.setScreen(new Lexicon(this, false)), true),
+                    button(Items.ZOMBIE_HEAD, "Monster-Lexikon", "Herzen, Schwächen und Tipps", () -> "Öffnen", () -> minecraft.setScreen(new Lexicon(this, true)), true)),
+                sub("Jeden Tag neu",
+                    button(Items.DIAMOND_SWORD, "Tipp des Tages", Fun.day(Fun.TIP, 0), () -> "Lesen", () -> note("Tipp des Tages", Fun.day(Fun.TIP, 0)), true), button(Items.BOOK, "Wissen des Tages", Fun.day(Fun.FACT, 3), () -> "Lesen", () -> note("Schon gewusst?", Fun.day(Fun.FACT, 3)), true), button(Items.CAKE, "Witz des Tages", Fun.day(Fun.JOKE, 5), () -> "Lesen", () -> note("Witz des Tages", Fun.day(Fun.JOKE, 5)), true),
+                    tool(Items.FIREWORK_ROCKET, Tools.T.RUECKBLICK, "Spielzeit, Siege und mehr", true), tool(Items.CHEST, Tools.T.KAPSEL, "Eine Nachricht an dich später", true)),
+                sub("Rund um die Mod",
+                    tool(Items.NETHER_STAR, Tools.T.WUENSCHE, "Ideen sammeln und an Claude schicken", true), button(Items.ENDER_PEARL, "Einführung", "Für neue Freunde", () -> "Zeigen", () -> minecraft.setScreen(new Intro(this)), true),
+                    toggle(Items.IRON_BLOCK, "Kleiner Roboter", "Sitzt auf dem Menü und gibt Tipps", () -> c.robot, v -> c.robot = v, true), toggle(Items.LEVER, "Controller", Pad.name() == null ? "Gerade keiner angesteckt" : Pad.name(), () -> c.pad, v -> c.pad = v, true), toggle(Items.NAME_TAG, "Menu in English", "Überschriften auf Englisch", () -> c.english, v -> c.english = v, true),
+                    button(Items.TRIAL_KEY, "???", c.secret ? "Du hast das Rätsel gelöst!" : "Nur mit dem richtigen Wort", () -> c.secret ? "Öffnen" : "Rätsel", () -> { if (c.secret) secret(); else minecraft.setScreen(new AskScreen(this, "Das Rätsel", "Ich sterbe für dich und du lebst weiter. Was bin ich?", "Dein Wort", 30, List.of(), new AskScreen.Act("Sagen", t -> { if (!t.toLowerCase(Locale.ROOT).contains("totem")) return "Nein. Überleg, was du in der Nebenhand hast …"; c.secret = true; c.deco.hat = 8; Config.save(); Alerts.sound(net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP, 1, 1); secret(); return null; }))); }, true)))),
             new Group("Helfer", Items.KNOWLEDGE_BOOK, "Bauen, Redstone, Craften und Geld", List.of(
                 sub("Bauen",
                     button(Items.PAINTING, "Farb-Helfer", "Welche Blöcke passen zusammen?", () -> "Öffnen", () -> minecraft.setScreen(new Colors(this)), true),
@@ -224,6 +294,9 @@ public class MenuScreen extends Panel {
                     toggle(Items.WRITABLE_BOOK, "Angebote merken", "Sobald du mit jemandem handelst", () -> c.trades, v -> c.trades = v, true)),
                 sub("Geld", button(Items.GOLD_INGOT, "Gewinn-Rechner", "Was bringt deine Farm?", () -> "Öffnen", () -> minecraft.setScreen(new Profit(this)), true)))));
     }
+    private Entry tool(Item i, Tools.T t, String d, boolean on) { return button(i, t.title, d, () -> "Öffnen", () -> minecraft.setScreen(new Tools(this, t)), on); }
+    private void note(String t, String s) { List<String> l = new ArrayList<>(); String r = s; while (!r.isEmpty()) { String a = font.plainSubstrByWidth(r, 236); int k = a.length() == r.length() ? a.length() : Math.max(1, a.lastIndexOf(' ')); l.add(r.substring(0, k).strip()); r = r.substring(k).strip(); } minecraft.setScreen(new SureScreen(this, t, "Kopieren", () -> minecraft.keyboardHandler.setClipboard(s), l.toArray(String[]::new))); }
+    private void secret() { minecraft.setScreen(new SureScreen(this, "Das geheime Menü", "Party!", () -> { minecraft.setScreen(null); if (minecraft.player != null) { Deco.me().hat = 8; Deco.start(1); for (int i = 0; i < 60; i++) minecraft.level.addParticle(net.minecraft.core.particles.ParticleTypes.TOTEM_OF_UNDYING, minecraft.player.getX(), minecraft.player.getY() + 1, minecraft.player.getZ(), (Math.random() - .5) * .8, Math.random() * .8, (Math.random() - .5) * .8); } }, "Du bist schlau! Du bekommst die Diamant-Krone.", "Sie ist bei „Hüte, Flügel und mehr“ der letzte Hut.", "Verrat das Wort nicht deinen Freunden!")); }
     private static long shareable() { return Waypoints.all().stream().filter(w -> w.death == 0).count(); } private static long shared() { return Waypoints.all().stream().filter(w -> w.share && w.death == 0).count(); }
     private Entry play(Item i, String t, String d, Arena.Setup s) { return button(i, t, d, () -> "Start", () -> ArenaScreen.start(this, s), true); }
     private Entry ex(Item i, Arena.Mode m) { return play(i, m.title, "Bestwert: " + Training.best(m), new Arena.Setup(m)); }
@@ -327,7 +400,7 @@ public class MenuScreen extends Panel {
         if (on) for (Object[] x : q) if (Smp.has((String) x[0])) b.add(cmd(s, (Item) x[1], (String) x[2], (String) x[3], (String) x[0])); if (on && Smp.has("tpa")) b.add(0, ask(s, Items.PLAYER_HEAD, "Teleport-Anfrage", "Zu Freunden oder zu dir holen", "Wählen", () -> player(s), true)); if (on && Smp.has("pay")) b.add(button(Items.GOLD_NUGGET, "Geld schicken", "Mit Sicherheitsfrage", () -> "Wählen", () -> minecraft.setScreen(new PayScreen(this, s, people())), true)); if (b.isEmpty()) b.add(button(Items.BARRIER, on ? "Keine bekannten Befehle" : "Erst beitreten", on ? "Leg dir unten eigene Knöpfe an" : "Dann stehen hier deine Befehle", () -> "–", () -> {}, false)); l.add(new Sub("Befehle", b));
         List<Entry> ow = new ArrayList<>(); for (String x : k.own) ow.add(new Entry(Kind.BUTTON, Items.COMMAND_BLOCK, "/" + x, "Rechtsklick: Knopf löschen", null, v -> k.own.remove(x), () -> "Los", () -> s.run(x), -1, null, on)); ow.add(ask(s, Items.LIME_DYE, "Neuer Knopf", "Für jeden Befehl, den du willst", "Neu", () -> own(s), true)); ow.add(toggle(Items.LEVER, "Sofort ausführen", "Aus: erst im Chat, dann Enter", () -> k.direct, v -> k.direct = v, true)); l.add(new Sub("Eigene Knöpfe", ow)); return new Group(c.mySmp, Items.CAMPFIRE, set ? on ? "Ein Klick schickt den Befehl" : c.myIp : "Trag unten deinen Server ein", l);
     }
-    private static List<Entry> designs() { Item[] ic = {Items.LAPIS_LAZULI, Items.AMETHYST_SHARD, Items.BLAZE_POWDER, Items.ENDER_EYE, Items.SNOWBALL, Items.GOLD_INGOT, Items.EMERALD, Items.NETHER_STAR, Items.BRUSH}; List<Entry> l = new ArrayList<>(); for (int i = 0; i < Look.ALL.length; i++) l.add(new Entry(Kind.DESIGN, ic[i], Look.ALL[i].name(), Look.ALL[i].desc(), null, null, null, null, i, null, true)); l.add(button(Items.BRUSH, "Eigenes Design mischen", "Farben, Bewegung und Musik", () -> "Mischen", () -> { var mc = net.minecraft.client.Minecraft.getInstance(); mc.setScreen(new OwnScreen(mc.screen)); }, true)); return l; }
+    private static List<Entry> designs() { Item[] ic = {Items.LAPIS_LAZULI, Items.AMETHYST_SHARD, Items.BLAZE_POWDER, Items.ENDER_EYE, Items.SNOWBALL, Items.GOLD_INGOT, Items.EMERALD, Items.NETHER_STAR, Items.BRUSH, Items.END_STONE, Items.TROPICAL_FISH, Items.PINK_PETALS, Items.JACK_O_LANTERN, Items.SPRUCE_SAPLING, Items.YELLOW_CONCRETE, Items.RAW_GOLD}; List<Entry> l = new ArrayList<>(); for (int i = 0; i < Look.ALL.length; i++) l.add(new Entry(Kind.DESIGN, ic[i], Look.ALL[i].name(), Look.ALL[i].desc(), null, null, null, null, i, null, true)); l.add(button(Items.BRUSH, "Eigenes Design mischen", "Farben, Bewegung und Musik", () -> "Mischen", () -> { var mc = net.minecraft.client.Minecraft.getInstance(); mc.setScreen(new OwnScreen(mc.screen)); }, true)); return l; }
     private void reload() { groups = build(); layout(); }
     @Override protected void init() {
         pw = Math.min(420, width - 8); ph = Math.min(290, height - 6); place(); open = Mth.clamp(open, 0, 15);
@@ -340,7 +413,7 @@ public class MenuScreen extends Panel {
         rows = new ArrayList<>(); int y = 0; String q = query.strip().toLowerCase(Locale.ROOT); Set<String> closed = Config.get().closed;
         for (int i = 0; i < groups.size(); i++) { Group g = groups.get(i); if (q.isEmpty() && i != open) continue;
             for (Sub s : g.subs) {
-                List<Entry> l = q.isEmpty() ? s.list : s.list.stream().filter(e -> (e.title + " " + e.desc + " " + s.name + " " + g.name).toLowerCase(Locale.ROOT).contains(q)).toList(); if (l.isEmpty()) continue;
+                List<Entry> l = q.isEmpty() ? s.list : s.list.stream().filter(e -> fits(e, q, s.name, g.name)).toList(); if (l.isEmpty()) continue;
                 String id = g.name + "/" + s.name; rows.add(new Row(y, HEAD, id, new Sub(q.isEmpty() ? s.name : g.name + "  ›  " + s.name, l), null)); y += HEAD;
                 if (!q.isEmpty() || !closed.contains(id)) for (Entry e : l) { rows.add(new Row(y, CARD - 3, id + "/" + e.title, null, e)); y += CARD; } y += 4;
             } }
@@ -358,22 +431,23 @@ public class MenuScreen extends Panel {
         for (int i = 0; i < groups.size(); i++) {
             Group o = groups.get(i); int x = px + 6, y = tabY(i); boolean sel = i == open && query.isBlank(), hov = tabAt(mx, my) == i; float a = ease("tab" + i, sel ? 1 : hov ? .35f : 0);
             if (hov && !sel) Draw.round(g, x, y, SIDE - 12, tabY(1) - tabY(0) - 2, 0x18FFFFFF); int ty = (tabY(1) - tabY(0) - 26) / 2;
-            icon(g, o.icon, x + 6 + Math.round(a * 2), y + 4 + ty, 1 + .18f * a); int nc = sel ? 0xFFFFFFFF : hov ? Draw.TEXT : 0xFFB4BCC8, nx = x + 27 + Math.round(a * 3), cut = font.width(o.name) > SIDE - 44 ? o.name.lastIndexOf(' ') : -1; if (cut < 0) g.drawString(font, o.name, nx, y + 8 + ty, nc, false); else { g.drawString(font, o.name.substring(0, cut), nx, y + 3 + ty, nc, false); g.drawString(font, o.name.substring(cut + 1), nx, y + 13 + ty, nc, false); }
+            icon(g, o.icon, x + 6 + Math.round(a * 2), y + 4 + ty, 1 + .18f * a); String on = Eng.t(o.name); int nc = sel ? 0xFFFFFFFF : hov ? Draw.TEXT : Draw.SOFT, nx = x + 27 + Math.round(a * 3), cut = font.width(on) > SIDE - 44 ? on.lastIndexOf(' ') : -1; if (cut < 0) g.drawString(font, on, nx, y + 8 + ty, nc, false); else { g.drawString(font, on.substring(0, cut), nx, y + 3 + ty, nc, false); g.drawString(font, on.substring(cut + 1), nx, y + 13 + ty, nc, false); }
         }
         g.disableScissor(); if (sideMax() > 0) { int[] b = sideBar(); boolean h = drag == 1 || mx >= px + SIDE - 7 && mx < px + SIDE && my >= py + 47 && my < py + 47 + sideH(); int bx = px + SIDE - (h ? 5 : 4); g.fill(bx, py + 47, px + SIDE - 2, py + 47 + sideH(), 0x22FFFFFF); g.fillGradient(bx, b[0], px + SIDE - 2, b[0] + b[1], Draw.ACCENT, Draw.ACCENT2); }
         int fy = py + ph - 21; Draw.side(g, px + 8, fy - 3, SIDE - 16, 1, Draw.alpha(Draw.ACCENT, .5f), Draw.alpha(Draw.ACCENT2, .1f)); int over = footAt(mx, my);
-        for (int i = 0; i < 3; i++) { int bx = footX(i); boolean mute = i == 2 && (c().music == 0 || c().volume <= 0); Draw.round(g, bx, fy, 14, 15, i == over ? Draw.hover() : 0x22FFFFFF); g.drawCenteredString(font, i == 0 ? "<" : i == 1 ? ">" : "\u266A", bx + 7, fy + 4, mute ? 0xFF6B7280 : i == 2 ? Draw.ACCENT : Draw.TEXT); if (mute) for (int k = 0; k < 9; k++) g.fill(bx + 3 + k, fy + 3 + k, bx + 4 + k, fy + 4 + k, 0xFFFF6B6B); }
-        String ln = Look.now().name(); float ls = Math.min(1, 52f / font.width(ln)); g.pose().pushMatrix(); g.pose().translate((footX(0) + 14 + footX(1)) / 2f, fy + 8); g.pose().scale(ls, ls); g.drawCenteredString(font, ln, 0, -4, Draw.ACCENT); g.pose().popMatrix();
-        Group o = groups.get(open); String head = s ? "Suche" : o.name;
+        for (int i = 0; i < 3; i++) { int bx = footX(i); boolean mute = i == 2 && (c().music == 0 || c().volume <= 0); Draw.round(g, bx, fy, 14, 15, i == over ? Draw.hover() : 0x22FFFFFF); Draw.center(g, font, i == 0 ? "<" : i == 1 ? ">" : "\u266A", bx + 7, fy + 4, mute ? 0xFF6B7280 : i == 2 ? Draw.ACCENT : Draw.TEXT); if (mute) for (int k = 0; k < 9; k++) g.fill(bx + 3 + k, fy + 3 + k, bx + 4 + k, fy + 4 + k, Draw.BAD); }
+        String ln = Look.now().name(); float ls = Math.min(1, 52f / font.width(ln)); g.pose().pushMatrix(); g.pose().translate((footX(0) + 14 + footX(1)) / 2f, fy + 8); g.pose().scale(ls, ls); Draw.center(g, font, ln, 0, -4, Draw.ACCENT); g.pose().popMatrix();
+        Group o = groups.get(open); String head = Eng.t(s ? special() ? query : "Suche" : o.name);
         g.pose().pushMatrix(); g.pose().translate(left() + 2, py + 9); g.pose().scale(1.5f, 1.5f); Draw.text(g, font, head, 0, 0); g.pose().popMatrix();
-        long found = rows.stream().filter(r -> r.e != null).count(); g.drawString(font, s ? found + (found == 1 ? " Treffer" : " Treffer") + " für „" + query.strip() + "“" : o.desc, left() + 2, py + 26, Draw.MUTED, false); 
+        long found = rows.stream().filter(r -> r.e != null).count(); g.drawString(font, s ? found + (found == 1 ? " Treffer" : " Treffer") + (special() ? "" : " für „" + query.strip() + "“") : o.desc, left() + 2, py + 26, Draw.MUTED, false); 
         Stream2 n = o.count(); int lw = pw - SIDE - 18; float full = ease("line" + open, s || n.all < 2 ? 1 : n.on / (float) n.all); g.fill(left() + 2, py + 39, left() + 2 + lw, py + 41, 0x20FFFFFF); Draw.side(g, left() + 2, py + 39, Math.round(lw * full), 2, Draw.ACCENT, Draw.ACCENT2);
         if (c().anim) { int gx = left() + 2 + (int) (now % 2600 / 2600f * (lw + 60)) - 30, e = left() + 2 + Math.round(lw * full); for (int k = 0; k < 2; k++) { int x0 = Math.max(left() + 2, gx + k * 15), x1 = Math.min(e, gx + k * 15 + 15); Draw.side(g, x0, py + 39, x1 - x0, 2, k == 0 ? 0x00FFFFFF : 0xC0FFFFFF, k == 0 ? 0xC0FFFFFF : 0x00FFFFFF); } }
         if (!s && n.all > 1) { String c = n.on + " von " + n.all + " an"; int w = font.width(c) + 10; Draw.grad(g, px + pw - 10 - w, py + 8, w, 14, Draw.dark(), Draw.dark2()); g.drawString(font, c, px + pw - 5 - w, py + 11, 0xFFFFFFFF, false); }
-        if (rows.isEmpty()) g.drawCenteredString(font, "Nichts gefunden", left() + listW() / 2, top() + 40, Draw.MUTED);
+        if (rows.isEmpty()) Draw.center(g, font, "Nichts gefunden", left() + listW() / 2, top() + 40, Draw.MUTED);
         g.enableScissor(left(), top(), left() + listW(), top() + listH());
         Row hot = rowAt(mx, my); int num = 0; for (Row r : rows) { int y = top() + r.y - Math.round(scroll); if (y + r.h < top() || y > top() + listH()) continue; float in = c().anim && !s ? 1 - Mth.clamp((now - shown - num * 28) / 200f, 0, 1) : 0; num++; if (in >= 1) continue; g.pose().pushMatrix(); g.pose().translate(in * in * in * 60, 0); if (r.e == null) header(g, r, y, r == hot); else card(g, r, y, r == hot, mx); g.pose().popMatrix(); }
-        g.disableScissor();
+        g.disableScissor(); hintsOpen = hints(); if (hintsOpen) { g.nextStratum(); Draw.round(g, px + 6, py + 44, SIDE - 8, HINTS.length * 15 + 2, 0xFF000000 | Look.now().bottom() & 0xFFFFFF); for (int i = 0; i < HINTS.length; i++) { int y = py + 45 + i * 15; if (hintAt(mx, my) == i) Draw.grad(g, px + 7, y, SIDE - 10, 14, Draw.dark(), Draw.dark2()); g.drawString(font, HINTS[i], px + 12, y + 3, Draw.TEXT, false); } }
+        Robot.draw(g, font, px, py, pw, shown);
         if (total > listH()) { int h = listH(), b = Math.max(16, h * h / total), y = top() + Math.round((h - b) * scroll / (total - h)); g.fill(px + pw - 7, top(), px + pw - 5, top() + h, 0x18FFFFFF); g.fillGradient(px + pw - 7, y, px + pw - 5, y + b, Draw.ACCENT, Draw.ACCENT2); }
     }
     private int tabY(int i) { return py + 47 + i * STEP - Math.round(side); }
@@ -391,8 +465,8 @@ public class MenuScreen extends Panel {
     private void header(GuiGraphics g, Row r, int y, boolean hot) {
         boolean isOpen = !query.isBlank() || !Config.get().closed.contains(r.id); int x = left() + 4, c = hot ? Draw.TEXT : Draw.ACCENT;
         if (isOpen) for (int i = 0; i < 3; i++) g.fill(x + i, y + 7 + i, x + 6 - i, y + 8 + i, c); else for (int i = 0; i < 3; i++) g.fill(x + 1 + i, y + 5 + i, x + 2 + i, y + 11 - i, c);
-        g.drawString(font, r.sub.name, x + 11, y + 5, c, false); int n = r.sub.list.size(); String s = isOpen ? "" : n + (n == 1 ? " Fähigkeit" : " Fähigkeiten"); int w = font.width(s); g.drawString(font, s, left() + listW() - 4 - w, y + 5, Draw.MUTED, false);
-        int a = x + 17 + font.width(r.sub.name), b = left() + listW() - 4 - (w > 0 ? w + 6 : 0); if (b > a) Draw.side(g, a, y + 9, b - a, 1, Draw.alpha(Draw.ACCENT, .45f), Draw.alpha(Draw.ACCENT2, .03f));
+        String sn = Eng.t(r.sub.name); g.drawString(font, sn, x + 11, y + 5, c, false); int n = r.sub.list.size(); String s = isOpen ? "" : n + (n == 1 ? " Fähigkeit" : " Fähigkeiten"); int w = font.width(s); g.drawString(font, s, left() + listW() - 4 - w, y + 5, Draw.MUTED, false);
+        int a = x + 17 + font.width(sn), b = left() + listW() - 4 - (w > 0 ? w + 6 : 0); if (b > a) Draw.side(g, a, y + 9, b - a, 1, Draw.alpha(Draw.ACCENT, .45f), Draw.alpha(Draw.ACCENT2, .03f));
     }
     private void card(GuiGraphics g, Row r, int y, boolean hot, int mx) {
         Entry e = r.e; int x = left(), w = listW(), right = x + w; boolean act = e.on; float h = ease("h" + r.id, hot && act ? 1 : 0);
@@ -402,11 +476,11 @@ public class MenuScreen extends Panel {
         icon(g, e.icon, x + 6, y + 4, 1 + .16f * h); if (!act) g.fill(x + 6, y + 4, x + 22, y + 20, base & 0xFFFFFF | 0xA0000000);
         int room = w - 28 - (e.kind == Kind.TOGGLE ? 58 : e.kind == Kind.COLOR ? 116 : e.kind == Kind.RANGE ? 92 : 72); String desc = e.title.startsWith("Version ") ? Update.status : e.desc.equals("Media") ? Media.info() : e.desc.startsWith("Struktur:") ? Finder.info(Finder.Kind.valueOf(e.desc.substring(9))) : e.desc;
         if (e.kind == Kind.KEY) { String x2 = conflict(e.key); if (x2 != null) desc = "Doppelt belegt: " + x2; }
-        g.drawString(font, font.plainSubstrByWidth(e.title, room), x + 28, y + 4, act ? Draw.TEXT : 0xFF6B7280, false); g.drawString(font, font.plainSubstrByWidth(desc, room), x + 28, y + 14, !act ? 0xFF4B5563 : e.kind == Kind.KEY && desc != e.desc ? 0xFFFFD54F : Draw.MUTED, false);
+        g.drawString(font, font.plainSubstrByWidth(Eng.t(e.title), room), x + 28, y + 4, act ? Draw.TEXT : 0xFF6B7280, false); g.drawString(font, font.plainSubstrByWidth(desc, room), x + 28, y + 14, !act ? 0xFF4B5563 : e.kind == Kind.KEY && desc != e.desc ? 0xFFFFD54F : Draw.MUTED, false);
         switch (e.kind) {
             case TOGGLE -> { float a = ease("t" + r.id, e.get.getAsBoolean() ? 1 : 0); int sx = right - 33; if (act && a > 0) for (int i = 1; i < 3; i++) Draw.round(g, sx - i, y + 6 - i, 26 + 2 * i, 13 + 2 * i, Draw.alpha(Draw.ACCENT, .13f * a)); if (act) Draw.grad(g, sx, y + 6, 26, 13, Draw.mix(0xFF4B5563, Draw.hover2(), a), Draw.mix(0xFF4B5563, Draw.hover(), a)); else Draw.round(g, sx, y + 6, 26, 13, 0xFF2A303A); Draw.round(g, sx + 1 + Math.round(13 * a), y + 7, 11, 11, act ? 0xFFFFFFFF : 0xFF6B7280); boolean on = e.get.getAsBoolean(); String s = on ? "AN" : "AUS"; g.drawString(font, s, sx - 4 - font.width(s), y + 9, on && act ? Draw.ACCENT : 0xFF9AA3AF, false); }
-            case BUTTON, KEY -> { boolean wait = e.key != null && e.key == waiting; String s = e.kind == Kind.KEY ? wait ? "Drücke …" : PvpMod.name(e.key) : e.button.get(); if (!act || wait) Draw.round(g, right - 66, y + 4, 60, 17, act ? 0xFFB7791F : 0xFF2A303A); else Draw.grad(g, right - 66, y + 4, 60, 17, Draw.mix(Draw.dark(), Draw.hover(), h), Draw.mix(Draw.dark2(), Draw.hover2(), h)); float z = Math.min(1, Math.max(.75f, 55f / Math.max(1, font.width(s)))); g.pose().pushMatrix(); g.pose().translate(right - 36, y + 13); g.pose().scale(z, z); g.drawCenteredString(font, font.plainSubstrByWidth(s, (int) (56 / z)), 0, -4, act ? Draw.TEXT : 0xFF6B7280); g.pose().popMatrix(); }
-            case RANGE -> { int v = Config.get().ranges[e.cat]; for (int i = 0; i < 2; i++) { int bx = i == 0 ? right - 86 : right - 23; Draw.round(g, bx, y + 4, 17, 17, hot && mx >= bx && mx < bx + 17 ? Draw.hover() : 0xFF2A303A); g.drawCenteredString(font, i == 0 ? "–" : "+", bx + 9, y + 9, Draw.TEXT); } g.drawCenteredString(font, v <= 0 ? "immer" : v + " m", right - 46, y + 9, 0xFF000000 | Waypoint.CAT_COLORS[e.cat]); }
+            case BUTTON, KEY -> { boolean wait = e.key != null && e.key == waiting; String s = e.kind == Kind.KEY ? wait ? "Drücke …" : PvpMod.name(e.key) : e.button.get(); if (!act || wait) Draw.round(g, right - 66, y + 4, 60, 17, act ? 0xFFB7791F : 0xFF2A303A); else Draw.grad(g, right - 66, y + 4, 60, 17, Draw.mix(Draw.dark(), Draw.hover(), h), Draw.mix(Draw.dark2(), Draw.hover2(), h)); float z = Math.min(1, Math.max(.75f, 55f / Math.max(1, font.width(s)))); g.pose().pushMatrix(); g.pose().translate(right - 36, y + 13); g.pose().scale(z, z); Draw.center(g, font, font.plainSubstrByWidth(s, (int) (56 / z)), 0, -4, act ? Draw.on() : 0xFF6B7280); g.pose().popMatrix(); }
+            case RANGE -> { int v = Config.get().ranges[e.cat]; for (int i = 0; i < 2; i++) { int bx = i == 0 ? right - 86 : right - 23; Draw.round(g, bx, y + 4, 17, 17, hot && mx >= bx && mx < bx + 17 ? Draw.hover() : 0xFF2A303A); Draw.center(g, font, i == 0 ? "–" : "+", bx + 9, y + 9, Draw.on()); } Draw.center(g, font, v <= 0 ? "immer" : v + " m", right - 46, y + 9, 0xFF000000 | Waypoint.CAT_COLORS[e.cat]); }
             case COLOR -> { for (int i = -1; i < Draw.THEMES.length; i++) { int bx = right - 98 + i * 16; if (Config.get().color == i) Draw.round(g, bx - 2, y + 4, 16, 16, 0xFFFFFFFF); if (i < 0) Draw.grad(g, bx, y + 6, 12, 12, 0xFF000000 | Look.now().a(), 0xFF000000 | Look.now().b()); else Draw.round(g, bx, y + 6, 12, 12, 0xFF000000 | Draw.THEMES[i]); } }
             case DESIGN -> { }
         }
@@ -416,12 +490,12 @@ public class MenuScreen extends Panel {
         Look l = Look.ALL[e.cat]; int a = l.a(), b = l.b(); if (l.fx() == 7) { float t = c().anim ? Util.getMillis() % 6000 / 6000f : 0; a = Mth.hsvToRgb(t, .6f, 1); b = Mth.hsvToRgb((t + .5f) % 1, .6f, 1); }
         if (lit || hot > 0) Draw.grad(g, x, y, w, h, Draw.alpha(a, lit ? 1 : hot * .7f), Draw.alpha(b, lit ? 1 : hot * .7f)); Draw.grad(g, x + 1, y + 1, w - 2, h - 2, 0xFF000000 | l.side(), 0xFF000000 | Draw.mix(l.top(), b, .3f));
         int ka = Draw.ACCENT, kb = Draw.ACCENT2; Draw.ACCENT = 0xFF000000 | a; Draw.ACCENT2 = 0xFF000000 | b; int vx = x + 40 + Math.max(font.width(e.desc), font.width(e.title)); g.enableScissor(vx, Math.max(y + 1, top()), x + w - 2, Math.min(y + h - 1, top() + listH())); l.scene(g, vx, y + 1, x + w - 2 - vx, h - 2, .9f, 16); Draw.side(g, vx, y + 1, 24, h - 2, 0xFF000000 | Draw.mix(l.side(), Draw.mix(l.top(), b, .3f), (vx - x) / (float) w), 0xFFFFFF & Draw.mix(l.side(), Draw.mix(l.top(), b, .3f), (vx - x + 24) / (float) w)); g.disableScissor(); Draw.ACCENT = ka; Draw.ACCENT2 = kb;
-        icon(g, e.icon, x + 6, y + 4, 1 + .16f * hot); g.drawString(font, e.title, x + 28, y + 4, 0xFF000000 | Draw.mix(a, 0xFFFFFF, .3f), false); g.drawString(font, e.desc, x + 28, y + 14, 0xFFB4BCC8, false);
+        icon(g, e.icon, x + 6, y + 4, 1 + .16f * hot); g.drawString(font, e.title, x + 28, y + 4, 0xFF000000 | Draw.mix(a, 0xFFFFFF, .3f), false); g.drawString(font, e.desc, x + 28, y + 14, Draw.SOFT, false);
         String s = lit ? "AKTIV" : hot > .3f ? "Wählen" : ""; if (!s.isEmpty()) { int n = font.width(s) + 10; Draw.grad(g, x + w - n - 6, y + 5, n, 15, 0xFF000000 | Draw.mix(0, a, .6f), 0xFF000000 | Draw.mix(0, b, .6f)); g.drawString(font, s, x + w - n - 1, y + 9, 0xFFFFFFFF, false); }
     }
     private String conflict(KeyMapping k) { if (k.isUnbound()) return null; for (KeyMapping o : minecraft.options.keyMappings) if (o != k && !o.getName().startsWith("key.debug") && k.same(o)) return Component.translatable(o.getName()).getString(); return null; }
     @Override public boolean mouseClicked(MouseButtonEvent e, boolean d) {
-        waiting = null; if (super.mouseClicked(e, d)) return true; setFocused(null); search.setFocused(false); if (e.button() == 1) { Row q = rowAt(e.x(), e.y()); if (q != null && q.e != null && q.e.kind == Kind.BUTTON && q.e.set != null) { q.e.set.accept(false); Config.save(); click(); if (minecraft.screen == this) reload(); return true; } } if (e.button() != 0) return false;
+        waiting = null; if (super.mouseClicked(e, d)) return true; setFocused(null); search.setFocused(false); if (e.button() == 1) { Row q = rowAt(e.x(), e.y()); if (q != null && q.e != null && q.e.kind == Kind.BUTTON && q.e.set != null) { q.e.set.accept(false); Config.save(); click(); if (minecraft.screen == this) reload(); return true; } if (q != null && q.e != null && q.e.kind != Kind.DESIGN) { String n = q.e.title; if (c().favs.remove(n)) PvpMod.msg("Kein Favorit mehr: " + n); else { c().favs.add(0, n); while (c().favs.size() > 30) c().favs.remove(30); PvpMod.msg("Favorit: " + n); } Config.save(); click(); if (!query.isBlank()) reload(); return true; } } if (e.button() != 0) return false; if (Robot.click(e.x(), e.y(), px, py, pw)) { click(); return true; } int hi = hintAt(e.x(), e.y()); if (hi >= 0) { find(HINTS[hi]); setFocused(search); search.setFocused(true); return true; }
         int ft = footAt(e.x(), e.y()); if (ft >= 0) { if (ft < 2) Look.set(Look.index() + (ft == 0 ? -1 : 1)); else { if (c().music == 0 || c().volume <= 0) { c().music = 1; c().volume = Math.max(20, c().volume); } else c().music = 0; Config.save(); } click(); return true; }
         if (sideMax() > 0 && e.x() >= px + SIDE - 7 && e.x() < px + SIDE && e.y() >= py + 47 && e.y() < py + 47 + sideH()) { int[] b = sideBar(); drag = 1; grab = e.y() >= b[0] && e.y() < b[0] + b[1] ? e.y() - b[0] : b[1] / 2.0; mouseDragged(e, 0, 0); return true; }
         if (total > listH() && e.x() >= px + pw - 9 && e.x() < px + pw - 2 && e.y() >= top() && e.y() < top() + listH()) { int[] b = listBar(); drag = 2; grab = e.y() >= b[0] && e.y() < b[0] + b[1] ? e.y() - b[0] : b[1] / 2.0; mouseDragged(e, 0, 0); return true; }
@@ -430,7 +504,7 @@ public class MenuScreen extends Panel {
         if (r.e == null) { if (query.isBlank()) { if (!c.closed.remove(r.id)) c.closed.add(r.id); Config.save(); layout(); click(); } return true; }
         if (!r.e.on) return true; int right = left() + listW(); double x = e.x();
         switch (r.e.kind) {
-            case TOGGLE -> { r.e.set.accept(!r.e.get.getAsBoolean()); if (r.e.title.equals("Sofort ausführen")) reload(); }
+            case TOGGLE -> { c.recent.remove(r.e.title); c.recent.add(0, r.e.title); while (c.recent.size() > 12) c.recent.remove(12); r.e.set.accept(!r.e.get.getAsBoolean()); if (r.e.title.equals("Sofort ausführen")) reload(); }
             case BUTTON -> r.e.run.run();
             case KEY -> waiting = r.e.key;
             case RANGE -> { if (x >= right - 86 && x < right - 69) Waypoint.step(r.e.cat, -1); else if (x >= right - 23 && x < right - 6) Waypoint.step(r.e.cat, 1); else return true; }

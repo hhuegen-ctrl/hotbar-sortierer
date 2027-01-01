@@ -26,9 +26,9 @@ class LayoutScreen extends Screen {
     @Override public void renderBackground(GuiGraphics g, int mx, int my, float t) {
         g.fill(0, 0, width, height, 0x30000000); Config c = Config.get(); frame(g, c.hudPos); if (fx()) frame(g, c.fxPos); if (c.friends) frame(g, c.friendPos); if (c.map) frame(g, c.mapPos);
         int x = width / 2, y = height / 2 - 34; Look.frame(g, x - 120, y, 240, 74, 0);
-        g.drawCenteredString(font, title, x, y + 8, Draw.TEXT);
-        g.drawCenteredString(font, "Ziehen: verschieben  •  Mausrad: Größe", x, y + 21, 0xFFC5CBD3);
-        g.drawCenteredString(font, (sel == c.hudPos ? "PvP-Anzeige: " : sel == c.fxPos ? "Effekte: " : sel == c.mapPos ? "Minimap: " : "Freunde: ") + Math.round(sel.scale * 100) + " %", x, y + 34, Draw.ACCENT);
+        Draw.center(g, font, title, x, y + 8, Draw.TEXT);
+        Draw.center(g, font, "Ziehen: verschieben  •  Mausrad: Größe", x, y + 21, Draw.SOFT);
+        Draw.center(g, font, (sel == c.hudPos ? "PvP-Anzeige: " : sel == c.fxPos ? "Effekte: " : sel == c.mapPos ? "Minimap: " : "Freunde: ") + Math.round(sel.scale * 100) + " %", x, y + 34, Draw.ACCENT);
     }
     private void frame(GuiGraphics g, Layout l) { g.renderOutline((int) l.left() - 2, (int) l.top() - 2, Math.round(l.w * l.s) + 4, Math.round(l.h * l.s) + 4, l == sel ? Draw.ACCENT : 0x90FFFFFF); }
     @Override public boolean isPauseScreen() { return false; }

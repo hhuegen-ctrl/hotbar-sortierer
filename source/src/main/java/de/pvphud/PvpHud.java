@@ -50,7 +50,7 @@ public final class PvpHud {
         x += pad; y += pad;
         if (c.fps) {
             int v = mc.getFps(); String s = String.valueOf(v);
-            g.drawString(f, "FPS", x, y, Draw.ACCENT, true); g.drawString(f, s, x + f.width("FPS") + 4, y, v >= 60 ? 0xFF7BE38B : v >= 30 ? 0xFFFFD54F : 0xFFFF5C5C, true); y += 9 + 4;
+            g.drawString(f, "FPS", x, y, Draw.ACCENT, true); g.drawString(f, s, x + f.width("FPS") + 4, y, v >= 60 ? Draw.GOOD : v >= 30 ? 0xFFFFD54F : 0xFFFF5C5C, true); if (c.mem) { String q = Perf.ram(); g.drawString(f, q, x + inner - f.width(q), y, Perf.memory() > 88 ? Draw.BAD : Draw.MUTED, true); } y += 9 + 4;
         }
         if (bars) {
             hearts(g, mc, p, x, y + (rows - 1) * rowH, rowH, max, abs); y += heartsH + 3;
@@ -63,10 +63,10 @@ public final class PvpHud {
             int col = inner / 4;
             for (int i = 0; i < 4; i++) {
                 ItemStack s = p.getItemBySlot(ARMOR[i]); int cx = x + i * col + col / 2;
-                if (s.isEmpty()) { slot(g, EMPTY[i], cx - 8, y); g.drawCenteredString(f, "–", cx, y + 18, 0xFF6B7280); }
+                if (s.isEmpty()) { slot(g, EMPTY[i], cx - 8, y); Draw.center(g, f, "–", cx, y + 18, 0xFF6B7280); }
                 else {
                     g.renderItem(s, cx - 8, y);
-                    if (s.isDamageableItem()) g.drawCenteredString(f, String.valueOf(left(s)), cx, y + 18, color(s));
+                    if (s.isDamageableItem()) Draw.center(g, f, String.valueOf(left(s)), cx, y + 18, color(s));
                 }
             }
             y += 16 + 2 + 8 + 5;
@@ -144,7 +144,7 @@ public final class PvpHud {
     }
     private static boolean same(ItemStack a, ItemStack b) { return b.isDamageableItem() ? ItemStack.isSameItem(a, b) : ItemStack.isSameItemSameComponents(a, b); }
     private static int left(ItemStack s) { return s.getMaxDamage() - s.getDamageValue(); }
-    private static int color(ItemStack s) { float r = left(s) / (float) s.getMaxDamage(); return r > .6f ? 0xFF7BE38B : r > .3f ? 0xFFFFD54F : r > .12f ? 0xFFFF9F5A : 0xFFFF5C5C; }
+    private static int color(ItemStack s) { float r = left(s) / (float) s.getMaxDamage(); return r > .6f ? Draw.GOOD : r > .3f ? 0xFFFFD54F : r > .12f ? 0xFFFF9F5A : 0xFFFF5C5C; }
     private static void slot(GuiGraphics g, String n, int x, int y) { g.blitSprite(RenderPipelines.GUI_TEXTURED, Identifier.withDefaultNamespace("container/slot/" + n), x, y, 16, 16, 0x70FFFFFF); }
     private record BlockCoords(int a, int b, int c) {
         int width(Font f) { return part(f, null, "X", a, 0, 0) + part(f, null, "Y", b, 0, 0) + part(f, null, "Z", c, 0, 0) - 7; }

@@ -12,6 +12,11 @@ class FriendEvent {
         if (k.equals("go")) return x >= 3 && x <= 10;
         if (k.equals("skin")) return n >= 1 && n <= 4 && i >= 0 && i < n && data != null && data.length() <= 8000 && data.matches("[A-Za-z0-9+/=]+");
         if (k.equals("kit")) return n >= 1 && n <= 6 && i >= 0 && i < n && data != null && data.length() <= 8000 && data.matches("[A-Za-z0-9+/=]+");
+        if (k.equals("deko")) return data != null && data.length() <= 40 && Deco.Set.of(data) != null;
+        if (k.equals("tanz")) return x >= 0 && x <= Deco.DANCE.length;
+        if (k.equals("star")) return x >= 1 && x <= 5;
+        if (k.equals("capegift")) return data != null && data.length() == 640 && data.matches("[A-Za-z0-9+/=]+");
+        if (k.equals("look")) return data != null && data.length() <= 40 && Style.unpack(data) != null;
         if (k.equals("cape")) return data == null || data.isEmpty() || data.length() == 640 && data.matches("[A-Za-z0-9+/=]+");
         if (k.equals("ping")) return dim != null && pos(x, y, z);
         if (!k.equals("wp") || list == null || list.size() > 10 || n < 1 || n > 10 || i < 0 || i >= n) return false;

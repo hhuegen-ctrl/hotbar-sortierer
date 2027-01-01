@@ -46,7 +46,7 @@ final class Combat {
         for (int i = 0; i < 9; i++) put(l, cd, p.getInventory().getItem(i)); put(l, cd, p.getOffhandItem()); if (l.isEmpty()) return;
         int n = Math.min(5, l.size()), x = g.guiWidth() / 2 - n * 12, y = g.guiHeight() / 2 + 14, i = 0;
         for (var e : l.entrySet()) { if (i >= n) break; var c = cd.cooldowns.get(e.getKey()); float t = Math.max(0, (c.endTime() - cd.tickCount) / 20f); int bx = x + i++ * 24; Draw.round(g, bx + 1, y, 22, 29, Draw.PANEL); g.renderItem(e.getValue(), bx + 4, y + 1);
-            int len = Math.max(1, c.endTime() - c.startTime()), h = Math.round(18f * Math.min(1, t * 20 / len)); g.fill(bx + 4, y + 18, bx + 4 + Math.round(16f * h / 18), y + 19, Draw.ACCENT); g.drawCenteredString(mc.font, t >= 10 ? String.valueOf(Math.round(t)) : String.format(Locale.ROOT, "%.1f", t), bx + 12, y + 20, Draw.TEXT); }
+            int len = Math.max(1, c.endTime() - c.startTime()), h = Math.round(18f * Math.min(1, t * 20 / len)); g.fill(bx + 4, y + 18, bx + 4 + Math.round(16f * h / 18), y + 19, Draw.ACCENT); Draw.center(g, mc.font, t >= 10 ? String.valueOf(Math.round(t)) : String.format(Locale.ROOT, "%.1f", t), bx + 12, y + 20, Draw.TEXT); }
     }
     private static void put(Map<Identifier, ItemStack> l, ItemCooldowns c, ItemStack s) { if (s.isEmpty()) return; Identifier id = c.getCooldownGroup(s); if (c.cooldowns.containsKey(id)) l.putIfAbsent(id, s); }
 }

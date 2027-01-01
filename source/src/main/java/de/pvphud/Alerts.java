@@ -13,6 +13,6 @@ final class Alerts {
         long now = Util.getMillis(); if (now >= until || text.isEmpty()) return; var f = Minecraft.getInstance().font;
         float a = Math.min(1, (until - now) / 400f), in = Math.min(1, (now - from) / 150f), s = Math.min(1.9f, (g.guiWidth() - 20f) / (f.width(text) + 16)) * (.85f + .15f * in); int w = f.width(text) + 16;
         g.nextStratum(); g.pose().pushMatrix(); g.pose().translate(g.guiWidth() / 2f, g.guiHeight() * .24f); g.pose().scale(s, s);
-        Draw.round(g, -w / 2, -5, w, 18, Draw.alpha(0x101318, .75f * a)); g.fill(-w / 2 + 3, -2, -w / 2 + 5, 10, Draw.alpha(color, a)); if (a > .05f) g.drawCenteredString(f, text, 1, 0, Draw.alpha(color, a)); g.pose().popMatrix();
+        Draw.round(g, -w / 2, -5, w, 18, Draw.alpha(0x101318, .75f * a)); g.fill(-w / 2 + 3, -2, -w / 2 + 5, 10, Draw.alpha(color, a)); if (a > .05f) Draw.center(g, f, text, 1, 0, Draw.alpha(color, a)); g.pose().popMatrix();
     }
 }

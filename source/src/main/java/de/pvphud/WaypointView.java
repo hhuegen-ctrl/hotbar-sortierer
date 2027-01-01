@@ -91,7 +91,7 @@ public final class WaypointView {
         g.drawString(f, l.w.name, x + 8, y + 4, Draw.alpha(0xF2F4F7, a), false);
         g.drawString(f, d, x + 8 + f.width(l.w.name) + 6, y + 4, Draw.alpha(0x9AA3AF, a), false);
         if (l.w.friend) for (int i = 0; i < 4; i++) g.fill(-4 + i, i, 4 - i, i + 1, Draw.alpha(l.w.color, a));
-        for (int i = 0; i < note.size(); i++) g.drawString(f, note.get(i), x + 8, y + 14 + i * 10, 0xFFC5CBD3, false);
+        for (int i = 0; i < note.size(); i++) g.drawString(f, note.get(i), x + 8, y + 14 + i * 10, Draw.SOFT, false);
         g.pose().popMatrix();
     }
     private static void help(GuiGraphics g, Minecraft mc) {
@@ -106,8 +106,8 @@ public final class WaypointView {
         int cx = g.guiWidth() / 2, y = g.guiHeight() - (Config.get().hud ? 40 : 56) - H; float sc = Math.min(1, (g.guiWidth() - 8f) / w);
         g.nextStratum(); g.pose().pushMatrix(); g.pose().translate(cx, y); g.pose().scale(sc, sc);
         Draw.round(g, -w / 2, 0, w, H, Draw.PANEL);
-        g.drawCenteredString(f, t, 0, 6, Draw.ACCENT); g.drawCenteredString(f, h, 0, 17, Draw.TEXT);
-        if (info != null) g.drawCenteredString(f, info, 0, 28, Draw.MUTED);
+        Draw.center(g, f, t, 0, 6, Draw.ACCENT); Draw.center(g, f, h, 0, 17, Draw.TEXT);
+        if (info != null) Draw.center(g, f, info, 0, 28, Draw.MUTED);
         g.pose().popMatrix();
     }
 }

@@ -1,0 +1,17 @@
+package de.pvphud;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import java.util.*;
+/** Kurven: Ping, FPS über den Tag und wie lange Minecraft zum Starten braucht. */
+class Curves extends Panel {
+    static int tab; private static final String[] TABS = {"Ping", "FPS heute", "Startzeit"}; Curves(Screen p, int t) { super(p, "Kurven", 380, 236); tab = t; }
+    @Override protected void init() { ph = Math.min(236, height - 4); place(); for (int i = 0; i < 3; i++) { int k = i; var b = new Ui.Button(px + 12 + i * 84, py + 30, 80, 16, TABS[i], () -> { tab = k; rebuildWidgets(); }); addRenderableWidget(tab == i ? b.accent() : b); } if (tab == 0) addRenderableWidget(new Ui.Button(px + 12, py + ph - 24, 130, 18, "Verbindung testen", Perf::net)); addRenderableWidget(new Ui.Button(px + pw - 102, py + ph - 24, 90, 18, "Zurück", this::onClose).accent()); }
+    @Override void paint(GuiGraphics g, int mx, int my, float t) {
+        super.paint(g, mx, my, t); List<float[]> v = new ArrayList<>(); String unit = tab == 0 ? " ms" : tab == 1 ? " FPS" : " s"; int i = 0; if (tab == 0) for (int p : Perf.pings) v.add(new float[]{i++, p}); else if (tab == 1) v.addAll(Perf.data().day); else for (int s : Perf.data().starts) v.add(new float[]{i++, s});
+        int x0 = px + 44, y0 = py + 54, w = pw - 58, h = ph - 54 - 66; Draw.round(g, x0 - 2, y0 - 2, w + 4, h + 4, 0x40000000); if (v.size() < 2) { Draw.center(g, font, tab == 0 ? "Auf einem Server füllt sich die Kurve alle 2 Sekunden." : tab == 1 ? "Jede Minute im Spiel kommt ein Punkt dazu." : "Ab dem zweiten Start siehst du hier eine Kurve.", px + pw / 2, y0 + h / 2 - 4, Draw.MUTED); }
+        else { float max = 10, sum = 0, min = 9999, x1 = v.get(0)[0], x2 = Math.max(x1 + .05f, v.get(v.size() - 1)[0]); for (float[] p : v) { max = Math.max(max, p[1]); min = Math.min(min, p[1]); sum += p[1]; } max *= 1.15f; for (int k = 0; k <= 4; k++) { int y = y0 + h - h * k / 4; g.fill(x0, y, x0 + w, y + 1, 0x18FFFFFF); String s = Math.round(max * k / 4) + ""; g.drawString(font, s, x0 - 6 - font.width(s), y - 4, Draw.MUTED, false); } int lx = 0, ly = 0; for (int k = 0; k < v.size(); k++) { int x = x0 + Math.round((v.get(k)[0] - x1) / (x2 - x1) * (w - 1)), y = y0 + h - 1 - Math.round(v.get(k)[1] / max * (h - 2)); if (k > 0) line(g, lx, ly, x, y, y0 + h); lx = x; ly = y; } String s = "Durchschnitt " + Math.round(sum / v.size()) + unit + "   Bester " + Math.round(tab == 1 ? max / 1.15f : min) + unit + "   Schlechtester " + Math.round(tab == 1 ? min : max / 1.15f) + unit; g.drawString(font, s, px + 14, y0 + h + 8, Draw.TEXT, false); if (tab == 1) { String a = clock(x1) + " bis " + clock(x2) + " Uhr"; g.drawString(font, a, px + 14, y0 + h + 20, Draw.MUTED, false); } }
+        if (tab == 0 && !Perf.netText.isEmpty()) { var l = font.split(net.minecraft.network.chat.Component.literal(Perf.netText), pw - 28); for (int k = 0; k < Math.min(2, l.size()); k++) g.drawString(font, l.get(k), px + 14, y0 + h + 20 + k * 10, Draw.ACCENT, false); }
+    }
+    private static String clock(float f) { return String.format("%02d:%02d", (int) f, (int) (f % 1 * 60)); }
+    private static void line(GuiGraphics g, int x0, int y0, int x1, int y1, int b) { int n = Math.max(1, x1 - x0); for (int i = 0; i <= n; i++) { int y = y0 + (y1 - y0) * i / n, z = i == 0 ? y : y0 + (y1 - y0) * (i - 1) / n; g.fillGradient(x0 + i, y, x0 + i + 1, b, Draw.alpha(Draw.ACCENT2, .28f), Draw.alpha(Draw.ACCENT2, .02f)); g.fill(x0 + i, Math.min(y, z), x0 + i + 1, Math.max(y, z) + 1, Draw.ACCENT); } }
+}

@@ -11,6 +11,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(GameRenderer.class)
 public abstract class GameRendererMixin {
     @Shadow @Final private Minecraft minecraft;
+    @Inject(method = "render", at = @At("HEAD"), require = 0) private void pvphud$pad(net.minecraft.client.DeltaTracker d, boolean b, CallbackInfo ci) { de.pvphud.Style.frame(minecraft); }
     @Inject(method = "pick(F)V", at = @At("TAIL"))
     private void pvphud$pick(float f, CallbackInfo ci) {
         if (!Marker.active || minecraft.player == null) return;

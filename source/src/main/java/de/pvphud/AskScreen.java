@@ -19,5 +19,5 @@ class AskScreen extends Panel {
     }
     private void go(Act a) { String s = a.run.apply(text.strip()); if (s != null) info = s; else if (minecraft.screen == this) onClose(); }
     @Override public boolean keyPressed(KeyEvent e) { if (getFocused() instanceof EditBox && (e.key() == 257 || e.key() == 335)) { go(acts.get(0)); return true; } return super.keyPressed(e); }
-    @Override void paint(GuiGraphics g, int mx, int my, float t) { super.paint(g, mx, my, t); g.drawString(font, font.plainSubstrByWidth(info, pw - 24), px + 12, py + 30, 0xFFC5CBD3, false); }
+    @Override void paint(GuiGraphics g, int mx, int my, float t) { super.paint(g, mx, my, t); g.drawString(font, font.plainSubstrByWidth(info, pw - 24), px + 12, py + 30, Draw.SOFT, false); }
 }

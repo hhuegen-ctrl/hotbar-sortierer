@@ -30,13 +30,13 @@ class FriendsScreen extends Panel {
     @Override public boolean mouseScrolled(double x, double y, double h, double v) { off -= (int) Math.signum(v); rebuildWidgets(); return true; }
     @Override void paint(GuiGraphics g, int mx, int my, float t) {
         super.paint(g, mx, my, t); var l = Friends.data().list;
-        if (Config.get().friends && !l.isEmpty()) { boolean on = Friends.connected(); String s = on ? "verbunden" : "verbinde …"; g.drawString(font, s, px + pw - 12 - font.width(s), py + 10, on ? 0xFF7BE38B : 0xFFFFD54F, false); }
-        g.drawCenteredString(font, font.plainSubstrByWidth(info, pw - 16), px + pw / 2, py + 86, 0xFFC5CBD3);
-        if (l.isEmpty()) { g.drawCenteredString(font, "Noch keine Freunde hinzugefügt.", px + pw / 2, py + 160, Draw.MUTED); return; }
+        if (Config.get().friends && !l.isEmpty()) { boolean on = Friends.connected(); String s = on ? "verbunden" : "verbinde …"; g.drawString(font, s, px + pw - 12 - font.width(s), py + 10, on ? Draw.GOOD : 0xFFFFD54F, false); }
+        Draw.center(g, font, font.plainSubstrByWidth(info, pw - 16), px + pw / 2, py + 86, Draw.SOFT);
+        if (l.isEmpty()) { Draw.center(g, font, "Noch keine Freunde hinzugefügt.", px + pw / 2, py + 160, Draw.MUTED); return; }
         g.drawString(font, "Wen willst du sehen?", px + 14, py + 105, Draw.ACCENT, false);
         if (l.size() > ROWS) g.drawString(font, (off + 1) + "–" + Math.min(l.size(), off + ROWS) + "/" + l.size(), px + 130, py + 105, Draw.MUTED, false);
         for (int i = 0; i < ROWS && i + off < l.size(); i++) {
-            var f = l.get(i + off); int y = py + TOP + i * 22; Draw.round(g, px + 8, y, pw - 16, 20, 0x0CFFFFFF); boolean on = Friends.state(f) != null; Draw.round(g, px + 14, y + 7, 6, 6, on ? 0xFF7BE38B : 0xFF6B7280);
+            var f = l.get(i + off); int y = py + TOP + i * 22; Draw.round(g, px + 8, y, pw - 16, 20, 0x0CFFFFFF); boolean on = Friends.state(f) != null; Draw.round(g, px + 14, y + 7, 6, 6, on ? Draw.GOOD : 0xFF6B7280);
             g.drawString(font, f.name.isEmpty() ? "Neuer Freund" : f.name, px + 26, y + 2, Draw.TEXT, false);
             g.drawString(font, on ? "online" : f.code.isEmpty() ? Names.noKey() ? "Konto-Prüfung hängt" : "muss dich eintragen" : f.name.isEmpty() ? "wartet auf ihn …" : "offline", px + 26, y + 11, Draw.MUTED, false);
         }

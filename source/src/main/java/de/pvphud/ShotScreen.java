@@ -37,13 +37,13 @@ class ShotScreen extends Panel {
     @Override void paint(GuiGraphics g, int mx, int my, float t) {
         super.paint(g, mx, my, t);
         if (big >= 0 && big < list.size()) {
-            var f = list.get(big); String s = (info.isEmpty() ? "" : info + "  •  ") + time(f) + "   " + (big + 1) + " von " + list.size(); g.drawString(font, s, px + pw - 12 - font.width(s), py + 10, 0xFFC5CBD3, false); int w = pw - 24, h = ph - 62; Draw.round(g, px + 12, top(), w, h, 0x80000000);
+            var f = list.get(big); String s = (info.isEmpty() ? "" : info + "  •  ") + time(f) + "   " + (big + 1) + " von " + list.size(); g.drawString(font, s, px + pw - 12 - font.width(s), py + 10, Draw.SOFT, false); int w = pw - 24, h = ph - 62; Draw.round(g, px + 12, top(), w, h, 0x80000000);
             var p = Shots.get(f, 1920); if (p == null) p = Shots.get(f, 256); pic(g, p, px + 13, top() + 1, w - 2, h - 2); return;
         }
         String s = info.isEmpty() ? list.size() + (list.size() == 1 ? " Bild" : " Bilder") : info; g.drawString(font, s, px + pw - 12 - font.width(s), py + 10, Draw.MUTED, false);
-        if (list.isEmpty()) { g.drawCenteredString(font, "Noch keine Screenshots. Drück im Spiel F2.", px + pw / 2, py + ph / 2 - 10, Draw.MUTED); return; }
-        int hot = at(mx, my); for (int i = 0; i < rows * COLS; i++) { int k = row * COLS + i; if (k >= list.size()) break; int a = px + 12 + i % COLS * (cw + 6), b = top() + i / COLS * (ch + 6); if (k == hot) Draw.grad(g, a - 1, b - 1, cw + 2, ch + 2, Draw.ACCENT, Draw.ACCENT2); Draw.round(g, a, b, cw, ch, 0xFF101318); pic(g, Shots.get(list.get(k), 256), a + 1, b + 1, cw - 2, ch - 2); if (k == hot) { g.fill(a + 1, b + ch - 12, a + cw - 1, b + ch - 1, 0xB0000000); g.drawCenteredString(font, font.plainSubstrByWidth(time(list.get(k)), cw - 4), a + cw / 2, b + ch - 10, 0xFFFFFFFF); } }
+        if (list.isEmpty()) { Draw.center(g, font, "Noch keine Screenshots. Drück im Spiel F2.", px + pw / 2, py + ph / 2 - 10, Draw.MUTED); return; }
+        int hot = at(mx, my); for (int i = 0; i < rows * COLS; i++) { int k = row * COLS + i; if (k >= list.size()) break; int a = px + 12 + i % COLS * (cw + 6), b = top() + i / COLS * (ch + 6); if (k == hot) Draw.grad(g, a - 1, b - 1, cw + 2, ch + 2, Draw.ACCENT, Draw.ACCENT2); Draw.round(g, a, b, cw, ch, 0xFF101318); pic(g, Shots.get(list.get(k), 256), a + 1, b + 1, cw - 2, ch - 2); if (k == hot) { g.fill(a + 1, b + ch - 12, a + cw - 1, b + ch - 1, 0xB0000000); Draw.center(g, font, font.plainSubstrByWidth(time(list.get(k)), cw - 4), a + cw / 2, b + ch - 10, 0xFFFFFFFF); } }
         if (maxRow() > 0) { int h = rows * (ch + 6) - 6, n = Math.max(14, h * rows / (rows + maxRow())), y = top() + (h - n) * row / maxRow(); g.fill(px + pw - 7, top(), px + pw - 5, top() + h, 0x22FFFFFF); g.fillGradient(px + pw - 7, y, px + pw - 5, y + n, Draw.ACCENT, Draw.ACCENT2); }
     }
-    private void pic(GuiGraphics g, Shots.Pic p, int x, int y, int w, int h) { if (p == null) g.drawCenteredString(font, "Lädt …", x + w / 2, y + h / 2 - 4, Draw.MUTED); else if (Shots.bad(p)) g.drawCenteredString(font, "Nicht lesbar", x + w / 2, y + h / 2 - 4, 0xFFFF6B6B); else Shots.draw(g, p, x, y, w, h); }
+    private void pic(GuiGraphics g, Shots.Pic p, int x, int y, int w, int h) { if (p == null) Draw.center(g, font, "Lädt …", x + w / 2, y + h / 2 - 4, Draw.MUTED); else if (Shots.bad(p)) Draw.center(g, font, "Nicht lesbar", x + w / 2, y + h / 2 - 4, Draw.BAD); else Shots.draw(g, p, x, y, w, h); }
 }

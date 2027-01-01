@@ -10,7 +10,10 @@ final class Update {
     static class Info { String version, file, sha256; }
     private static final String BASE = System.getProperty("pvphud.update", "https://raw.githubusercontent.com/hhuegen-ctrl/hotbar-sortierer/pvp-mod/");
     static volatile String status = "Noch nicht geprüft", ready; private static volatile String sha; private static volatile boolean busy;
-    private static final Path DIR = Config.DIR.resolve("update"), NEW = DIR.resolve("neu.jar");
+    private static final Path DIR = Config.DIR.resolve("update"), NEW = DIR.resolve("neu.jar"), OLD = DIR.resolve("alt.jar"), OLDV = DIR.resolve("alt.txt");
+    static String old() { try { return Files.isRegularFile(OLD) && Files.isRegularFile(OLDV) ? FriendEvent.text(Files.readString(OLDV), 20) : null; } catch (java.io.IOException e) { return null; } }
+    /** Beim Beenden wieder die Version davor einsetzen und das Selbst-Update ausschalten. */
+    static void back() { String o = old(); if (o == null || busy) return; try { Files.copy(OLD, NEW, StandardCopyOption.REPLACE_EXISTING); sha = Swap.sha(NEW); ready = "zurück auf " + o; told = true; Config.get().autoUpdate = false; Config.save(); status = "Beim nächsten Start: Version " + o; PvpMod.chat("Beende Minecraft und starte neu, dann hast du wieder Version " + o + ". Das Selbst-Update ist jetzt aus."); } catch (Exception e) { PvpMod.LOG.warn("Zurück geht nicht", e); } }
     static String version() { return FabricLoader.getInstance().getModContainer("pvphud").map(m -> m.getMetadata().getVersion().getFriendlyString()).orElse("?"); }
     /** Die Mod-Datei selbst; null, wenn die Mod nicht als einzelne .jar geladen ist. */
     static Path jar() { String t = System.getProperty("pvphud.target"); if (t != null) return Path.of(t); try { var o = FabricLoader.getInstance().getModContainer("pvphud").orElseThrow().getOrigin(); if (o.getKind() != net.fabricmc.loader.api.metadata.ModOrigin.Kind.PATH) return null; List<Path> p = o.getPaths(); return p.size() == 1 && Files.isRegularFile(p.get(0)) && p.get(0).toString().endsWith(".jar") ? p.get(0).toAbsolutePath() : null; } catch (RuntimeException e) { return null; } }
@@ -35,6 +38,7 @@ final class Update {
     static void tick() { if (ready != null && !told) { told = true; PvpMod.chat("Version " + ready + " ist geladen. Sie wird aktiv, sobald du Minecraft beendest und neu startest."); } }
     static void stopping() {
         Path j = jar(); if (ready == null || sha == null || j == null) return;
+        try { if (!ready.startsWith("zurück")) { Files.createDirectories(DIR); Files.copy(j, OLD, StandardCopyOption.REPLACE_EXISTING); Files.writeString(OLDV, version()); } } catch (java.io.IOException e) { PvpMod.LOG.warn("Alte Version nicht gesichert", e); }
         try {
             Path bin = Path.of(System.getProperty("java.home"), "bin"), java = bin.resolve("javaw.exe"); if (!Files.exists(java)) java = bin.resolve("java.exe"); if (!Files.exists(java)) java = bin.resolve("java");
             new ProcessBuilder(java.toString(), "-Xmx64m", "-cp", NEW.toAbsolutePath().toString(), "de.pvphud.Swap", String.valueOf(ProcessHandle.current().pid()), NEW.toAbsolutePath().toString(), j.toString(), sha).directory(DIR.toFile()).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
