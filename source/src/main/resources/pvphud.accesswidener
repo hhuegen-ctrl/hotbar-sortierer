@@ -14,3 +14,4 @@ accessible field net/minecraft/client/renderer/GameRenderer fovModifier F
 accessible field net/minecraft/client/renderer/GameRenderer oldFovModifier F
 accessible field net/minecraft/client/renderer/LightTexture updateLightTexture Z
 accessible method net/minecraft/world/entity/decoration/Mannequin setHideDescription (Z)V
+accessible method net/minecraft/world/entity/decoration/Mannequin setImmovable (Z)V

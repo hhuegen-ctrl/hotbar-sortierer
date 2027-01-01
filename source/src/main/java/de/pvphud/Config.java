@@ -21,7 +21,7 @@ public class Config {
     static Layout friendDefault() { Layout l = new Layout(0, .72f); l.scale = .7f; return l; }
     public boolean friends = true, shareCoords = true;
     /** Kampf und Training. */
-    public boolean foeNotes = true, fightReport = true, armorHint = true; public int weekGoal = 0; public List<String> checks = new ArrayList<>();
+    public boolean foeNotes = true, fightReport = true, armorHint = true; public int weekGoal = 0, arenaKit = Loadout.OWN; public List<String> checks = new ArrayList<>();
     /** Musik und Ton: Playlist 0 alle, 1 Kampf, 2 Bauen, 3 Farmen; Regen in %; Lautstärke-Profil 0 eigene, 1 PvP, 2 Farmen, 3 Nacht. */
     public int playlist = 0, rain = 0, profile = 0, drumBest = 0; public boolean songTitle = true, fade = true, waves = true; public Map<String, Double> volumes = new TreeMap<>();
     public boolean mcClock = true; public String seenNews = ""; public long dayLimit = 0;
