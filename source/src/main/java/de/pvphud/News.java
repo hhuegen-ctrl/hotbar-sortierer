@@ -8,6 +8,7 @@ import java.util.*;
 class News extends Panel {
     record Ver(String v, String... text) {}
     static final List<Ver> ALL = List.of(
+        new Ver("1.33.0", "Vor jeder neuen Welle wird die ganze Arena repariert", "Du kannst jetzt bis zum Bedrock runter und dort bleiben"),
         new Ver("1.32.0", "Shulker im Kit-Bau füllen: anklicken, dann „Shulker füllen“", "Jedes Kit hat seine eigene Ender-Truhe", "Fertig gefüllt: Totem-, Crystal- und Wind-Shulker"),
         new Ver("1.31.0", "Trainingswelt mit Lobby: dort wählst du Kit, Kampf und Übungen", "8 fertige Kits, zum Beispiel Mace mit vielen Wind-Charges", "Kit 1 bis Kit 5 selbst bauen, wie im Kreativmenü mit allen Items", "Verzauberungen dafür schaltest du einfach an und aus", "Totems retten dich in der Arena jetzt richtig", "Nach jedem Kampf geht es zurück in die Lobby", "Das Stadion hat jetzt Gras, darunter Erde und Stein"),
         new Ver("1.30.0", "Kampf und Training: eigene Arena-Welt mit Bots, Armeen und Wellen", "Übungen für Perlen, Bogen, Schild und Crystals, dazu Aufwärmen", "Notizen zu Gegnern, Revanche-Liste, Kurve, Wochenziel und Kampf-Berichte", "Checkliste vor dem Duell, Kit-Bild und Lieblings-Taktiken", "Playlisten, Songtitel, weiches Überblenden und Wellen zur Musik", "Regengeräusche, Lautstärke-Profile, Trommel-Spiel, Ton für Freunde", "Banner-Editor mit Anleitung und Uhrzeit aus der Minecraft-Welt", "FPS-Bericht, Hinweis auf bessere Rüstung, Tageslimit für DonutSMP", "Alle Waypoints auf einmal mit Freunden teilen"),
