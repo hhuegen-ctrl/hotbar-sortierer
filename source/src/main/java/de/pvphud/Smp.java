@@ -9,7 +9,8 @@ enum Smp {
     Smp(String title, String... hosts) { this.title = title; this.hosts = hosts; }
     /** Der Server schickt beim Betreten seine Befehlsliste, dieselbe wie bei Tab im Chat. */
     static boolean has(String cmd) { if (testCmds != null) return testCmds.contains(cmd); var c = Minecraft.getInstance().getConnection(); return c != null && c.getCommands().getRoot().getChild(cmd) != null; }
-    static class Knobs { List<String> homes = new ArrayList<>(), own = new ArrayList<>(); boolean direct; }
+    static class Knobs { List<String> homes = new ArrayList<>(), own = new ArrayList<>(); Map<String, Note> notes = new TreeMap<>(); boolean direct; }
+    static class Note { String icon, text = ""; }
     boolean here() { if (test != null) return test == this; return match(Waypoints.serverIp()); }
     boolean match(String ip) { if (ip == null) return false; int c = ip.lastIndexOf(':'); if (c >= 0) ip = ip.substring(0, c); if (ip.endsWith(".")) ip = ip.substring(0, ip.length() - 1); for (String h : hosts) if (ip.equals(h) || ip.endsWith("." + h)) return true; return false; }
     Knobs knobs() { return Config.get().smp.computeIfAbsent(name(), k -> { Knobs n = new Knobs(); n.direct = this == DONUT; return n; }); }

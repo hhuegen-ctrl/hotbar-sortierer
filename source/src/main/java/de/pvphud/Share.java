@@ -24,11 +24,14 @@ final class Share {
     /** Läuft im Spiel-Thread. */
     @SuppressWarnings("unchecked") static void receive(String code, FriendEvent e) {
         Minecraft mc = Minecraft.getInstance(); Friends.Friend f = null; for (var x : Friends.data().list) if (x.code.equals(code)) f = x;
-        if (f == null || mc.player == null || !Friends.here(e.srv)) return;
+        if (f == null) return; if (e.k.equals("msg") || e.k.equals("come")) { Talk.receive(f, e); return; }
+        if (mc.player == null || !Friends.here(e.srv)) return;
         if (e.k.equals("ping")) { long now = System.currentTimeMillis(); if (!Config.get().pings || !f.show || now - lastPing.getOrDefault(code, 0L) < 500) return; lastPing.put(code, now); add(f.name.isEmpty() ? "Freund" : f.name, e); return; }
         Parts p = parts.get(code); if (p == null || p.rev != e.rev || p.list.length != e.n) { if (p != null && e.rev < p.rev) return; p = new Parts(); p.rev = e.rev; p.list = new List[e.n]; parts.put(code, p); } p.list[e.i] = e.list;
         List<Waypoint> all = new ArrayList<>(); for (var x : p.list) { if (x == null) return; all.addAll(x); } Waypoints.friend(code, all);
     }
+    /** Zeigt eine Minute lang, wo ein Freund einen gerufen hat. */
+    static void show(String who, FriendEvent e) { pings.removeIf(p -> p.who.equals(who)); pings.add(new Ping(who, e.dim, new Vec3(e.x + .5, e.y + 1.2, e.z + .5), false, System.currentTimeMillis() + 60_000)); }
     private static void add(String who, FriendEvent e) { pings.removeIf(p -> p.who.equals(who)); pings.add(new Ping(who, e.dim, new Vec3(e.x + .5, e.y + 1.2, e.z + .5), e.foe, System.currentTimeMillis() + 7000)); Alerts.sound(e.foe ? SoundEvents.NOTE_BLOCK_PLING.value() : SoundEvents.EXPERIENCE_ORB_PICKUP, 1, e.foe ? .7f : 1.2f); }
     /** Zeichen dort, wo man hinschaut. Gegner nur, wenn man sie wirklich sieht (nicht durch Wände, nicht unsichtbar). */
     static void ping(Minecraft mc) {

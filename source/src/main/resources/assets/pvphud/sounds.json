@@ -30,5 +30,37 @@
     "stream": true
    }
   ]
+ },
+ "musik.phonk": {
+  "sounds": [
+   {
+    "name": "pvphud:phonk",
+    "stream": true
+   }
+  ]
+ },
+ "musik.dnb": {
+  "sounds": [
+   {
+    "name": "pvphud:dnb",
+    "stream": true
+   }
+  ]
+ },
+ "musik.kampf": {
+  "sounds": [
+   {
+    "name": "pvphud:kampf",
+    "stream": true
+   }
+  ]
+ },
+ "musik.eigene": {
+  "sounds": [
+   {
+    "name": "fabric-sound-api-v1:empty",
+    "stream": true
+   }
+  ]
  }
 }

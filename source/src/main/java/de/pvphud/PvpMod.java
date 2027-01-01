@@ -24,14 +24,15 @@ public class PvpMod implements ClientModInitializer {
         HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, id("pvp"), (g, t) -> { PvpHud.render(g); PvpHud.number(g); Combat.cooldowns(g); Alerts.render(g); });
         HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, id("freunde"), (g, t) -> FriendsHud.render(g));
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STARTED.register(mc -> { Boost.apply(Config.get().boost); Friends.refresh(); Update.check(false); });
-        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> { Friends.bye(); Update.stopping(); });
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> { Friends.bye(); Media.stop(); Playtime.save(); Update.stopping(); });
         HudElementRegistry.replaceElement(VanillaHudElements.STATUS_EFFECTS, old -> (g, t) -> { if (Effects.active()) Effects.render(g); else old.render(g, t); });
+        net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((p, w, h, e, r) -> { if (w.isClientSide() && e instanceof net.minecraft.world.entity.player.Player) Fight.hitOther(); return net.minecraft.world.InteractionResult.PASS; });
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
-            Marker.tick(mc); Friends.tick(mc); Share.tick(mc); Combat.tick(mc); Music.tick(mc);
+            Marker.tick(mc); Fight.tick(mc); Media.tick(); Playtime.tick(mc); Friends.tick(mc); Share.tick(mc); Combat.tick(mc); Music.tick(mc);
             if (mc.player == null) return;
             PvpHud.warn(mc.player); Update.tick();
             while (PING.consumeClick()) if (mc.screen == null) Share.ping(mc);
-            while (MENU.consumeClick()) if (mc.screen == null) { Marker.stop(); mc.setScreen(new MenuScreen()); }
+            while (MENU.consumeClick()) if (mc.screen == null) { Marker.stop(); if (Talk.open().stream().anyMatch(c -> System.currentTimeMillis() - c.at() < 60_000)) MenuScreen.open = 2; mc.setScreen(new MenuScreen()); }
             while (MARK.consumeClick()) if (mc.screen == null) Marker.toggle();
             while (WP.consumeClick()) if (mc.screen == null) { Config c = Config.get(); c.waypoints = !c.waypoints; Config.save(); msg("Waypoints: " + (c.waypoints ? "AN" : "AUS")); }
         });

@@ -106,6 +106,7 @@ public final class PvpHud {
         if (c.ping) { var i = mc.getConnection() == null ? null : mc.getConnection().getPlayerInfo(p.getUUID()); l.add(i == null ? "– ms" : i.getLatency() + " ms"); }
         if (c.facing) l.add(DIR[Mth.floor(p.getYRot() / 90 + .5) & 3]);
         if (c.clock) { var t = java.time.LocalTime.now(); l.add(String.format("%02d:%02d", t.getHour(), t.getMinute())); }
+        if (c.playtime) l.add("heute " + Playtime.data().sec / 3600 + ":" + String.format("%02d", Playtime.data().sec / 60 % 60) + " h");
         return String.join("  ", l);
     }
     private static final java.util.Map<EquipmentSlot, Boolean> low = new java.util.EnumMap<>(EquipmentSlot.class);

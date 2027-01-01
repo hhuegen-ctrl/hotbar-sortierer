@@ -10,7 +10,7 @@ record Look(String name, String desc, int top, int bottom, int side, int card, i
         new Look("Ender", "Violette Portal-Teilchen", 0xF4120A22, 0xF41B0B30, 0xF00C0618, 0xC0271A3E, 0xC78BFF, 0x6C5CFF, 3, "episch"),
         new Look("Frost", "Eisblau mit Schnee", 0xF410202E, 0xF40B1622, 0xF0081019, 0xC01B3142, 0xA8ECFF, 0x5FA8FF, 4, "ruhig"),
         new Look("Königlich", "Schwarz mit glitzerndem Gold", 0xF4191510, 0xF40D0B08, 0xF00A0806, 0xC02B2418, 0xFFD76A, 0xFF9F43, 5, "episch"),
-        new Look("Matrix", "Grüner Zeichenregen", 0xF406140C, 0xF4030A06, 0xF0030805, 0xC00F2719, 0x5CFF8F, 0x19C37D, 6, "feuer"),
+        new Look("Matrix", "Grüner Zeichenregen", 0xF406140C, 0xF4030A06, 0xF0030805, 0xC00F2719, 0x5CFF8F, 0x19C37D, 6, "dnb"),
         new Look("Regenbogen", "Farben wandern von selbst", 0xF4171720, 0xF40F0F16, 0xF00B0B11, 0xC0242430, 0xFF7AC6, 0x7AD7FF, 7, "neon")};
     static int index() { return Mth.clamp(Config.get().design, 0, ALL.length - 1); }
     static Look now() { return ALL[index()]; }

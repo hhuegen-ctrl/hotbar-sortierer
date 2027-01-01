@@ -15,7 +15,7 @@ public class MenuScreen extends Panel {
     enum Kind { TOGGLE, BUTTON, RANGE, KEY, COLOR, DESIGN }
     private record Entry(Kind kind, Item icon, String title, String desc, BooleanSupplier get, Consumer<Boolean> set, Supplier<String> button, Runnable run, int cat, KeyMapping key, boolean on) {}
     private record Sub(String name, List<Entry> list) {}
-    private record Group(String name, Item icon, String desc, List<Sub> subs) { Stream2 count() { int on = 0, all = 0; if (!name.equals("Server")) for (Sub s : subs) for (Entry e : s.list) if (e.kind == Kind.TOGGLE) { all++; if (e.get.getAsBoolean()) on++; } return new Stream2(on, all); } }
+    private record Group(String name, Item icon, String desc, List<Sub> subs) { Stream2 count() { int on = 0, all = 0; if (!name.equals("Server") && !name.equals("Musik")) for (Sub s : subs) for (Entry e : s.list) if (e.kind == Kind.TOGGLE) { all++; if (e.get.getAsBoolean()) on++; } return new Stream2(on, all); } }
     private record Stream2(int on, int all) {}
     private record Row(int y, int h, String id, Sub sub, Entry e) {}
     static int open; private static String query = ""; private static final Map<Item, ItemStack> STACKS = new HashMap<>(); private final Map<String, Float> anim = new HashMap<>();
@@ -50,24 +50,30 @@ public class MenuScreen extends Panel {
                     toggle(Items.SPYGLASS, "FPS", "Bilder pro Sekunde", () -> c.fps, v -> c.fps = v, c.hud),
                     toggle(Items.ENDER_PEARL, "Ping", "Verbindung zum Server in ms", () -> c.ping, v -> c.ping = v, c.hud),
                     toggle(Items.ARROW, "Blickrichtung", "Norden, Osten, Süden oder Westen", () -> c.facing, v -> c.facing = v, c.hud),
-                    toggle(Items.CLOCK, "Uhrzeit", "Die echte Uhrzeit", () -> c.clock, v -> c.clock = v, c.hud)))),
-            new Group("Waypoints", Items.COMPASS, "Markierte Orte in der Welt", List.of(
+                    toggle(Items.CLOCK, "Uhrzeit", "Die echte Uhrzeit", () -> c.clock, v -> c.clock = v, c.hud)),
+                sub("Spielzeit",
+                    toggle(Items.CLOCK, "Spielzeit anzeigen", "Heute schon " + Playtime.nice(), () -> c.playtime, v -> c.playtime = v, c.hud),
+                    button(Items.CAKE, "Pausen-Erinnerung", "Nie mitten im Kampf", () -> c.breakMin == 0 ? "AUS" : "alle " + c.breakMin + " Min", () -> { int[] m = {0, 30, 45, 60, 90, 120}; int n = 0; while (n < m.length - 1 && m[n] < c.breakMin) n++; c.breakMin = m[(n + 1) % m.length]; Playtime.data().since = 0; }, true)))),
+            new Group("Waypoints", Items.COMPASS, "Markierte Orte und die Drohne", List.of(
                 sub("Allgemein",
                     button(Items.WRITABLE_BOOK, "Alle Waypoints", Waypoints.all().size() + " gespeichert, bearbeiten", () -> "Öffnen", () -> minecraft.setScreen(new ListScreen(this)), true),
                     toggle(Items.COMPASS, "Waypoints", "Alle Markierungen ein oder aus", () -> c.waypoints, v -> { c.waypoints = v; reload(); }, true),
                     toggle(Items.NAME_TAG, "Namen anzeigen", "Name und Entfernung über dem Ort", () -> c.labels, v -> c.labels = v, c.waypoints),
                     toggle(Items.GLASS, "Durch Wände sichtbar", "Auch wenn Blöcke davor sind", () -> c.throughWalls, v -> c.throughWalls = v, c.waypoints)),
-                sub("Automatisch", toggle(Items.SKELETON_SKULL, "Todespunkt", "Merkt sich, wo du stirbst, mit Uhr", () -> c.deathPoint, v -> c.deathPoint = v, true)),
-                sub("Reichweite", range(0, Items.RED_BED), range(1, Items.BRICKS), range(2, Items.TNT)))),
-            new Group("Drohne", Items.ELYTRA, "Herumfliegen und Blöcke markieren", List.of(
                 sub("Drohne",
                     button(Items.ELYTRA, Marker.droneAllowed() ? "Drohne starten" : "Markieren starten", "Taste " + PvpMod.name(PvpMod.MARK), () -> "Start", () -> { minecraft.setScreen(null); Marker.start(); }, true),
-                    toggle(Items.SHIELD, own ? "Drohne in deiner Welt" : "Drohne auf diesem Server", own ? "In eigenen Welten immer erlaubt" : "Nur, wenn die Regeln es erlauben", Marker::droneAllowed, v -> { if (ip == null) return; if (v) minecraft.setScreen(new DroneScreen(this, ip)); else c.droneServers.remove(ip); }, !own && ip != null)))),
-            new Group("Freunde", Items.PLAYER_HEAD, "Sieh, wie es deinen Freunden geht", List.of(
+                    toggle(Items.SHIELD, own ? "Drohne in deiner Welt" : "Drohne auf diesem Server", own ? "In eigenen Welten immer erlaubt" : "Nur, wenn die Regeln es erlauben", Marker::droneAllowed, v -> { if (ip == null) return; if (v) minecraft.setScreen(new DroneScreen(this, ip)); else c.droneServers.remove(ip); }, !own && ip != null)),
+                sub("Automatisch", toggle(Items.SKELETON_SKULL, "Todespunkt", "Merkt sich, wo du stirbst, mit Uhr", () -> c.deathPoint, v -> c.deathPoint = v, true)),
+                sub("Reichweite", range(0, Items.RED_BED), range(1, Items.BRICKS), range(2, Items.TNT)))),
+            new Group("Freunde", Items.PLAYER_HEAD, "Werte, Chat und Komm her", friendSubs(
                 sub("Verbindung",
-                    button(Items.PLAYER_HEAD, "Freunde verwalten", Friends.data().list.size() + " Freunde, hinzufügen und auswählen", () -> "Öffnen", () -> minecraft.setScreen(new FriendsScreen(this)), true),
+                    button(Items.PLAYER_HEAD, "Freunde verwalten", Friends.data().list.size() + (Friends.data().list.size() == 1 ? " Freund" : " Freunde") + ", hinzufügen und auswählen", () -> "Öffnen", () -> minecraft.setScreen(new FriendsScreen(this)), true),
                     toggle(Items.LEAD, "Freunde anzeigen", "Zeigt sie und teilt deine Werte", () -> c.friends, v -> { c.friends = v; Friends.refresh(); reload(); }, true),
                     toggle(Items.FILLED_MAP, "Koordinaten teilen", "Freunde sehen, wo du bist", () -> c.shareCoords, v -> c.shareCoords = v, c.friends)),
+                sub("Zusammen",
+                    button(Items.WRITABLE_BOOK, "Freunde-Chat", Talk.unread > 0 ? Talk.unread + " neue Nachrichten" : "Auch auf verschiedenen Servern", () -> "Öffnen", () -> minecraft.setScreen(new TalkScreen(this)), c.friends),
+                    button(Items.GOAT_HORN, "Komm her", "Zeigt Freunden Server und Ort", () -> "Rufen", () -> minecraft.setScreen(callScreen()), c.friends),
+                    toggle(Items.PAPER, "Nachrichten empfangen", "Im Chat unten links mit Ton", () -> c.friendChat, v -> c.friendChat = v, c.friends)),
                 sub("Was du von ihnen siehst",
                     toggle(Items.ENDER_EYE, "Als Waypoint", "Bewegt sich mit, auch durch Wände", () -> c.friendMarks, v -> c.friendMarks = v, c.friends),
                     toggle(Items.COMPASS, "Ihre Waypoints", "Die sie mit dir teilen", () -> c.friendWaypoints, v -> c.friendWaypoints = v, c.friends),
@@ -76,18 +82,29 @@ public class MenuScreen extends Panel {
                     toggle(Items.GOLDEN_APPLE, "Goldene Äpfel", "Wie viele deine Freunde haben", () -> c.friendApples, v -> c.friendApples = v, c.friends),
                     toggle(Items.POTION, "Effekte", "Die 3 wichtigsten mit Restzeit", () -> c.friendFx, v -> c.friendFx = v, c.friends)))),
             smp(Smp.DONUT, Items.COOKIE), smp(Smp.HUGO, Items.GRASS_BLOCK), servers(),
+            new Group("Musik", Items.MUSIC_DISC_CAT, "Von der Mod, eigene Lieder und Spotify", List.of(
+                sub("Musik der Mod",
+                    button(Items.MUSIC_DISC_CAT, "Stück", "Passend zum Design oder fest", () -> Music.NAMES[c.music], () -> { c.music = (c.music + 1) % Music.NAMES.length; reload(); }, true),
+                    button(Items.JUKEBOX, "Lautstärke im Menü", "Nur für diese Musik", () -> c.volume + " %", () -> c.volume = c.volume >= 100 ? 20 : c.volume / 20 * 20 + 20, true),
+                    toggle(Items.NOTE_BLOCK, "Auch im Spiel", "Läuft weiter, wenn das Menü zu ist", () -> c.musicGame, v -> { c.musicGame = v; reload(); }, true),
+                    button(Items.JUKEBOX, "Lautstärke im Spiel", "Leise, damit du Schritte hörst", () -> c.gameVolume + " %", () -> c.gameVolume = c.gameVolume >= 100 ? 10 : c.gameVolume / 10 * 10 + 10, c.musicGame)),
+                sub("Eigene Lieder",
+                    button(Items.CHEST, "Musik-Ordner", Songs.list().isEmpty() ? "MP3, OGG oder WAV hineinlegen" : Songs.list().size() + (Songs.list().size() == 1 ? " Lied" : " Lieder") + " gefunden", () -> "Öffnen", () -> { Songs.refresh(); Songs.list(); Util.getPlatform().openPath(Songs.DIR); }, true),
+                    button(Items.ARROW, "Nächstes Lied", c.music == Music.OWN ? Songs.list().isEmpty() ? "Der Ordner ist leer" : Songs.nice(Songs.current()) : "Stell oben das Stück auf „Eigene“", () -> "Weiter", () -> { Music.skip(); reload(); }, c.music == Music.OWN && !Songs.list().isEmpty())),
+                sub("Bei einem Angriff", toggle(Items.SHIELD, "Leiser bei Angriff", "10 %, wenn dich ein Spieler trifft", () -> c.duck, v -> c.duck = v, true)),
+                sub("Spotify und Amazon Music",
+                    toggle(Items.JUKEBOX, "Verbinden", "Media", () -> c.media, v -> { c.media = v; Media.retry(); reload(); }, Media.windows()),
+                    button(Items.NOTE_BLOCK, "Pause / Weiter", "Spotify oder Amazon Music", () -> Media.playing() ? "Pause" : "Weiter", () -> Media.send("pause"), Media.on()),
+                    button(Items.ARROW, "Nächstes Lied dort", "Ein Lied weiter", () -> "Weiter", () -> Media.send("weiter"), Media.on()),
+                    button(Items.SPECTRAL_ARROW, "Voriges Lied", "Ein Lied zurück", () -> "Zurück", () -> Media.send("zurueck"), Media.on()),
+                    button(Items.BELL, "Lautstärke dort", "Ändert nur die Musik-App", () -> Media.state == null ? "–" : Media.state.volume() + " %", Media::volume, Media.on())))),
             new Group("Leistung", Items.REDSTONE, "Mehr FPS herausholen", List.of(
                 sub("Grafik", button(Items.FIREWORK_ROCKET, "FPS-Boost", new String[]{"Deine eigenen Einstellungen", "Ohne Wolken, Sichtweite bis 12", "Volles Tempo, Sichtweite bis 8"}[c.boost], () -> Boost.NAMES[c.boost], () -> { c.boost = (c.boost + 1) % 3; Boost.apply(c.boost); reload(); }, true)),
                 sub("Updates",
                     toggle(Items.HOPPER, "Selbst-Update", "Holt neue Versionen von GitHub", () -> c.autoUpdate, v -> { c.autoUpdate = v; if (v) Update.check(true); }, true),
                     button(Items.PAPER, "Version " + Update.version(), Update.status, () -> "Prüfen", () -> { Update.check(true); reload(); }, true)))),
-            new Group("Aussehen", Items.PAINTING, "Designs, Musik, Farbe und Platz", List.of(
+            new Group("Aussehen", Items.PAINTING, "Designs, Farbe und Platz", List.of(
                 new Sub("Designs", designs()),
-                sub("Musik",
-                    button(Items.MUSIC_DISC_CAT, "Musik", "Passend zum Design oder fest", () -> Music.NAMES[c.music], () -> c.music = (c.music + 1) % Music.NAMES.length, true),
-                    button(Items.JUKEBOX, "Lautstärke im Menü", "Nur für diese Musik", () -> c.volume + " %", () -> c.volume = c.volume >= 100 ? 20 : c.volume / 20 * 20 + 20, true),
-                    toggle(Items.NOTE_BLOCK, "Auch im Spiel", "Läuft weiter, wenn das Menü zu ist", () -> c.musicGame, v -> { c.musicGame = v; reload(); }, true),
-                    button(Items.JUKEBOX, "Lautstärke im Spiel", "Leise, damit du Schritte hörst", () -> c.gameVolume + " %", () -> c.gameVolume = c.gameVolume >= 100 ? 10 : c.gameVolume / 10 * 10 + 10, c.musicGame)),
                 sub("Farbe und Bewegung", new Entry(Kind.COLOR, Items.BRUSH, "Farbe", "Passend oder eigene", null, null, null, null, -1, null, true),
                     toggle(Items.FEATHER, "Animationen", "Bewegung im Menü", () -> c.anim, v -> c.anim = v, true)),
                 sub("Anzeigen",
@@ -121,18 +138,33 @@ public class MenuScreen extends Panel {
     private Sub pvp(Smp s) {
         boolean on = s.here(); List<Entry> l = new ArrayList<>(); var k = s.knobs();
         for (Pvp p : PVP) { if (!(s == Smp.MINEMEN && List.of("duel", "leave", "leaderboard", "titles").contains(p.cmd)) && !(on && Smp.has(p.cmd))) continue; l.add(p.name ? ask(s, p.icon, p.title, p.desc, "/" + p.cmd, () -> who(p.title, p.desc, to(s, p.title, p.cmd)), on) : cmd(s, p.icon, p.title, p.desc, p.cmd)); }
-        if (l.isEmpty()) l.add(button(Items.BARRIER, on ? "Nichts gefunden" : "Noch nicht verbunden", on ? "Leg dir unten eigene Knöpfe an" : "Knöpfe kommen, wenn du dort bist", () -> "–", () -> {}, false));
+        if (!on) l.add(0, swap(s)); if (l.isEmpty()) l.add(button(Items.BARRIER, "Nichts gefunden", "Leg dir unten eigene Knöpfe an", () -> "–", () -> {}, false));
         for (String c : k.own) l.add(new Entry(Kind.BUTTON, Items.COMMAND_BLOCK, "/" + c, "Rechtsklick: Knopf löschen", null, v -> k.own.remove(c), () -> "Los", () -> s.run(c), -1, null, on)); l.add(ask(s, Items.LIME_DYE, "Neuer Knopf", "Für jeden Befehl, den du willst", "Neu", () -> own(s), true));
         l.add(toggle(Items.LEVER, "Sofort ausführen", "Aus: erst im Chat, dann Enter", () -> k.direct, v -> k.direct = v, true)); return new Sub(s.title, l);
     }
     static java.util.function.Consumer<net.minecraft.client.multiplayer.ServerData> joiner; private List<net.minecraft.client.multiplayer.ServerData> list;
     private Group servers() {
-        if (list == null) { list = new ArrayList<>(); try { var sl = new net.minecraft.client.multiplayer.ServerList(minecraft); sl.load(); for (int i = 0; i < sl.size() && list.size() < 30; i++) { var d = sl.get(i); if (!d.ip.contains("advert.")) list.add(d); } } catch (RuntimeException e) { PvpMod.LOG.warn("Serverliste nicht lesbar", e); } }
+        load();
         String now = Waypoints.serverIp(); List<Entry> sw = new ArrayList<>(); Set<String> names = new HashSet<>();
-        for (var d : list) { boolean here = now != null && d.ip.strip().equalsIgnoreCase(now); String n = net.minecraft.ChatFormatting.stripFormatting(d.name); if (n == null || n.isBlank()) n = d.ip; if (!names.add(n)) n += " (" + d.ip + ")"; String m = n; sw.add(button(here ? Items.LIME_WOOL : Items.ENDER_PEARL, n, here ? "Hier bist du gerade" : d.ip, () -> here ? "Hier" : "Los", () -> minecraft.setScreen(new SureScreen(this, "Server wechseln?", "Ja, wechseln", () -> join(d), "Du gehst jetzt zu " + m + ".", "Nicht mitten im Kampf wechseln:", "Dann kannst du alles verlieren.")), !here)); }
+        for (var d : list) { boolean here = now != null && d.ip.strip().equalsIgnoreCase(now); String n = net.minecraft.ChatFormatting.stripFormatting(d.name); if (n == null || n.isBlank()) n = d.ip; if (!names.add(n)) n += " (" + d.ip + ")"; String m = n; sw.add(button(here ? Items.LIME_WOOL : Items.ENDER_PEARL, n, here ? "Hier bist du gerade" : d.ip, () -> here ? "Hier" : "Los", () -> go(d, m), !here)); }
         if (sw.isEmpty()) sw.add(button(Items.BARRIER, "Keine Server", "Deine Serverliste ist leer", () -> "–", () -> {}, false));
         List<Sub> l = new ArrayList<>(); Smp[] p = {Smp.MINEMEN, Smp.MCPVP, Smp.HUGOPVP}; for (Smp s : p) if (s.here()) l.add(pvp(s)); l.add(new Sub("Server wechseln", sw)); for (Smp s : p) if (!s.here()) l.add(pvp(s));
         return new Group("Server", Items.RECOVERY_COMPASS, "Schnell wechseln und PvP-Server", l);
+    }
+    private static final net.minecraft.client.multiplayer.ServerData.Type OTHER = net.minecraft.client.multiplayer.ServerData.Type.OTHER;
+    private void load() { if (list != null) return; list = new ArrayList<>(); try { var sl = new net.minecraft.client.multiplayer.ServerList(minecraft); sl.load(); for (int i = 0; i < sl.size() && list.size() < 30; i++) { var d = sl.get(i); if (!d.ip.contains("advert.")) list.add(d); } } catch (RuntimeException e) { PvpMod.LOG.warn("Serverliste nicht lesbar", e); } }
+    /** Wechselt sofort. Nur wer gerade noch gekämpft hat, wird vorher gefragt. */
+    private void go(net.minecraft.client.multiplayer.ServerData d, String name) { if (Fight.recent(30)) minecraft.setScreen(new SureScreen(this, "Mitten im Kampf?", "Ja, wechseln", () -> join(d), "Du hast gerade noch gekämpft.", "Wechselst du jetzt zu " + name + ",", "kannst du alles verlieren.")); else join(d); }
+    private Entry swap(Smp s) { load(); net.minecraft.client.multiplayer.ServerData d = null; for (var x : list) if (d == null && s.match(x.ip.strip().toLowerCase(Locale.ROOT))) d = x; var to = d == null ? new net.minecraft.client.multiplayer.ServerData(s.title, s.hosts[0], OTHER) : d; return button(Items.ENDER_PEARL, "Zu " + s.title + " wechseln", to.ip, () -> "Wechseln", () -> go(to, s.title), true); }
+    @SafeVarargs private List<Sub> friendSubs(Sub... l) {
+        List<Sub> out = new ArrayList<>(List.of(l)); List<Entry> c = new ArrayList<>(); load();
+        for (var x : Talk.open()) { boolean here = x.e().srv != null && x.e().srv.equals(Friends.serverId()); c.add(button(Items.GOAT_HORN, x.name() + " ruft dich", here ? "Auf deinem Server" : x.e().host, () -> here ? "Zeigen" : "Hin", () -> { Talk.calls.remove(x.code()); if (here) { Share.show(x.name(), x.e()); minecraft.setScreen(null); return; }
+            net.minecraft.client.multiplayer.ServerData k = null; for (var y : list) if (y.ip.strip().equalsIgnoreCase(x.e().host)) k = y; var to = k == null ? new net.minecraft.client.multiplayer.ServerData(x.name(), x.e().host, OTHER) : k; minecraft.setScreen(new SureScreen(this, "Zu " + x.name() + " wechseln?", "Ja, hin", () -> join(to), "Server: " + x.e().host, k == null ? "Achtung: steht nicht in deiner Serverliste!" : "Steht in deiner Serverliste.", Fight.recent(30) ? "Du hast gerade noch gekämpft!" : "Du verlässt damit deinen Server.")); }, true)); }
+        if (!c.isEmpty()) out.add(0, new Sub("Ein Freund ruft dich", c)); return out;
+    }
+    private AskScreen callScreen() {
+        Function<Boolean, Function<String, String>> f = all -> n -> { Friends.Friend t = null; if (!all) { for (var x : Friends.data().list) if (x.name.equalsIgnoreCase(n)) t = x; if (t == null) return "Wähl einen Freund aus."; } String e = Talk.call(t); if (e == null) minecraft.setScreen(null); return e; };
+        return new AskScreen(this, "Komm her", "Er sieht deinen Server und deinen Ort.", "Freund", 17, Talk.online().stream().map(x -> x.name).filter(x -> !x.isEmpty()).limit(6).toList(), new AskScreen.Act("Rufen", f.apply(false)), new AskScreen.Act("Alle rufen", f.apply(true)));
     }
     static void join(net.minecraft.client.multiplayer.ServerData d) {
         var minecraft = net.minecraft.client.Minecraft.getInstance();
@@ -143,7 +175,7 @@ public class MenuScreen extends Panel {
         boolean donut = s == Smp.DONUT, on = s.here(); var k = s.knobs(); List<Entry> tp = new ArrayList<>(), ho = new ArrayList<>(), pl = new ArrayList<>(), mo = new ArrayList<>(), ow = new ArrayList<>();
         tp.add(cmd(s, Items.ENDER_PEARL, "RTP", "Zufälliger Ort, Welt auswählen", "rtp")); if (donut) tp.add(cmd(s, Items.NETHERRACK, "RTP Nether", "Zufälliger Ort im Nether", "rtp nether"));
         tp.add(cmd(s, Items.DIAMOND_SWORD, "RTPQ", donut ? "Mit einem Gegner in die Wildnis" : "Gegner suchen, nochmal: abbrechen", "rtpqueue")); tp.add(cmd(s, Items.BEACON, "Spawn", "Zurück zum Spawn", "spawn")); tp.add(cmd(s, Items.RED_BED, "AFK", "Zum AFK-Bereich", "afk"));
-        ho.add(cmd(s, Items.OAK_DOOR, "Homes öffnen", "Alle deine Homes", donut ? "homes" : "home")); for (String h : k.homes) ho.add(new Entry(Kind.BUTTON, Items.RED_BED, "Home " + h, "Rechtsklick: Knopf löschen", null, v -> k.homes.remove(h), () -> "Los", () -> s.run("home " + h), -1, null, on));
+        ho.add(cmd(s, Items.OAK_DOOR, "Homes öffnen", "Alle deine Homes", donut ? "homes" : "home")); for (String h : k.homes) ho.add(new Entry(Kind.BUTTON, HomeScreen.icon(k.notes.get(h)), "Home " + h, k.notes.get(h) == null || k.notes.get(h).text.isEmpty() ? "Rechtsklick: Bild und Notiz" : k.notes.get(h).text, null, v -> minecraft.setScreen(new HomeScreen(this, s, h)), () -> "Los", () -> s.run("home " + h), -1, null, on));
         ho.add(ask(s, Items.LIME_DYE, "Neuer Home-Knopf", "Namen eintragen oder hier setzen", "Neu", () -> home(s), true));
         pl.add(ask(s, Items.PLAYER_HEAD, "Teleport-Anfrage", "Zu Freunden oder zu dir holen", "Wählen", () -> player(s), on)); pl.add(cmd(s, Items.LIME_CONCRETE, "Annehmen", "Vorsicht: nimmt die letzte Anfrage", "tpaccept")); pl.add(cmd(s, Items.RED_CONCRETE, "Ablehnen", "Letzte Anfrage ablehnen", "tpdeny")); if (donut) pl.add(ask(s, Items.SPYGLASS, "Freund ansehen", "Sein Kontostand oder seine Statistik", "Wählen", () -> who("Freund ansehen", "Was willst du wissen?", to(s, "Kontostand", "bal"), to(s, "Statistik", "stats")), on));
         if (donut) mo.add(cmd(s, Items.GOLD_INGOT, "Kontostand", "Wie viel Geld du hast", "bal")); mo.add(cmd(s, Items.CHEST, "Auktionshaus", "Kaufen und verkaufen", "ah")); if (donut) mo.add(ask(s, Items.SPYGLASS, "Auktionshaus-Suche", "Direkt nach etwas suchen", "Suchen", () -> search(s), on));
@@ -154,7 +186,7 @@ public class MenuScreen extends Panel {
         ow.add(toggle(Items.LEVER, "Sofort ausführen", donut ? "Aus: schreibt ihn nur in den Chat" : "Erst das Hugo-Team fragen!", () -> k.direct, v -> k.direct = v, true));
         List<Sub> subs = new ArrayList<>(List.of(new Sub("Teleport", tp), new Sub("Homes", ho), new Sub("Spieler", pl), new Sub("Geld und mehr", mo)));
         if (!donut) subs.add(sub("Clan", cmd(s, Items.WHITE_BANNER, "Clan-Home", "Zum Home deines Clans", "clan home"), button(Items.RED_BANNER, "Clan-Home setzen", "Genau hier, wo du stehst", () -> "Setzen", () -> minecraft.setScreen(new SureScreen(this, "Clan-Home setzen?", "Ja, hier", () -> s.run("clan sethome"), "Das Home deines Clans kommt hierher.", "Geht nur mit einem hohen Clan-Rang.")), on), ask(s, Items.PLAYER_HEAD, "In den Clan einladen", "Freund oder Spieler", "Wählen", () -> who("In den Clan einladen", "Wen willst du einladen?", to(s, "Einladen", "clan invite")), on), cmd(s, Items.BOOK, "Clan-Infos", "Alles über deinen Clan", "clan info")));
-        subs.add(new Sub("Eigene Knöpfe", ow));
+        subs.add(new Sub("Eigene Knöpfe", ow)); if (!on) subs.add(0, new Sub("Server wechseln", List.of(swap(s))));
         return new Group(s.title, icon, !on ? "Geht nur, wenn du auf " + s.title + " bist" : k.direct ? "Ein Klick schickt den Befehl" : "Klick schreibt in den Chat, dann Enter", subs);
     }
     private static List<Entry> designs() { Item[] ic = {Items.LAPIS_LAZULI, Items.AMETHYST_SHARD, Items.BLAZE_POWDER, Items.ENDER_EYE, Items.SNOWBALL, Items.GOLD_INGOT, Items.EMERALD, Items.NETHER_STAR}; List<Entry> l = new ArrayList<>(); for (int i = 0; i < Look.ALL.length; i++) l.add(new Entry(Kind.DESIGN, ic[i], Look.ALL[i].name(), Look.ALL[i].desc(), null, null, null, null, i, null, true)); return l; }
@@ -223,7 +255,7 @@ public class MenuScreen extends Panel {
         if (e.kind == Kind.DESIGN) { design(g, e, x, y, w, r.h, h, lit); return; }
         Draw.round(g, x, y, w, r.h, base); if (h > 0) Draw.grad(g, x, y, w, r.h, Draw.alpha(Draw.ACCENT, .3f * h), Draw.alpha(Draw.ACCENT2, .1f * h)); float li = ease("l" + r.id, lit ? 1 : 0); if (li > 0) { int bh = Math.round((r.h - 8) * li); g.fillGradient(x, y + r.h / 2 - bh / 2, x + 2, y + r.h / 2 + bh / 2, Draw.ACCENT, Draw.ACCENT2); }
         icon(g, e.icon, x + 6, y + 4, 1 + .16f * h); if (!act) g.fill(x + 6, y + 4, x + 22, y + 20, base & 0xFFFFFF | 0xA0000000);
-        int room = w - 28 - (e.kind == Kind.TOGGLE ? 58 : e.kind == Kind.COLOR ? 116 : e.kind == Kind.RANGE ? 92 : 72); String desc = e.title.startsWith("Version ") ? Update.status : e.desc;
+        int room = w - 28 - (e.kind == Kind.TOGGLE ? 58 : e.kind == Kind.COLOR ? 116 : e.kind == Kind.RANGE ? 92 : 72); String desc = e.title.startsWith("Version ") ? Update.status : e.desc.equals("Media") ? Media.info() : e.desc;
         if (e.kind == Kind.KEY) { String x2 = conflict(e.key); if (x2 != null) desc = "Doppelt belegt: " + x2; }
         g.drawString(font, font.plainSubstrByWidth(e.title, room), x + 28, y + 4, act ? Draw.TEXT : 0xFF6B7280, false); g.drawString(font, font.plainSubstrByWidth(desc, room), x + 28, y + 14, !act ? 0xFF4B5563 : e.kind == Kind.KEY && desc != e.desc ? 0xFFFFD54F : Draw.MUTED, false);
         switch (e.kind) {
@@ -244,7 +276,7 @@ public class MenuScreen extends Panel {
     }
     private String conflict(KeyMapping k) { if (k.isUnbound()) return null; for (KeyMapping o : minecraft.options.keyMappings) if (o != k && !o.getName().startsWith("key.debug") && k.same(o)) return Component.translatable(o.getName()).getString(); return null; }
     @Override public boolean mouseClicked(MouseButtonEvent e, boolean d) {
-        waiting = null; if (super.mouseClicked(e, d)) return true; setFocused(null); search.setFocused(false); if (e.button() == 1) { Row q = rowAt(e.x(), e.y()); if (q != null && q.e != null && q.e.kind == Kind.BUTTON && q.e.set != null) { q.e.set.accept(false); Config.save(); click(); reload(); return true; } } if (e.button() != 0) return false;
+        waiting = null; if (super.mouseClicked(e, d)) return true; setFocused(null); search.setFocused(false); if (e.button() == 1) { Row q = rowAt(e.x(), e.y()); if (q != null && q.e != null && q.e.kind == Kind.BUTTON && q.e.set != null) { q.e.set.accept(false); Config.save(); click(); if (minecraft.screen == this) reload(); return true; } } if (e.button() != 0) return false;
         int ft = footAt(e.x(), e.y()); if (ft >= 0) { if (ft < 2) Look.set(Look.index() + (ft == 0 ? -1 : 1)); else { if (c().music == 0 || c().volume <= 0) { c().music = 1; c().volume = Math.max(20, c().volume); } else c().music = 0; Config.save(); } click(); return true; }
         int t = tabAt(e.x(), e.y()); if (t >= 0) { if (t != open || !query.isBlank()) shown = Util.getMillis(); open = t; query = ""; search.setValue(""); target = scroll = 0; click(); layout(); return true; }
         Row r = rowAt(e.x(), e.y()); if (r == null) return false; Config c = Config.get();
