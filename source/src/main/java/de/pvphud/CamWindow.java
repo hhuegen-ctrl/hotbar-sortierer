@@ -38,8 +38,12 @@ public final class CamWindow {
         int v = GL20C.glCreateShader(GL20C.GL_VERTEX_SHADER), f = GL20C.glCreateShader(GL20C.GL_FRAGMENT_SHADER); GL20C.glShaderSource(v, "#version 330 core\nuniform vec4 rect;uniform vec4 uv;out vec2 t;void main(){vec2 p=vec2(gl_VertexID&1,gl_VertexID>>1);t=mix(uv.xy,uv.zw,p);gl_Position=vec4(mix(rect.xy,rect.zw,p),0,1);}"); GL20C.glShaderSource(f, "#version 330 core\nuniform sampler2D s;uniform int mode;uniform vec4 color;in vec2 t;out vec4 o;void main(){vec4 c=texture(s,t);o=mode==0?vec4(c.rgb*color.rgb,1):mode==1?c*color:color;}"); GL20C.glCompileShader(v); GL20C.glCompileShader(f); prog = GL20C.glCreateProgram(); GL20C.glAttachShader(prog, v); GL20C.glAttachShader(prog, f); GL20C.glLinkProgram(prog); if (GL20C.glGetProgrami(prog, GL20C.GL_LINK_STATUS) == 0) throw new IllegalStateException(GL20C.glGetProgramInfoLog(prog)); GL20C.glDeleteShader(v); GL20C.glDeleteShader(f);
         vao = GL30C.glGenVertexArrays(); uRect = GL20C.glGetUniformLocation(prog, "rect"); uUv = GL20C.glGetUniformLocation(prog, "uv"); uMode = GL20C.glGetUniformLocation(prog, "mode"); uColor = GL20C.glGetUniformLocation(prog, "color");
     }
-    /** 20-mal pro Sekunde, zwischen zwei Bildern des Spiels. */
-    static void tick(Minecraft mc) {
+    /** Nach jedem Spielbild: neu zeichnen, sobald eine Kamera ein neues Bild hat. */
+    public static void frame() { if (win == 0 || !Cams.fresh || Util.getMillis() - lastDraw < 12) return; draw(Minecraft.getInstance()); }
+    /** Mindestens 20-mal pro Sekunde, damit Uhr und Lämpchen laufen. */
+    static void tick(Minecraft mc) { if (win != 0 && Util.getMillis() - lastDraw >= 45) draw(mc); }
+    private static void draw(Minecraft mc) {
+        lastDraw = Util.getMillis(); Cams.fresh = false;
         if (win == 0) return; if (GLFW.glfwWindowShouldClose(win)) { close(); return; } if (GLFW.glfwGetWindowAttrib(win, GLFW.GLFW_ICONIFIED) != 0) return; long main = mc.getWindow().handle(); GLCapabilities old = GL.getCapabilities(); GL11C.glFlush();
         try { GLFW.glfwMakeContextCurrent(win); GL.setCapabilities(caps); paint(mc); GLFW.glfwSwapBuffers(win); frames++; } catch (RuntimeException e) { PvpMod.LOG.warn("Kamera-Fenster", e); error = "Das Fenster wurde geschlossen"; GLFW.glfwMakeContextCurrent(main); GL.setCapabilities(old); kill(); } finally { GLFW.glfwMakeContextCurrent(main); GL.setCapabilities(old); }
     }

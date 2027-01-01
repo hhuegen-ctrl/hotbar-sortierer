@@ -22,4 +22,6 @@ public abstract class GameRendererMixin {
     private void pvphud$pass(net.minecraft.client.DeltaTracker d, boolean b, CallbackInfo ci) { de.pvphud.Cams.pass((GameRenderer) (Object) this, d); }
     @Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel(Lnet/minecraft/client/DeltaTracker;)V", shift = At.Shift.AFTER))
     private void pvphud$shot(net.minecraft.client.DeltaTracker d, boolean b, CallbackInfo ci) { de.pvphud.Cams.shot(); }
+    @Inject(method = "render", at = @At("TAIL"))
+    private void pvphud$window(net.minecraft.client.DeltaTracker d, boolean b, CallbackInfo ci) { de.pvphud.CamWindow.frame(); }
 }
