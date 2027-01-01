@@ -24,7 +24,7 @@ final class Share {
     /** Läuft im Spiel-Thread. */
     @SuppressWarnings("unchecked") static void receive(String code, FriendEvent e) {
         Minecraft mc = Minecraft.getInstance(); Friends.Friend f = null; for (var x : Friends.data().list) if (x.code.equals(code)) f = x;
-        if (f == null) return; if (e.k.equals("msg") || e.k.equals("come")) { Talk.receive(f, e); return; } if (e.k.equals("go") || e.k.equals("skin")) { Extras.receive(f, e); return; }
+        if (f == null) return; if (e.k.equals("msg") || e.k.equals("come")) { Talk.receive(f, e); return; } if (e.k.equals("go") || e.k.equals("skin")) { Extras.receive(f, e); return; } if (e.k.equals("cape")) { Cape.receive(f, e); return; }
         if (mc.player == null || !Friends.here(e.srv)) return;
         if (e.k.equals("ping")) { long now = System.currentTimeMillis(); if (!Config.get().pings || !f.show || now - lastPing.getOrDefault(code, 0L) < 500) return; lastPing.put(code, now); add(f.name.isEmpty() ? "Freund" : f.name, e); return; }
         Parts p = parts.get(code); if (p == null || p.rev != e.rev || p.list.length != e.n) { if (p != null && e.rev < p.rev) return; p = new Parts(); p.rev = e.rev; p.list = new List[e.n]; parts.put(code, p); } p.list[e.i] = e.list;

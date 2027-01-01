@@ -37,6 +37,11 @@ public class MenuScreen extends Panel {
                     button(Items.REDSTONE_BLOCK, "Roter Bildschirm", "Warnt dich bei wenig Leben", () -> c.redBelow == 0 ? "AUS" : "unter " + c.redBelow, () -> c.redBelow = c.redBelow >= 8 ? 0 : c.redBelow + 1, true),
                     toggle(Items.POTION, "Trank-Effekte", "Deine Effekte mit Restzeit", () -> c.effects, v -> c.effects = v, c.hud),
                     toggle(Items.GLASS_BOTTLE, "Partikel ausblenden", "Keine Trank-Partikel an dir selbst", () -> c.hideParticles, v -> c.hideParticles = v, true)),
+                sub("Minimap",
+                    toggle(Items.FILLED_MAP, "Minimap", "Oben links, Taste " + PvpMod.name(PvpMod.MAP), () -> c.map, v -> c.map = v, true),
+                    button(Items.SPYGLASS, "Ausschnitt", "Wie viel du siehst", () -> MiniMap.ZOOM[c.mapZoom] * 2 + " Blöcke", () -> c.mapZoom = (c.mapZoom + 1) % MiniMap.ZOOM.length, c.map),
+                    toggle(Items.COMPASS, "Dreht sich mit", "Aus: Norden ist immer oben", () -> c.mapTurn, v -> c.mapTurn = v, c.map),
+                    button(Items.ITEM_FRAME, "Verschieben und Größe", "Mit Maus und Mausrad", () -> "Öffnen", () -> minecraft.setScreen(new LayoutScreen(this)), c.map)),
                 sub("Ausrüstung",
                     toggle(Items.DIAMOND_CHESTPLATE, "Rüstung", "Helm bis Schuhe mit Haltbarkeit", () -> c.armor, v -> c.armor = v, c.hud),
                     toggle(Items.TOTEM_OF_UNDYING, "Hände", "Beide Hände, Haltbarkeit und Anzahl", () -> c.hands, v -> c.hands = v, c.hud),
@@ -52,6 +57,10 @@ public class MenuScreen extends Panel {
                 sub("Größe in der Hand", size(Items.NETHERITE_SWORD, 0), size(Items.SHIELD, 1), size(Items.TOTEM_OF_UNDYING, 2), size(Items.ENDER_PEARL, 3)),
                 sub("Duelle", button(Items.WRITABLE_BOOK, "Duell-Tagebuch", Duels.list().isEmpty() ? "Siege und Niederlagen eintragen" : Duels.total().win() + " Siege, " + Duels.total().loss() + " verloren", () -> "Öffnen", () -> minecraft.setScreen(new DuelScreen(this)), true),
                     toggle(Items.PLAYER_HEAD, "Automatisch eintragen", "Wer noch steht, hat gewonnen", () -> c.duelAuto, v -> c.duelAuto = v, true)),
+                sub("Können",
+                    button(Rank.now().icon, "Dein Rang: " + Rank.now().title, Rank.points() + " Punkte", () -> "Ansehen", () -> minecraft.setScreen(new Rank(this)), true),
+                    toggle(Items.BLAZE_POWDER, "Combo-Zähler", c.comboBest > 1 ? "Beste Combo: " + c.comboBest : "Treffer hintereinander", () -> c.combo, v -> c.combo = v, true),
+                    button(Items.STONE_BUTTON, "Klick-Test", c.cpsBest > 0 ? "Rekord: " + ClickTest.nice(c.cpsBest) + " pro Sekunde" : "Wie schnell klickst du?", () -> "Start", () -> minecraft.setScreen(new ClickTest(this)), true)),
                 sub("Warnungen",
                     toggle(Items.TOTEM_OF_UNDYING, "Totem-Warnung", "Wenn Totems fehlen oder ausgehen", () -> c.totemWarn, v -> c.totemWarn = v, true),
                     toggle(Items.ANVIL, "Haltbarkeits-Warnung", "Meldet, wenn etwas unter 10 % fällt", () -> c.warn, v -> c.warn = v, true),
@@ -84,6 +93,7 @@ public class MenuScreen extends Panel {
                     button(Items.ARMOR_STAND, "Kamera hier aufstellen", "Wo du stehst und hinschaust", () -> "Aufstellen", () -> { String x = Cams.place(minecraft); PvpMod.msg(x == null ? "Kamera " + Cams.list().size() + " von " + Cams.MAX + " aufgestellt" : x); minecraft.setScreen(null); }, Cams.allowed() && Cams.list().size() < Cams.MAX),
                     button(Items.ELYTRA, "Mit der Drohne aufstellen", "Hinfliegen und Taste " + PvpMod.name(PvpMod.CAM) + " drücken", () -> "Start", () -> { minecraft.setScreen(null); CamScreen.drone(); }, Cams.allowed() && Marker.droneAllowed() && Cams.list().size() < Cams.MAX)),
                 sub("Einstellungen",
+                    toggle(Items.GOLDEN_CARROT, "Nachtsicht", "Nur in deiner eigenen Welt", () -> c.camNight, v -> c.camNight = v, own),
                     toggle(Items.SHIELD, own ? "Kameras in deiner Welt" : "Kameras auf diesem Server", own ? "In eigenen Welten immer an" : Cams.locked() ? "HugoSMP: fest gesperrt" : Smp.DONUT.here() ? "Nur mit Erlaubnis vom Team" : "Nur, wenn die Regeln es erlauben", Cams::allowed, v -> { if (ip == null) return; if (v) minecraft.setScreen(new CamAllow(this, ip)); else { c.camServers.remove(ip); Cams.stop(); } }, !own && ip != null && !Cams.locked()),
                     key(Items.TRIPWIRE_HOOK, "Taste für Kameras", "Öffnen und mit der Drohne aufstellen", PvpMod.CAM)))),
             new Group("Freunde", Items.PLAYER_HEAD, "Werte, Chat und Komm her", friendSubs(
@@ -131,7 +141,11 @@ public class MenuScreen extends Panel {
             new Group("Aussehen", Items.PAINTING, "Designs, Farbe und Platz", List.of(
                 new Sub("Designs", designs()),
                 sub("Startbildschirm", toggle(Items.ITEM_FRAME, "Eigener Startbildschirm", "Im Design, mit deinem Skin", () -> c.titleLook, v -> c.titleLook = v, true)),
-                sub("Skin", button(Items.PLAYER_HEAD, "Skin-Editor", "Skin in 3D drehen und bemalen", () -> "Öffnen", () -> minecraft.setScreen(new SkinScreen(this)), minecraft.player != null)),
+                sub("Skin und Umhang", button(Items.PLAYER_HEAD, "Skin-Editor", "Skin in 3D drehen und bemalen", () -> "Öffnen", () -> minecraft.setScreen(new SkinScreen(this)), minecraft.player != null),
+                    button(Items.BRUSH, "Umhang malen", "Sehen nur du und Freunde mit der Mod", () -> "Malen", () -> minecraft.setScreen(new CapeScreen(this)), true),
+                    toggle(Items.ELYTRA, "Umhang anziehen", "Dein selbst gemalter Umhang", () -> c.cape, v -> c.cape = v, true),
+                    toggle(Items.PLAYER_HEAD, "Umhänge von Freunden", "Zeigt dir auch ihre", () -> c.friendCapes, v -> { c.friendCapes = v; if (!v) for (var f : Friends.data().list) Cape.drop(f.name); }, c.friends)),
+                sub("Hotbar", toggle(Items.DIAMOND_SWORD, "Hotbar im Design", "In den Farben deines Designs", () -> c.hotbar, v -> c.hotbar = v, true)),
                 sub("Farbe und Bewegung", new Entry(Kind.COLOR, Items.BRUSH, "Farbe", "Passend oder eigene", null, null, null, null, -1, null, true),
                     toggle(Items.FEATHER, "Animationen", "Bewegung im Menü", () -> c.anim, v -> c.anim = v, true), toggle(Items.FIREWORK_STAR, "Klick-Animation", "Nur in den Menüs der Mod", () -> c.clicks, v -> c.clicks = v, true)),
                 sub("Anzeigen",
@@ -143,12 +157,25 @@ public class MenuScreen extends Panel {
                     button(Items.CHEST, "Ordner öffnen", "Zum Verschicken oder Kopieren", () -> "Öffnen", () -> { try { java.nio.file.Files.createDirectories(Shots.dir()); } catch (java.io.IOException ignored) {} Util.getPlatform().openPath(Shots.dir()); }, true)))),
             new Group("Tasten", Items.TRIPWIRE_HOOK, "Klicke und drücke dann die neue Taste", List.of(
                 sub("Tasten",
-                    key(Items.BOOK, "Menü öffnen", "Dieses Menü", PvpMod.MENU), key(Items.ELYTRA, "Drohne / Markieren", "Starten und beenden", PvpMod.MARK), key(Items.COMPASS, "Waypoints ein/aus", "Schnell alle verstecken", PvpMod.WP), key(Items.GLOWSTONE_DUST, "Zeichen setzen", "Zeigt Freunden eine Stelle", PvpMod.PING), key(Items.CHEST, "Kisten-Sucher", "Item in der Hand suchen", PvpMod.CHEST), key(Items.GOLD_INGOT, "Einkaufsliste", "Schnell öffnen", PvpMod.SHOP), key(Items.ENDER_EYE, "Kameras", "Alle Kameras ansehen", PvpMod.CAM)))),
+                    key(Items.BOOK, "Menü öffnen", "Dieses Menü", PvpMod.MENU), key(Items.ELYTRA, "Drohne / Markieren", "Starten und beenden", PvpMod.MARK), key(Items.COMPASS, "Waypoints ein/aus", "Schnell alle verstecken", PvpMod.WP), key(Items.GLOWSTONE_DUST, "Zeichen setzen", "Zeigt Freunden eine Stelle", PvpMod.PING), key(Items.CHEST, "Kisten-Sucher", "Item in der Hand suchen", PvpMod.CHEST), key(Items.GOLD_INGOT, "Einkaufsliste", "Schnell öffnen", PvpMod.SHOP), key(Items.ENDER_EYE, "Kameras", "Alle Kameras ansehen", PvpMod.CAM), key(Items.FILLED_MAP, "Minimap", "Ein- und ausschalten", PvpMod.MAP), key(Items.STICK, "Maßband", "Punkte setzen", PvpMod.RULE)))),
             new Group("Praktisch", Items.CRAFTING_TABLE, "Einkaufen, Notizen und Wecker", List.of(
                 sub("Einkaufen", button(Items.GOLD_INGOT, "Einkaufsliste", Shop.data().plans.isEmpty() ? "Für Farmen und Projekte" : Shop.data().plans.size() + (Shop.data().plans.size() == 1 ? " Liste" : " Listen") + ", Taste " + PvpMod.name(PvpMod.SHOP), () -> "Öffnen", () -> minecraft.setScreen(new ShopScreen(this)), true)),
                 sub("Merken", button(Items.WRITABLE_BOOK, "Notizblock", Notes.lines() == 0 ? "Für jeden Server getrennt" : Notes.lines() + (Notes.lines() == 1 ? " Zeile" : " Zeilen") + " aufgeschrieben", () -> "Öffnen", () -> minecraft.setScreen(new Notes(this)), minecraft.level != null),
                     button(Items.CLOCK, "Wecker", Alarm.data().list.isEmpty() ? "Sagt dir nach Minuten Bescheid" : Alarm.data().list.size() + " gestellt", () -> "Stellen", () -> minecraft.setScreen(new Alarm(this)), true)),
-                sub("Inventar", button(Items.BUNDLE, "Inventar-Warnung", "Ton, wenn es fast voll ist", () -> c.invWarn == 0 ? "AUS" : "bei " + c.invWarn + " frei", () -> c.invWarn = c.invWarn == 0 ? 1 : c.invWarn == 1 ? 2 : c.invWarn == 2 ? 5 : c.invWarn == 5 ? 9 : 0, true)))));
+                sub("Inventar", button(Items.BUNDLE, "Inventar-Warnung", "Ton, wenn es fast voll ist", () -> c.invWarn == 0 ? "AUS" : "bei " + c.invWarn + " frei", () -> c.invWarn = c.invWarn == 0 ? 1 : c.invWarn == 1 ? 2 : c.invWarn == 2 ? 5 : c.invWarn == 5 ? 9 : 0, true)))),
+            new Group("Helfer", Items.KNOWLEDGE_BOOK, "Bauen, Redstone, Craften und Geld", List.of(
+                sub("Bauen",
+                    button(Items.PAINTING, "Farb-Helfer", "Welche Blöcke passen zusammen?", () -> "Öffnen", () -> minecraft.setScreen(new Colors(this)), true),
+                    button(Items.STICK, "Maßband", "Auf einen Block schauen, Taste " + PvpMod.name(PvpMod.RULE), () -> Ruler.a == null ? "Start" : "Weg", () -> { if (Ruler.a != null) Ruler.stop(); else { minecraft.setScreen(null); Ruler.key(minecraft); } }, minecraft.player != null),
+                    button(Items.OBSIDIAN, "Nether-Rechner", "Wo muss das Portal hin?", () -> "Öffnen", () -> minecraft.setScreen(new NetherCalc(this)), true),
+                    button(Items.GRASS_BLOCK, "Deine Welt in 3D", own ? "Als Modell zum Drehen" : "Nur in deinen eigenen Welten", () -> "Ansehen", () -> minecraft.setScreen(new WorldModel(this)), own && minecraft.player != null)),
+                sub("Redstone", button(Items.REDSTONE, "Redstone-Spickzettel", Redstone.PAGES.size() + " Schaltungen mit Bild", () -> "Öffnen", () -> minecraft.setScreen(new Redstone(this)), true)),
+                sub("Craften",
+                    button(Items.ANVIL, "Verzauberungs-Helfer", "Billigste Reihenfolge am Amboss", () -> "Öffnen", () -> minecraft.setScreen(new AnvilScreen(this)), minecraft.level != null),
+                    button(Items.BREWING_STAND, "Brau-Anleitung", "Alle Tränke Schritt für Schritt", () -> "Öffnen", () -> minecraft.setScreen(new Brew(this)), minecraft.level != null),
+                    button(Items.EMERALD, "Dorfbewohner", minecraft.level == null || Trades.list().isEmpty() ? "Wer verkauft was?" : Trades.list().size() + " gemerkt", () -> "Öffnen", () -> minecraft.setScreen(new Trades(this)), minecraft.level != null),
+                    toggle(Items.WRITABLE_BOOK, "Angebote merken", "Sobald du mit jemandem handelst", () -> c.trades, v -> c.trades = v, true)),
+                sub("Geld", button(Items.GOLD_INGOT, "Gewinn-Rechner", "Was bringt deine Farm?", () -> "Öffnen", () -> minecraft.setScreen(new Profit(this)), true)))));
     }
     private Entry tone(Item i, Tones.On o) { Config c = Config.get(); return button(i, "Ton bei " + o.title, o == Tones.On.TOTEM ? "Statt dem normalen Ton" : "Zusätzlich zum normalen Ton", () -> Tones.name(o), () -> { c.tones[o.ordinal()] = (c.tones[o.ordinal()] + 1) % Tones.NAMES.length; Tones.play(o); }, true); }
     private Entry size(Item i, int k) { return button(i, Hands.NAMES[k], "Sieht nur für dich anders aus", () -> Config.get().hand[k] + " %", () -> Hands.next(k), true); }
@@ -243,7 +270,7 @@ public class MenuScreen extends Panel {
     private static List<Entry> designs() { Item[] ic = {Items.LAPIS_LAZULI, Items.AMETHYST_SHARD, Items.BLAZE_POWDER, Items.ENDER_EYE, Items.SNOWBALL, Items.GOLD_INGOT, Items.EMERALD, Items.NETHER_STAR, Items.BRUSH}; List<Entry> l = new ArrayList<>(); for (int i = 0; i < Look.ALL.length; i++) l.add(new Entry(Kind.DESIGN, ic[i], Look.ALL[i].name(), Look.ALL[i].desc(), null, null, null, null, i, null, true)); l.add(button(Items.BRUSH, "Eigenes Design mischen", "Farben, Bewegung und Musik", () -> "Mischen", () -> { var mc = net.minecraft.client.Minecraft.getInstance(); mc.setScreen(new OwnScreen(mc.screen)); }, true)); return l; }
     private void reload() { groups = build(); layout(); }
     @Override protected void init() {
-        pw = Math.min(420, width - 8); ph = Math.min(290, height - 6); place(); open = Mth.clamp(open, 0, 12);
+        pw = Math.min(420, width - 8); ph = Math.min(290, height - 6); place(); open = Mth.clamp(open, 0, 13);
         search = new EditBox(font, px + 24, py + 30, SIDE - 34, 10, Component.literal("Suchen")); search.setBordered(false); search.setMaxLength(24); search.setValue(query); search.setHint(Component.literal("Suchen …").withColor(0x6B7280));
         search.setResponder(s -> { if (!s.equals(query)) { query = s; target = scroll = 0; layout(); } }); addRenderableWidget(search); reload(); reveal(); side = Math.min(side, sideMax());
     }

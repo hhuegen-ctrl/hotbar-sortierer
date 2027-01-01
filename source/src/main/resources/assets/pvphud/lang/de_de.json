@@ -6,5 +6,7 @@
  "key.pvphud.ping": "Zeichen setzen",
  "key.pvphud.chest": "Kiste mit dem Item in der Hand suchen",
  "key.pvphud.shop": "Einkaufsliste",
- "key.pvphud.cam": "Kameras"
+ "key.pvphud.cam": "Kameras",
+ "key.pvphud.map": "Minimap ein/aus",
+ "key.pvphud.rule": "Maßband"
 }

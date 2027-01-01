@@ -16,7 +16,10 @@
     "CrosshairMixin",
     "TitleMixin",
     "HandMixin",
-    "TotemMixin"
+    "TotemMixin",
+    "CapeMixin",
+    "HotbarMixin",
+    "NightMixin"
   ],
   "injectors": {
     "defaultRequire": 1

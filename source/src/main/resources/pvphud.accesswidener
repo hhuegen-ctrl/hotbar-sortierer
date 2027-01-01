@@ -12,3 +12,4 @@ accessible field net/minecraft/client/renderer/GameRenderer globalSettingsUnifor
 accessible field net/minecraft/client/renderer/GameRenderer fogRenderer Lnet/minecraft/client/renderer/fog/FogRenderer;
 accessible field net/minecraft/client/renderer/GameRenderer fovModifier F
 accessible field net/minecraft/client/renderer/GameRenderer oldFovModifier F
+accessible field net/minecraft/client/renderer/LightTexture updateLightTexture Z

@@ -25,8 +25,8 @@ final class Tones {
         Tone t = new Tone(p == null ? event(n).location() : PvpMod.id("musik.eigene"), p, Config.get().toneVolume / 100f); playing.put(o, t); sm.play(t); played++; return true;
     }
     static void tick(Minecraft mc) {
-        if (mc.player == null) { hurt.clear(); return; } if (pick(On.HIT) == 0) return;
-        for (var e : mc.level.entitiesForRendering()) if (e instanceof LivingEntity l && l != mc.player) { int h = l.hurtTime; Integer b = hurt.put(l, h); if (h > (b == null ? 0 : b)) { var d = l.getLastDamageSource(); if (d != null && d.getEntity() == mc.player) { hits++; play(On.HIT); } } }
+        if (mc.player == null) { hurt.clear(); return; } 
+        for (var e : mc.level.entitiesForRendering()) if (e instanceof LivingEntity l && l != mc.player) { int h = l.hurtTime; Integer b = hurt.put(l, h); if (h > (b == null ? 0 : b)) { var d = l.getLastDamageSource(); if (d != null && d.getEntity() == mc.player) { hits++; play(On.HIT); Combo.hit(l instanceof net.minecraft.world.entity.player.Player); } } }
     }
     static void folder() { try { Files.createDirectories(DIR); } catch (IOException ignored) {} net.minecraft.util.Util.getPlatform().openPath(DIR); }
     private static final class Tone extends AbstractTickableSoundInstance {

@@ -66,12 +66,14 @@ public final class Cams {
 
     // ---- Zeichnen ----
     public static boolean looking() { return now != null; }
+    /** Nachtsicht gibt es nur in der eigenen Welt. */
+    public static boolean night() { return now != null && Config.get().camNight && SoftView.own(); }
     private static Cam extra; private static int turn; private static long lastPass; static int passes; private static java.lang.reflect.Method uncull; private static boolean searched;
     /** Für das eigene Fenster: höchstens alle 100 ms wird die Welt einmal zusätzlich aus einer Kamera gezeichnet. Im Kampf und bei wenig FPS seltener oder gar nicht. */
     public static void pass(net.minecraft.client.renderer.GameRenderer r, net.minecraft.client.DeltaTracker d) {
         Minecraft mc = Minecraft.getInstance(); if (!CamWindow.on() || mode != -2 || !FAST || mc.player == null || Marker.drone || !allowed() || Fight.attacked()) return; long t = Util.getMillis(); int fps = mc.getFps(); if (t - lastPass < (fps < 40 ? 400 : fps < 80 ? 200 : 100)) return;
         var l = list(); Cam c = null; if (CamWindow.big >= 0) { c = CamWindow.big < l.size() && state(l.get(CamWindow.big)) == State.LIVE ? l.get(CamWindow.big) : null; } else for (int i = 0; i < l.size() && c == null; i++) { Cam x = l.get(turn++ % l.size()); if (state(x) == State.LIVE) c = x; } if (c == null) return; lastPass = t; visible(mc, c); var o = mc.options.bobView(); Boolean bob = o.value; float f0 = r.fovModifier, f1 = r.oldFovModifier; extra = c;
-        try { o.value = false; r.fovModifier = r.oldFovModifier = 1; r.updateCamera(d); uniform(mc, r, d); r.renderLevel(d); now = c; frames = 99; shot(); passes++; } finally { extra = null; now = null; o.value = bob; r.fovModifier = f0; r.oldFovModifier = f1; r.fogRenderer.endFrame(); r.updateCamera(d); uniform(mc, r, d); }
+        try { o.value = false; r.fovModifier = r.oldFovModifier = 1; r.lightTexture().updateLightTexture = true; r.updateCamera(d); uniform(mc, r, d); r.renderLevel(d); now = c; frames = 99; shot(); passes++; } finally { extra = null; now = null; r.lightTexture().updateLightTexture = true; o.value = bob; r.fovModifier = f0; r.oldFovModifier = f1; r.fogRenderer.endFrame(); r.updateCamera(d); uniform(mc, r, d); }
     }
     private static void uniform(Minecraft mc, net.minecraft.client.renderer.GameRenderer r, net.minecraft.client.DeltaTracker d) { r.globalSettingsUniform.update(mc.getWindow().getWidth(), mc.getWindow().getHeight(), mc.options.glintStrength().get(), mc.level.getGameTime(), d, mc.options.getMenuBackgroundBlurriness(), r.getMainCamera(), mc.options.textureFiltering().get() == net.minecraft.client.TextureFilteringMethod.RGSS); }
     /** Der Mod „Entity Culling“ versteckt, was der Spieler nicht sieht. Vor der Kamera soll es trotzdem da sein. */
@@ -101,7 +103,7 @@ public final class Cams {
         final TextureTarget target; final Identifier id; Pic(Identifier id, int w, int h) { this.id = id; target = new TextureTarget("PvP-Mod Kamera", w, h, false); texture = target.getColorTexture(); textureView = target.getColorTextureView(); sampler = RenderSystem.getSamplerCache().getClampToEdge(com.mojang.blaze3d.textures.FilterMode.LINEAR); }
         @Override public void close() { texture = null; textureView = null; target.destroyBuffers(); }
     }
-    static void draw(GuiGraphics g, Cam c, int x, int y, int w, int h) { g.fill(x, y, x + w, y + h, 0xFF05070A); Tex t = tex(c); if (t != null) g.blit(t.id, x, y, x + w, y + h, 0, 1, t.flip ? 1 : 0, t.flip ? 0 : 1); }
+    static void draw(GuiGraphics g, Cam c, int x, int y, int w, int h) { g.fill(x, y, x + w, y + h, 0xFF05070A); Tex t = tex(c); if (t != null) g.blit(t.id, x, y, x + w, y + h, 0, 1, t.flip ? 1 : 0, t.flip ? 0 : 1); if (t != null && Config.get().camNight && SoftView.own()) g.fill(x, y, x + w, y + h, 0x1A40FF60); }
     static String ago(Cam c) { if (tex(c) == null) return "Noch kein Bild"; long s = (Util.getMillis() - c.at) / 1000; return s < 60 ? "vor " + s + " Sek" : s < 7200 ? "vor " + s / 60 + " Min" : s < 172_800 ? "vor " + s / 3600 + " Std" : "vor " + s / 86_400 + " Tagen"; }
     /** Kleine Kamera in der Welt, damit man sie wiederfindet. Nicht durch Wände. */
     static void world(Minecraft mc) {

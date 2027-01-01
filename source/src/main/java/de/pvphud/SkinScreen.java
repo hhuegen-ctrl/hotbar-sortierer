@@ -14,7 +14,7 @@ import java.nio.file.*;
 import java.util.*;
 /** Skin in 3D: links auf der Figur malen, rechts ziehen dreht, Mausrad zoomt. */
 class SkinScreen extends Panel {
-    private static final int[] PAL = {0xFFFFFF, 0xB0B7C3, 0x5B6472, 0x15181D, 0xFF4D4D, 0x8E2430, 0xFF9F43, 0xFFE04D, 0x5CE06A, 0x1E7A3C, 0x3DE0FF, 0x2F6BFF, 0x1B2A6B, 0xB46BFF, 0xFF6BD0, 0xF7CDA5, 0xD79B6E, 0x9B6240, 0x5A3825, 0x3A2416}; private static final String[] TOOL = {"Stift", "Füllen", "Radierer", "Pipette"};
+    static final int[] PAL = {0xFFFFFF, 0xB0B7C3, 0x5B6472, 0x15181D, 0xFF4D4D, 0x8E2430, 0xFF9F43, 0xFFE04D, 0x5CE06A, 0x1E7A3C, 0x3DE0FF, 0x2F6BFF, 0x1B2A6B, 0xB46BFF, 0xFF6BD0, 0xF7CDA5, 0xD79B6E, 0x9B6240, 0x5A3825, 0x3A2416}; private static final String[] TOOL = {"Stift", "Füllen", "Radierer", "Pipette"};
     static int[] px0; static boolean slim; int[] pix; int tool, color = 0xFFFF4D4D; boolean outer, mirror, all = true; float rx = -5, ry = 25, zoom = 1; private final Deque<int[]> undo = new ArrayDeque<>(); private int mode, strip = -1, file = -1; private double lx, ly; private float[] hsv = {0, .7f, 1};
     private final Identifier tex = PvpMod.id("skin/editor"); private DynamicTexture dyn; private PlayerModel wide, thin; String info = "Links malen, rechts ziehen: drehen"; private Skins.Hit hover, shown; private boolean dirty = true;
     SkinScreen(Screen p) { super(p, "Skin-Editor", 404, 262); pix = px0; }
