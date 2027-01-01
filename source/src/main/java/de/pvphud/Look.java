@@ -11,7 +11,13 @@ record Look(String name, String desc, int top, int bottom, int side, int card, i
         new Look("Frost", "Eisblau mit Schnee", 0xF410202E, 0xF40B1622, 0xF0081019, 0xC01B3142, 0xA8ECFF, 0x5FA8FF, 4, "ruhig"),
         new Look("Königlich", "Schwarz mit glitzerndem Gold", 0xF4191510, 0xF40D0B08, 0xF00A0806, 0xC02B2418, 0xFFD76A, 0xFF9F43, 5, "episch"),
         new Look("Matrix", "Grüner Zeichenregen", 0xF406140C, 0xF4030A06, 0xF0030805, 0xC00F2719, 0x5CFF8F, 0x19C37D, 6, "dnb"),
-        new Look("Regenbogen", "Farben wandern von selbst", 0xF4171720, 0xF40F0F16, 0xF00B0B11, 0xC0242430, 0xFF7AC6, 0x7AD7FF, 7, "neon")};
+        new Look("Regenbogen", "Farben wandern von selbst", 0xF4171720, 0xF40F0F16, 0xF00B0B11, 0xC0242430, 0xFF7AC6, 0x7AD7FF, 7, "neon"), null};
+    static final int OWN = 8; static { rebuild(new Config()); }
+    /** Das selbst gemischte Design: je Farbe Farbton (0-359) und Kraft (0-100). */
+    static void rebuild(Config c) {
+        int a = Mth.hsvToRgb(c.own[0] / 360f, c.own[1] / 100f, 1) & 0xFFFFFF, b = Mth.hsvToRgb(c.own[2] / 360f, c.own[3] / 100f, 1) & 0xFFFFFF; float h = c.own[4] / 360f, s = c.own[5] / 100f * .75f; java.util.function.Function<Float, Integer> v = x -> Mth.hsvToRgb(h, s, x) & 0xFFFFFF;
+        ALL[OWN] = new Look("Eigenes", "Selbst gemischt", 0xF4000000 | v.apply(.17f), 0xF4000000 | v.apply(.1f), 0xF0000000 | v.apply(.07f), 0xC0000000 | v.apply(.24f), a, b, c.ownFx, Music.TRACKS[c.ownTrack]);
+    }
     static int index() { return Mth.clamp(Config.get().design, 0, ALL.length - 1); }
     static Look now() { return ALL[index()]; }
     static void set(int i) { Config.get().design = Math.floorMod(i, ALL.length); Draw.tick(); Config.save(); }

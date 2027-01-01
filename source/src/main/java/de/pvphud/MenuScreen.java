@@ -41,6 +41,10 @@ public class MenuScreen extends Panel {
                     toggle(Items.DIAMOND_CHESTPLATE, "Rüstung", "Helm bis Schuhe mit Haltbarkeit", () -> c.armor, v -> c.armor = v, c.hud),
                     toggle(Items.TOTEM_OF_UNDYING, "Hände", "Beide Hände, Haltbarkeit und Anzahl", () -> c.hands, v -> c.hands = v, c.hud),
                     toggle(Items.ENDER_PEARL, "Abklingzeiten", "Perle, Windstoß, Schild unterm Fadenkreuz", () -> c.cooldowns, v -> c.cooldowns = v, true)),
+                sub("Fadenkreuz",
+                    toggle(Items.TARGET, "Eigenes Fadenkreuz", "Statt dem normalen Kreuz", () -> c.cross, v -> c.cross = v, true),
+                    button(Items.BRUSH, "Fadenkreuz malen", "Farben, Vorlagen und Größe", () -> "Malen", () -> minecraft.setScreen(new CrossScreen(this)), true)),
+                sub("Duelle", button(Items.WRITABLE_BOOK, "Duell-Tagebuch", Duels.list().isEmpty() ? "Siege und Niederlagen eintragen" : Duels.total().win() + " Siege, " + Duels.total().loss() + " verloren", () -> "Öffnen", () -> minecraft.setScreen(new DuelScreen(this)), true)),
                 sub("Warnungen",
                     toggle(Items.TOTEM_OF_UNDYING, "Totem-Warnung", "Wenn Totems fehlen oder ausgehen", () -> c.totemWarn, v -> c.totemWarn = v, true),
                     toggle(Items.ANVIL, "Haltbarkeits-Warnung", "Meldet, wenn etwas unter 10 % fällt", () -> c.warn, v -> c.warn = v, true),
@@ -110,6 +114,10 @@ public class MenuScreen extends Panel {
                 sub("Anzeigen",
                     button(Items.ITEM_FRAME, "Verschieben und Größe", "Mit Maus und Mausrad anpassen", () -> "Öffnen", () -> minecraft.setScreen(new LayoutScreen(this)), c.hud || c.friends),
                     button(Items.BARRIER, "Zurücksetzen", "Alle Anzeigen an den alten Platz", () -> "Reset", () -> { c.hudPos = new Layout(0, 0); c.fxPos = new Layout(1, 0); c.friendPos = Config.friendDefault(); }, true)))),
+            new Group("Screenshots", Items.ITEM_FRAME, "Deine Bilder aus dem Spiel", List.of(
+                sub("Screenshots",
+                    button(Items.PAINTING, "Screenshots ansehen", "Alle Bilder, neueste zuerst", () -> "Ansehen", () -> minecraft.setScreen(new ShotScreen(this)), true),
+                    button(Items.CHEST, "Ordner öffnen", "Zum Verschicken oder Kopieren", () -> "Öffnen", () -> { try { java.nio.file.Files.createDirectories(Shots.dir()); } catch (java.io.IOException ignored) {} Util.getPlatform().openPath(Shots.dir()); }, true)))),
             new Group("Tasten", Items.TRIPWIRE_HOOK, "Klicke und drücke dann die neue Taste", List.of(
                 sub("Tasten",
                     key(Items.BOOK, "Menü öffnen", "Dieses Menü", PvpMod.MENU), key(Items.ELYTRA, "Drohne / Markieren", "Starten und beenden", PvpMod.MARK), key(Items.COMPASS, "Waypoints ein/aus", "Schnell alle verstecken", PvpMod.WP), key(Items.GLOWSTONE_DUST, "Zeichen setzen", "Zeigt Freunden eine Stelle", PvpMod.PING)))));
@@ -196,10 +204,10 @@ public class MenuScreen extends Panel {
         subs.add(new Sub("Eigene Knöpfe", ow)); if (!on) subs.add(0, new Sub("Server wechseln", List.of(swap(s))));
         return new Group(s.title, icon, !on ? "Geht nur, wenn du auf " + s.title + " bist" : k.direct ? "Ein Klick schickt den Befehl" : "Klick schreibt in den Chat, dann Enter", subs);
     }
-    private static List<Entry> designs() { Item[] ic = {Items.LAPIS_LAZULI, Items.AMETHYST_SHARD, Items.BLAZE_POWDER, Items.ENDER_EYE, Items.SNOWBALL, Items.GOLD_INGOT, Items.EMERALD, Items.NETHER_STAR}; List<Entry> l = new ArrayList<>(); for (int i = 0; i < Look.ALL.length; i++) l.add(new Entry(Kind.DESIGN, ic[i], Look.ALL[i].name(), Look.ALL[i].desc(), null, null, null, null, i, null, true)); return l; }
+    private static List<Entry> designs() { Item[] ic = {Items.LAPIS_LAZULI, Items.AMETHYST_SHARD, Items.BLAZE_POWDER, Items.ENDER_EYE, Items.SNOWBALL, Items.GOLD_INGOT, Items.EMERALD, Items.NETHER_STAR, Items.BRUSH}; List<Entry> l = new ArrayList<>(); for (int i = 0; i < Look.ALL.length; i++) l.add(new Entry(Kind.DESIGN, ic[i], Look.ALL[i].name(), Look.ALL[i].desc(), null, null, null, null, i, null, true)); l.add(button(Items.BRUSH, "Eigenes Design mischen", "Farben, Bewegung und Musik", () -> "Mischen", () -> { var mc = net.minecraft.client.Minecraft.getInstance(); mc.setScreen(new OwnScreen(mc.screen)); }, true)); return l; }
     private void reload() { groups = build(); layout(); }
     @Override protected void init() {
-        pw = Math.min(420, width - 8); ph = Math.min(290, height - 6); place(); open = Mth.clamp(open, 0, 9);
+        pw = Math.min(420, width - 8); ph = Math.min(290, height - 6); place(); open = Mth.clamp(open, 0, 10);
         search = new EditBox(font, px + 24, py + 30, SIDE - 34, 10, Component.literal("Suchen")); search.setBordered(false); search.setMaxLength(24); search.setValue(query); search.setHint(Component.literal("Suchen …").withColor(0x6B7280));
         search.setResponder(s -> { if (!s.equals(query)) { query = s; target = scroll = 0; layout(); } }); addRenderableWidget(search); reload(); reveal(); side = Math.min(side, sideMax());
     }

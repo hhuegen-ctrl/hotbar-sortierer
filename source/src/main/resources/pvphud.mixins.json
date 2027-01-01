@@ -1,3 +1,21 @@
-{ "required": true, "package": "de.pvphud.mixin", "compatibilityLevel": "JAVA_21",
-  "client": ["GuiMixin","CameraMixin","GameRendererMixin","MouseHandlerMixin","MinecraftMixin","KeyboardInputMixin","DebugRendererMixin","DebugOverlayMixin","OptionsMixin","LivingEntityMixin"],
-  "injectors": { "defaultRequire": 1 } }
+{
+  "required": true,
+  "package": "de.pvphud.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "GuiMixin",
+    "CameraMixin",
+    "GameRendererMixin",
+    "MouseHandlerMixin",
+    "MinecraftMixin",
+    "KeyboardInputMixin",
+    "DebugRendererMixin",
+    "DebugOverlayMixin",
+    "OptionsMixin",
+    "LivingEntityMixin",
+    "CrosshairMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
