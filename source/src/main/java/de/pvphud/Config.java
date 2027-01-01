@@ -15,7 +15,7 @@ public class Config {
     /** Roter Bildschirm unter so vielen Herzen, 0 = aus. */
     public int redBelow = 4;
     /** Farbe der Mod und zugeklappte Untergruppen im Menü. */
-    public int theme = 0, color = -1, design = 1, music = 1, volume = 40; public boolean anim = true, musicGame = false; public int gameVolume = 20, breakMin = 0; public boolean structFind = false, cross = false; public String crossPix = Cross.preset(1, '0'); public int crossSize = 2, ownFx = 5, ownTrack = 4; public int[] own = {165, 75, 265, 60, 250, 70}; public Set<String> structs = new TreeSet<>(Set.of("VILLAGE")); public boolean duck = true, media = false, playtime = false, friendChat = true; public Set<String> closed = new TreeSet<>();
+    public int theme = 0, color = -1, design = 1, music = 1, volume = 40; public boolean anim = true, musicGame = false; public int gameVolume = 20, breakMin = 0; public boolean duelAuto = true, structFind = false, cross = false; public String crossPix = Cross.preset(1, '0'); public int crossSize = 2, ownFx = 5, ownTrack = 4; public int[] own = {165, 75, 265, 60, 250, 70}; public Set<String> structs = new TreeSet<>(Set.of("VILLAGE")); public boolean duck = true, media = false, playtime = false, friendChat = true; public Set<String> closed = new TreeSet<>();
     public Layout hudPos = new Layout(0, 0), fxPos = new Layout(1, 0), friendPos = friendDefault();
     static Layout friendDefault() { Layout l = new Layout(0, .72f); l.scale = .7f; return l; }
     public boolean friends = true, shareCoords = true;
