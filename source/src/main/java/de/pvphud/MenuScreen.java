@@ -271,10 +271,11 @@ public class MenuScreen extends Panel {
                     button(Items.DIAMOND, "Größe", "Mehr braucht mehr Leistung", () -> new String[]{"720p", "1080p", "BILDSCHIRM"}[c.recSize], () -> c.recSize = (c.recSize + 1) % 3, !Rec.on),
                     button(Items.FEATHER, "Bilder pro Sekunde", "60 ist schön flüssig", () -> c.recFps + "", () -> c.recFps = c.recFps == 60 ? 30 : 60, !Rec.on),
                     button(Items.HOPPER, "FFmpeg", "Das Programm, das Videos baut: " + Ff.status(), () -> Ff.path() != null ? "OK" : "Laden", () -> { Ff.install(null); reload(); }, Ff.path() == null)))),
-            new Group("Baupläne", Items.LECTERN, Plan.locked() ? "Auf HugoSMP gesperrt" : "Fallen und eigene Bauten nachbauen", List.of(
+            new Group("Traps", Items.TNT, Plan.locked() ? "Auf HugoSMP gesperrt" : Catalog.count(0) + " Fallen zum Aussuchen", traps()),
+            new Group("Baupläne", Items.LECTERN, Plan.locked() ? "Auf HugoSMP gesperrt" : "Wie Litematica, nur eigener", List.of(
                 sub("Pläne",
-                    button(Items.TNT, "Fertige Fallen", Traps.all().size() + " Stück, alle getestet", () -> "Ansehen", () -> { PlanList.own = false; minecraft.setScreen(new PlanList(this)); }, true),
-                    button(Items.BOOKSHELF, "Meine Pläne", Plan.files().size() + " gespeichert, auch .litematic", () -> "Öffnen", () -> { PlanList.own = true; minecraft.setScreen(new PlanList(this)); }, true),
+                    plans(Items.TNT, "Traps", 0, null), plans(Items.OAK_DOOR, "Bases", 1, null), plans(Items.PAINTING, "Andere Bauten", 2, null),
+                    button(Items.BOOKSHELF, "Meine Pläne", Plan.files().size() + " gespeichert, auch .litematic", () -> "Öffnen", () -> minecraft.setScreen(new PlanList(this)), true),
                     button(Items.WRITABLE_BOOK, "Neuen Plan aufnehmen", "Zwei Ecken markieren mit Taste " + PvpMod.name(PvpMod.PLAN), () -> "Start", Plan::select, minecraft.level != null && !Plan.locked())),
                 sub("Gerade aufgestellt",
                     button(Items.LECTERN, Plan.cur == null ? "Kein Plan aufgestellt" : Plan.cur.name(), Plan.cur == null ? "Such dir oben einen aus" : Plan.done() + " von " + Plan.total() + " Blöcken, Taste " + PvpMod.name(PvpMod.PLAN), () -> "Ändern", () -> minecraft.setScreen(new PlanScreen(this)), Plan.cur != null)),
@@ -553,4 +554,7 @@ public class MenuScreen extends Panel {
     @Override public void onClose() { query = ""; super.onClose(); }
     /** In einer Überlebenswelt erst nachfragen. */
     private void rod(boolean nuke) { if (minecraft.player.isCreative()) Arena.give(nuke); else minecraft.setScreen(new SureScreen(this, "Kanone nehmen?", "Ja, nehmen", () -> Arena.give(nuke), "Sie sprengt echte Löcher in deine Welt.", "Das lässt sich nicht rückgängig machen!")); }
+    private Entry plans(Item i, String n, int cat, String sub) { int c = sub == null ? Catalog.count(cat) : Catalog.subs(cat).get(sub); return button(i, n, c + " Stück", () -> "Ansehen", () -> minecraft.setScreen(new CatalogScreen(this, cat, sub)), true); }
+    private static final Item[] TI = {Items.GRASS_BLOCK, Items.SAND, Items.COBWEB, Items.POINTED_DRIPSTONE, Items.WIND_CHARGE, Items.TNT, Items.LAVA_BUCKET, Items.ARROW, Items.TRAPPED_CHEST, Items.TRIPWIRE_HOOK, Items.DISPENSER, Items.FEATHER};
+    private List<Sub> traps() { boolean can = minecraft.level != null && !Plan.locked(); Entry[] e = new Entry[TI.length]; for (int i = 0; i < e.length; i++) e[i] = plans(TI[i], Traps.SUBS[i], 0, Traps.SUBS[i]); return List.of(sub("Finden", button(Items.GOLDEN_SHOVEL, "Fläche markieren", "Zeigt die besten Fallen dafür", () -> "Start", () -> Plan.mark(0), can), plans(Items.BOOKSHELF, "Alle Traps", 0, null)), sub("Arten", e)); }
 }
