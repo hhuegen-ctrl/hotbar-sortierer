@@ -11,12 +11,13 @@ final class Catalog {
     static final class Entry {
         final int cat, power; final String sub, fam, name, info, like; Traps.Probe probe; final Consumer<Gen> build; int w, h, d, sink, n;
         Entry(int cat, String sub, String fam, String name, String info, int power, String like, Traps.Probe probe, Consumer<Gen> build) { this.cat = cat; this.sub = sub; this.fam = fam; this.name = name; this.info = info; this.power = power; this.like = like; this.probe = probe; this.build = build; }
-        boolean totem() { return probe != null && probe.check() == Traps.Check.KILL || sub.equals("Basen mit Fallen"); } List<Traps.Probe> probes() { return probe != null ? List.of(probe) : gen == null ? List.of() : gen.probes; }
-        Gen gen; Plan.Bp make() { Gen g = new Gen(); build.accept(g); Plan.Bp p = g.make(name, info); gen = g; w = p.w(); h = p.h(); d = p.d(); sink = p.sink(); n = p.count(); return p; }
+        boolean totem() { return probe != null && (probe.check() == Traps.Check.KILL || probe.check() == Traps.Check.CELL) || probe == null && cat == 0 && !fam.startsWith("Tropfstein") || sub.equals("Basen mit Fallen"); } List<Traps.Probe> probes() { return probe != null ? List.of(probe) : gen == null ? List.of() : gen.probes; }
+        Gen gen; List<String> steps = List.of(); Plan.Bp make() { Gen g = new Gen(); build.accept(g); Plan.Bp p = g.make(name, info); gen = g; steps = List.copyOf(g.steps); if (!g.marks.isEmpty()) Plan.NOTES.put(p, g.marks.stream().map(k -> new Gen.Mark(k.x() + g.ox, k.y() + g.oy, k.z() + g.oz, k.text())).toList()); w = p.w(); h = p.h(); d = p.d(); sink = p.sink(); n = p.count(); return p; }
     }
     private static List<Entry> all; static volatile boolean ready; static synchronized List<Entry> all() { if (all == null) { List<Entry> l = new ArrayList<>(Traps.all()); List<Entry> b = Homes.bases(); l.addAll(Forts.all(b)); l.addAll(b); l.addAll(Homes.other()); all = l; } return all; }
     /** Größen im Hintergrund ausrechnen. */
     private static boolean started; static void warm() { if (started) return; started = true; Thread t = new Thread(() -> { for (Entry e : all()) { e.make(); e.gen = null; } ready = true; }, "PvP-Mod Pläne"); t.setDaemon(true); t.start(); }
+    static Entry named(String n) { for (Entry e : all()) if (e.name.equals(n)) { if (e.steps.isEmpty()) e.make(); return e; } return null; }
     static int count(int cat) { int n = 0; for (Entry e : all()) if (e.cat == cat) n++; return n; }
     static Map<String, Integer> subs(int cat) { Map<String, Integer> m = new LinkedHashMap<>(); if (cat == 0) for (String s : Traps.SUBS) m.put(s, 0); for (Entry e : all()) if (e.cat == cat) m.merge(e.sub, 1, Integer::sum); return m; }
     // ---- Was passt auf diese Fläche? ----
