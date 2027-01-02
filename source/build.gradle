@@ -1,5 +1,5 @@
 plugins { id 'fabric-loom' version '1.13.6' }
-version = '1.41.0'
+version = '1.42.0'
 group = 'de.pvphud'
 base { archivesName = 'PvP-Mod-1.21.11' }
 loom { accessWidenerPath = file('src/main/resources/pvphud.accesswidener') }
