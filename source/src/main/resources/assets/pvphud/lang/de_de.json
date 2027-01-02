@@ -12,5 +12,6 @@
  "key.pvphud.wheel": "Schnell-Rad",
  "key.pvphud.rec": "Aufnahme starten/beenden",
  "key.pvphud.recmark": "Stelle im Video merken",
- "key.pvphud.plan": "Bauplan"
+ "key.pvphud.plan": "Bauplan",
+ "key.pvphud.scan": "Bereich scannen"
 }
